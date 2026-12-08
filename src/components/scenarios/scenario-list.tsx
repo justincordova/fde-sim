@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Status, StatusMark } from "@/components/ui/status-mark";
@@ -133,6 +134,14 @@ function ScenarioRow({
           {text}
         </span>
         <div className="flex gap-2">
+          {item.status.playable && !validating && (
+            <Link
+              href={`/scenarios/${item.id}`}
+              className="inline-flex items-center rounded-md bg-ledger px-3.5 py-1.5 text-[14px] font-medium text-white hover:bg-ledger-strong"
+            >
+              Start
+            </Link>
+          )}
           {canVerify && <Button onClick={onVerify}>Mark verified</Button>}
           <Button variant="quiet" onClick={onRevalidate} disabled={validating}>
             Re-validate
@@ -146,6 +155,13 @@ function ScenarioRow({
 export function ScenarioList() {
   const [data, setData] = useState<ListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [current, setCurrent] = useState<{ id: string; scenarioId: string } | null>(null);
+
+  useEffect(() => {
+    api<{ current: { id: string; scenarioId: string } | null }>("/api/sessions")
+      .then((r) => setCurrent(r.current))
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -184,6 +200,17 @@ export function ScenarioList() {
 
   return (
     <section aria-label="Scenarios" className="mt-10">
+      {current && (
+        <div className="mb-6 flex items-center justify-between rounded-md border border-ledger/30 bg-ledger-soft px-4 py-3 text-[14px]">
+          <p>You have a session in progress.</p>
+          <Link
+            href={`/sessions/${current.id}`}
+            className="font-medium text-ledger underline underline-offset-2"
+          >
+            Resume it
+          </Link>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mb-4 rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop">
           {error}

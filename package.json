@@ -31,7 +31,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
+    "@monaco-editor/react": "^4.7.0",
     "clsx": "^2.1.1",
+    "monaco-editor": "^0.58.0",
     "next": "^16.5.1",
     "openai": "^7.71.0",
     "pino": "^10.4.0",

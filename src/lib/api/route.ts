@@ -6,8 +6,25 @@ import { withHttpLogging } from "@/lib/api-wrapper";
 import { ConfigError } from "@/lib/config/store";
 import { ExecutorError } from "@/lib/executor";
 import { ProviderError } from "@/lib/providers/errors";
+import { SessionRuleError } from "@/lib/sessions/engine";
+import { PreflightError, UnfinishedSessionError } from "@/lib/sessions/service";
+import { SessionNotFound } from "@/lib/sessions/store";
 
 function toErrorResponse(error: unknown): NextResponse {
+  if (error instanceof SessionRuleError) return createErrorResponse(409, error.message, error.code);
+  if (error instanceof SessionNotFound) return createErrorResponse(404, error.message, "not_found");
+  if (error instanceof UnfinishedSessionError) {
+    return NextResponse.json(
+      { error: error.message, code: "unfinished", sessionId: error.sessionId },
+      { status: 409 }
+    );
+  }
+  if (error instanceof PreflightError) {
+    return NextResponse.json(
+      { error: error.message, code: "preflight", failures: error.failures },
+      { status: 424 }
+    );
+  }
   if (error instanceof ProviderError)
     return createErrorResponse(502, error.message, `provider_${error.kind}`);
   if (error instanceof ConfigError) return createErrorResponse(409, error.message, "config");

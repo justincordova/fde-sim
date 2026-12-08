@@ -1,0 +1,126 @@
+import "server-only";
+import type { RenderedResult } from "@/lib/roles/assistant";
+import { type PublicScenario, toPublicScenario } from "@/lib/scenarios/store";
+import { type Access, access } from "./engine";
+import type { DeliverableName, Session } from "./schema";
+import type { AssistantLogEntry, ClientLogEntry } from "./service";
+import { loadScenarioSnapshot, readLog } from "./store";
+
+export interface PublicClientMessage {
+  role: "user" | "client" | "error";
+  text: string;
+  at: string;
+  late: boolean;
+}
+
+export interface PublicAssistantAnswer {
+  question: string;
+  askedAt: string;
+  answeredAt: string;
+  code: string | null;
+  explanation: string | null;
+  result: RenderedResult | null;
+  printed: string;
+  error: string | null;
+  attempts: number;
+  late: boolean;
+}
+
+export interface PublicCoachMessage {
+  role: "user" | "coach" | "error";
+  text: string;
+  at: string;
+  late: boolean;
+}
+
+export interface PublicRunSummary {
+  n: number;
+  startedAt: string;
+  finishedAt: string;
+  exitCode: number | null;
+  killReason: string | null;
+  late: boolean;
+  outputFiles: string[];
+}
+
+export interface PublicSession {
+  id: string;
+  scenario: PublicScenario;
+  mode: Session["mode"];
+  timers: Session["timers"];
+  ignoreAiWait: boolean;
+  state: Session["state"];
+  step: number;
+  maxStep: number;
+  part1: Session["part1"];
+  part2: Session["part2"];
+  part2AutoStartAt: string | null;
+  pausedAt: string | null;
+  access: Access;
+  deliverables: Record<DeliverableName, { text: string; revision: number }>;
+  client: PublicClientMessage[];
+  assistant: PublicAssistantAnswer[];
+  coach: PublicCoachMessage[];
+  runs: PublicRunSummary[];
+  aiWaitMs: Session["aiWaitMs"];
+  serverNow: string;
+}
+
+/**
+ * The only session shape that reaches the browser. It leaves out which hidden facts
+ * qualified or were disclosed, and any naive code or values from unreliable mode.
+ */
+export async function publicSession(session: Session): Promise<PublicSession> {
+  const scenario = await loadScenarioSnapshot(session.id);
+  const clientLog = await readLog<ClientLogEntry>(session.id, "client");
+  const assistantLog = await readLog<AssistantLogEntry>(session.id, "assistant");
+  const coachLog = await readLog<PublicCoachMessage & { mainPy?: string }>(session.id, "coach");
+  const runsLog = await readLog<PublicRunSummary>(session.id, "runs");
+  const d = session.deliverables;
+  return {
+    id: session.id,
+    scenario: toPublicScenario(session.scenarioId, scenario),
+    mode: session.mode,
+    timers: session.timers,
+    ignoreAiWait: session.ignoreAiWait,
+    state: session.state,
+    step: session.step,
+    maxStep: session.maxStep,
+    part1: session.part1,
+    part2: session.part2,
+    part2AutoStartAt: session.part2AutoStartAt,
+    pausedAt: session.pausedAt,
+    access: access(session),
+    deliverables: {
+      plan: { text: d.plan.text, revision: d.plan.revision },
+      note: { text: d.note.text, revision: d.note.revision },
+      summary: { text: d.summary.text, revision: d.summary.revision },
+      mainPy: { text: d.mainPy.text, revision: d.mainPy.revision },
+    },
+    client: clientLog.map((e) => ({ role: e.role, text: e.text, at: e.at, late: e.late ?? false })),
+    assistant: assistantLog.map((e) => ({
+      question: e.question,
+      askedAt: e.askedAt,
+      answeredAt: e.answeredAt,
+      code: e.code,
+      explanation: e.explanation,
+      result: e.envelope?.status === "ok" ? e.envelope.result : null,
+      printed: e.envelope?.printed ?? "",
+      error: e.error,
+      attempts: e.attempts,
+      late: e.late,
+    })),
+    coach: coachLog.map((e) => ({ role: e.role, text: e.text, at: e.at, late: e.late ?? false })),
+    runs: runsLog.map((r) => ({
+      n: r.n,
+      startedAt: r.startedAt,
+      finishedAt: r.finishedAt,
+      exitCode: r.exitCode,
+      killReason: r.killReason,
+      late: r.late,
+      outputFiles: r.outputFiles,
+    })),
+    aiWaitMs: session.aiWaitMs,
+    serverNow: new Date().toISOString(),
+  };
+}

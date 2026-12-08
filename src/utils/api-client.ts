@@ -11,12 +11,20 @@ import {
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  /** The full error body, for errors that carry more than a message (e.g. pre-flight failures). */
+  readonly details: Record<string, unknown> | null;
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    details: Record<string, unknown> | null = null
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 

@@ -1,0 +1,195 @@
+import "server-only";
+import { appendFile, copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { env } from "@/lib/env";
+import { getExecutor } from "@/lib/executor";
+import { writeFileAtomic, writeJsonAtomic } from "@/lib/fs/atomic";
+import { childLogger } from "@/lib/logger";
+import { AnswerKeySchema, type Scenario, ScenarioSchema } from "@/lib/scenarios/schema";
+import { scenarioDir } from "@/lib/scenarios/store";
+import { SESSION_ID_RE } from "../../../shared/runner.ts";
+import { advance } from "./engine";
+import { type Session, SessionSchema } from "./schema";
+
+const log = childLogger("sessions");
+
+export const LOGS = ["client", "assistant", "coach", "runs", "events"] as const;
+export type LogName = (typeof LOGS)[number];
+
+export class SessionNotFound extends Error {}
+
+export function sessionsRoot(): string {
+  return path.join(env.FDE_SIM_DATA_DIR, "sessions");
+}
+
+export function sessionDir(id: string): string {
+  if (!SESSION_ID_RE.test(id)) throw new SessionNotFound(`invalid session id: ${id}`);
+  return path.join(sessionsRoot(), id);
+}
+
+export function newSessionId(scenarioId: string, now: number): string {
+  const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+  return `${stamp}-${scenarioId}`.toLowerCase().slice(0, 96);
+}
+
+// ─── Per-session lock ─────────────────────────────────────────────────────────
+
+const locks = globalThis as unknown as { fdeSimSessionLocks?: Map<string, Promise<unknown>> };
+
+/** Serializes read-modify-write of one session. Never hold it across an AI call or a run. */
+export async function withSessionLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  locks.fdeSimSessionLocks ??= new Map();
+  const map = locks.fdeSimSessionLocks;
+  const previous = map.get(id) ?? Promise.resolve();
+  const run = previous.catch(() => undefined).then(fn);
+  map.set(id, run);
+  try {
+    return await run;
+  } finally {
+    if (map.get(id) === run) map.delete(id);
+  }
+}
+
+// ─── Reading and writing ─────────────────────────────────────────────────────
+
+async function readSessionFile(id: string): Promise<Session> {
+  let raw: string;
+  try {
+    raw = await readFile(path.join(sessionDir(id), "session.json"), "utf8");
+  } catch {
+    throw new SessionNotFound(`Session ${id} doesn't exist.`);
+  }
+  return SessionSchema.parse(JSON.parse(raw));
+}
+
+export async function saveSession(session: Session): Promise<void> {
+  const dir = sessionDir(session.id);
+  await writeJsonAtomic(path.join(dir, "session.json"), session);
+  await writeFileAtomic(path.join(dir, "main.py"), session.deliverables.mainPy.text);
+}
+
+/**
+ * Loads a session and applies any deadlines that passed while nobody was looking.
+ * Call inside withSessionLock.
+ */
+export async function loadSession(id: string, now = Date.now()): Promise<Session> {
+  const stored = await readSessionFile(id);
+  const { session, changed, part2Ended } = advance(stored, now);
+  if (changed) {
+    await saveSession(session);
+    await appendLog(id, "events", {
+      type: "state",
+      state: session.state,
+      at: new Date(now).toISOString(),
+    });
+  }
+  if (part2Ended) {
+    getExecutor()
+      .kill(id, "part2")
+      .catch((error: Error) =>
+        log.warn({ err: error, session: id }, "couldn't kill Part 2 runs at the deadline")
+      );
+  }
+  return session;
+}
+
+export async function updateSession(
+  id: string,
+  fn: (session: Session, now: number) => Session | Promise<Session>
+): Promise<Session> {
+  return withSessionLock(id, async () => {
+    const now = Date.now();
+    const current = await loadSession(id, now);
+    const next = await fn(current, now);
+    if (next !== current) await saveSession(next);
+    return next;
+  });
+}
+
+export async function createSessionFiles(session: Session): Promise<void> {
+  const dir = sessionDir(session.id);
+  await mkdir(path.join(dir, "scenario-snapshot"), { recursive: true });
+  await mkdir(path.join(dir, "runs"), { recursive: true });
+  for (const file of ["scenario.json", "answer_key.json"]) {
+    await copyFile(
+      path.join(/*turbopackIgnore: true*/ scenarioDir(session.scenarioId), file),
+      path.join(dir, "scenario-snapshot", file)
+    );
+  }
+  for (const name of LOGS) await writeFile(path.join(dir, `${name}.jsonl`), "", { flag: "a" });
+  await saveSession(session);
+}
+
+/** The scenario as it was when the session started. Grading always uses this snapshot. */
+export async function loadScenarioSnapshot(id: string): Promise<Scenario> {
+  const raw = await readFile(
+    path.join(sessionDir(id), "scenario-snapshot", "scenario.json"),
+    "utf8"
+  );
+  return ScenarioSchema.parse(JSON.parse(raw));
+}
+
+export async function loadAnswerKeySnapshot(id: string) {
+  const raw = await readFile(
+    path.join(sessionDir(id), "scenario-snapshot", "answer_key.json"),
+    "utf8"
+  );
+  return AnswerKeySchema.parse(JSON.parse(raw));
+}
+
+// ─── Append-only logs ─────────────────────────────────────────────────────────
+
+export async function appendLog(
+  id: string,
+  name: LogName,
+  entry: Record<string, unknown>
+): Promise<void> {
+  await appendFile(path.join(sessionDir(id), `${name}.jsonl`), `${JSON.stringify(entry)}\n`);
+}
+
+export async function readLog<T = Record<string, unknown>>(
+  id: string,
+  name: LogName
+): Promise<T[]> {
+  let raw: string;
+  try {
+    raw = await readFile(path.join(sessionDir(id), `${name}.jsonl`), "utf8");
+  } catch {
+    return [];
+  }
+  const entries: T[] = [];
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      entries.push(JSON.parse(line) as T);
+    } catch {
+      // A torn last line from a crash mid-append: skip it rather than lose the whole log.
+    }
+  }
+  return entries;
+}
+
+// ─── Listing ─────────────────────────────────────────────────────────────────
+
+export async function listSessionIds(): Promise<string[]> {
+  const entries = await readdir(sessionsRoot(), { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((e) => e.isDirectory() && SESSION_ID_RE.test(e.name))
+    .map((e) => e.name)
+    .sort()
+    .reverse();
+}
+
+/** The one unfinished session, if any (after applying deadlines). */
+export async function findUnfinishedSession(): Promise<Session | null> {
+  for (const id of await listSessionIds()) {
+    try {
+      const session = await withSessionLock(id, () => loadSession(id));
+      if (session.state === "part1" || session.state === "between" || session.state === "part2")
+        return session;
+    } catch (error) {
+      log.warn({ err: error, session: id }, "skipping unreadable session");
+    }
+  }
+  return null;
+}

@@ -54,6 +54,10 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - `claude -p`: check `is_error`; `subtype` says `success` even on failures. `claude auth status` only checks that a token exists; the Settings Test button is what proves a login works.
 - Docker Desktop and OrbStack file sharing can serve a stale view for about a second after renames in bind-mounted folders. The integration tests wait for this to settle.
 - `RUNNER_VERSION` in `shared/runner.ts`, the `image:` tag in `compose.yaml` and the label in `docker/runner/Dockerfile` must change together (`versions.test.ts` checks this). Bump it whenever the runner image changes, so scenarios get re-validated.
+- Session code: hold `withSessionLock` only for read-modify-write, never across an AI call or a container run. Load, check and append under the lock, release, do the slow work, then lock again to record the result (see `src/lib/sessions/service.ts`). `updateSession` takes the lock itself, so don't nest it inside `withSessionLock`.
+- Session timing rules live in `src/lib/sessions/engine.ts` as pure functions with `now` passed in. Change them there, with tests, not in route handlers.
+- Monaco 0.58 uses package subpath exports (`monaco-editor/editor/editor.api`, `monaco-editor/languages/definitions/python/register`). The old `esm/vs/...` paths don't resolve. It's bundled locally, never from a CDN.
+- `path.join` on a runtime data path that Next can't resolve statically traces the whole repo into the build. Mark it `/*turbopackIgnore: true*/` (see `sessions/store.ts`).
 - Scripts in `scripts/` are `.mts`, run with `tsx --conditions=react-server` so `server-only` imports resolve.
 - Scenario scripts and assistant code pass an AST check (`docker/runner/fde_sim/ast_check.py`): no `open`, no file I/O functions, no `_` attributes, allowlisted imports. Seed scripts write through the `write_csv` helper.
 
@@ -61,3 +65,21 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 
 - **`docs/SPEC.md`**: the full design. Check `docs/designs/` for in-flight work it may not reflect yet.
 - **`README.md`**: setup and the security model, from the user's point of view.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
