@@ -1,0 +1,248 @@
+import "server-only";
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod/v4";
+import { parseCsv } from "@/lib/csv";
+import { env } from "@/lib/env";
+import { readJsonIfExists, writeJsonAtomic } from "@/lib/fs/atomic";
+import { RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
+import { contentHash } from "./hash";
+import { type AnswerKey, AnswerKeySchema, type Scenario, ScenarioSchema } from "./schema";
+
+export const SEED_MANIFEST = "seeds.lock.json";
+
+export function scenariosRoot(): string {
+  return env.FDE_SIM_SCENARIOS_DIR;
+}
+
+export function scenarioDir(id: string): string {
+  if (!SCENARIO_ID_RE.test(id)) throw new Error(`invalid scenario id: ${id}`);
+  return path.join(scenariosRoot(), id);
+}
+
+/** Scenario folders: real directories (not symlinks) with a valid id. */
+export async function listScenarioIds(): Promise<string[]> {
+  const entries = await readdir(scenariosRoot(), { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((e) => e.isDirectory() && SCENARIO_ID_RE.test(e.name))
+    .map((e) => e.name)
+    .sort();
+}
+
+export class ScenarioLoadError extends Error {}
+
+export async function loadScenario(id: string): Promise<Scenario> {
+  const raw = await readJsonIfExists(path.join(scenarioDir(id), "scenario.json")).catch(
+    (error: Error) => {
+      throw new ScenarioLoadError(`scenario.json can't be read: ${error.message}`);
+    }
+  );
+  if (raw === null) throw new ScenarioLoadError("scenario.json is missing");
+  const parsed = ScenarioSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new ScenarioLoadError(
+      `scenario.json: ${issue?.path.join(".") || "root"}: ${issue?.message}`
+    );
+  }
+  return parsed.data;
+}
+
+export async function loadAnswerKey(id: string): Promise<AnswerKey> {
+  const raw = await readJsonIfExists(path.join(scenarioDir(id), "answer_key.json"));
+  if (raw === null) throw new ScenarioLoadError("answer_key.json is missing");
+  const parsed = AnswerKeySchema.safeParse(raw);
+  if (!parsed.success)
+    throw new ScenarioLoadError(`answer_key.json is invalid: ${parsed.error.issues[0]?.message}`);
+  return parsed.data;
+}
+
+export async function readDataFiles(id: string): Promise<Array<{ name: string; content: string }>> {
+  const dir = path.join(scenarioDir(id), "data");
+  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith(".csv")).sort();
+  const files = [];
+  for (const name of names) {
+    if (!(await lstat(path.join(dir, name))).isFile()) continue;
+    files.push({ name, content: await readFile(path.join(dir, name), "utf8") });
+  }
+  return files;
+}
+
+/** Replaces a scenario's data/*.csv with freshly generated files (rebuild mode only). */
+export async function replaceDataFiles(
+  id: string,
+  files: Array<{ name: string; content: Buffer }>
+) {
+  const dir = path.join(scenarioDir(id), "data");
+  for (const name of await readdir(dir).catch(() => [])) {
+    if (name.endsWith(".csv")) await rm(path.join(dir, name));
+  }
+  await mkdir(dir, { recursive: true });
+  for (const file of files) await writeFile(path.join(dir, file.name), file.content);
+}
+
+export async function writeAnswerKey(id: string, key: AnswerKey) {
+  await writeFile(
+    path.join(scenarioDir(id), "answer_key.json"),
+    `${JSON.stringify(key, null, 2)}\n`
+  );
+}
+
+// ─── Seed manifest ────────────────────────────────────────────────────────────
+
+const ManifestSchema = z.object({
+  seeds: z.array(z.object({ id: z.string(), hash: z.string() })),
+});
+
+export async function loadSeedManifest(): Promise<Map<string, string>> {
+  const raw = await readJsonIfExists(path.join(scenariosRoot(), SEED_MANIFEST));
+  if (raw === null) return new Map();
+  const parsed = ManifestSchema.parse(raw);
+  return new Map(parsed.seeds.map((s) => [s.id, s.hash]));
+}
+
+// ─── App-recorded trust state ─────────────────────────────────────────────────
+// Written only by the app, under data/state. Nothing in a scenario folder can mark
+// itself validated or verified. Each record applies to one content hash.
+
+const ValidationRecordSchema = z.object({
+  hash: z.string(),
+  runnerVersion: z.string(),
+  result: z.enum(["passed", "failed"]),
+  mode: z.enum(["strict", "rebuild"]),
+  errors: z.array(z.string()),
+  at: z.string(),
+});
+export type ValidationRecord = z.infer<typeof ValidationRecordSchema>;
+
+const StateSchema = z.object({
+  schemaVersion: z.literal(1),
+  validation: ValidationRecordSchema.nullable(),
+  review: z.object({ hash: z.string(), status: z.literal("verified"), at: z.string() }).nullable(),
+});
+type ScenarioState = z.infer<typeof StateSchema>;
+
+function statePath(id: string) {
+  if (!SCENARIO_ID_RE.test(id)) throw new Error(`invalid scenario id: ${id}`);
+  return path.join(env.FDE_SIM_DATA_DIR, "state", "scenarios", `${id}.json`);
+}
+
+async function loadState(id: string): Promise<ScenarioState> {
+  const raw = await readJsonIfExists(statePath(id));
+  const parsed = StateSchema.safeParse(raw);
+  return parsed.success ? parsed.data : { schemaVersion: 1, validation: null, review: null };
+}
+
+export async function recordValidation(id: string, record: ValidationRecord) {
+  const state = await loadState(id);
+  await writeJsonAtomic(statePath(id), { ...state, validation: record });
+}
+
+export async function recordVerified(id: string, hash: string) {
+  const state = await loadState(id);
+  await writeJsonAtomic(statePath(id), {
+    ...state,
+    review: { hash, status: "verified", at: new Date().toISOString() },
+  });
+}
+
+export type SeedStatus = "seed" | "modified-seed" | "not-seed";
+
+export interface ScenarioStatus {
+  id: string;
+  hash: string;
+  seed: SeedStatus;
+  review: "verified" | "unverified";
+  /** The validation result for the current hash and runner version, or null if not validated yet. */
+  validation: ValidationRecord | null;
+  playable: boolean;
+  loadError: string | null;
+}
+
+export async function scenarioStatus(
+  id: string,
+  manifest?: Map<string, string>
+): Promise<ScenarioStatus> {
+  const seeds = manifest ?? (await loadSeedManifest());
+  const hash = await contentHash(scenarioDir(id));
+  const state = await loadState(id);
+  const seedHash = seeds.get(id);
+  const seed: SeedStatus =
+    seedHash === undefined ? "not-seed" : seedHash === hash ? "seed" : "modified-seed";
+  const review = seed === "seed" || state.review?.hash === hash ? "verified" : "unverified";
+  const validation =
+    state.validation &&
+    state.validation.hash === hash &&
+    state.validation.runnerVersion === RUNNER_VERSION
+      ? state.validation
+      : null;
+  let loadError: string | null = null;
+  try {
+    await loadScenario(id);
+  } catch (error) {
+    loadError = (error as Error).message;
+  }
+  return {
+    id,
+    hash,
+    seed,
+    review,
+    validation,
+    playable: loadError === null && validation?.result === "passed",
+    loadError,
+  };
+}
+
+// ─── Public view ──────────────────────────────────────────────────────────────
+// Only these fields ever reach the browser. Hidden facts, the "don't know" list,
+// the answer key, rubric weights and solution code never do.
+
+export type PublicScenario = Pick<
+  Scenario,
+  | "title"
+  | "domain"
+  | "difficulty"
+  | "summary"
+  | "brief"
+  | "steps"
+  | "files"
+  | "timers"
+  | "outputContract"
+> & { id: string; persona: Pick<Scenario["persona"], "name" | "title" | "company"> };
+
+export function toPublicScenario(id: string, s: Scenario): PublicScenario {
+  return {
+    id,
+    title: s.title,
+    domain: s.domain,
+    difficulty: s.difficulty,
+    summary: s.summary,
+    persona: { name: s.persona.name, title: s.persona.title, company: s.persona.company },
+    brief: s.brief,
+    steps: s.steps,
+    files: s.files,
+    timers: s.timers,
+    outputContract: s.outputContract,
+  };
+}
+
+export interface DataPreview {
+  name: string;
+  columns: string[];
+  rowCount: number;
+  rows: string[][];
+}
+
+export const PREVIEW_ROWS = 50;
+
+export async function dataPreviews(id: string): Promise<DataPreview[]> {
+  return (await readDataFiles(id)).map(({ name, content }) => {
+    const parsed = parseCsv(content);
+    return {
+      name: name.replace(/\.csv$/, ""),
+      columns: parsed.header,
+      rowCount: parsed.rows.length,
+      rows: parsed.rows.slice(0, PREVIEW_ROWS),
+    };
+  });
+}

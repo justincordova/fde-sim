@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "facts": [
+    {
+      "name": "duplicate_group_count",
+      "value": 37,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "duplicate_payment_count",
+      "value": 39,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "duplicate_amount_usd",
+      "value": 84668.5,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "payment_rows",
+      "value": 1148,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "vendor_rows",
+      "value": 44,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_payment_ids",
+      "value": 1148,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_payment_vendor_ids",
+      "value": 44,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "void_payment_count",
+      "value": 8,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "blank_invoice_number_count",
+      "value": 7,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "blank_vendor_tax_id_count",
+      "value": 6,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "payment_amount_total_usd",
+      "value": 2208050.64,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "non_void_payment_amount_total_usd",
+      "value": 2199626.52,
+      "unit": "usd",
+      "tolerance": 0.01
+    }
+  ],
+  "expectedOutputCsv": "payment_id,duplicate_group\nP101003,D001\nP101131,D001\nP100218,D002\nP100459,D002\nP100774,D003\nP100933,D003\nP100483,D004\nP100659,D004\nP100001,D005\nP100274,D005\nP100382,D006\nP100450,D006\nP100058,D007\nP100322,D007\nP100383,D007\nP100846,D008\nP101101,D008\nP100776,D009\nP101017,D009\nP100490,D010\nP100537,D010\nP100059,D011\nP100176,D011\nP100557,D012\nP100594,D012\nP100892,D013\nP100996,D013\nP100279,D014\nP100312,D014\nP100354,D015\nP100493,D015\nP100048,D016\nP100262,D016\nP100802,D017\nP101031,D017\nP100333,D018\nP100527,D018\nP101006,D019\nP101127,D019\nP100814,D020\nP101066,D020\nP100739,D021\nP100807,D021\nP100815,D022\nP100998,D022\nP100344,D023\nP100440,D023\nP100686,D024\nP100745,D024\nP100121,D025\nP100304,D025\nP100379,D026\nP100420,D026\nP100617,D027\nP100889,D027\nP100007,D028\nP100266,D028\nP100298,D028\nP100536,D029\nP100770,D029\nP100226,D030\nP100474,D030\nP100599,D031\nP100672,D031\nP100299,D032\nP100983,D032\nP100166,D033\nP100758,D033\nP100628,D034\nP100694,D034\nP100581,D035\nP100771,D035\nP100234,D036\nP100856,D036\nP100068,D037\nP100722,D037\n"
+}

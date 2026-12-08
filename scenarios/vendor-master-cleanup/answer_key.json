@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "facts": [
+    {
+      "name": "duplicate_cluster_count",
+      "value": 52,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "records_in_clusters",
+      "value": 112,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "extra_vendor_records",
+      "value": 60,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "missing_tax_id_count",
+      "value": 54,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "inactive_vendor_count",
+      "value": 36,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "inactive_with_spend_count",
+      "value": 13,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "inactive_spend_usd",
+      "value": 86234.23,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "vendor_rows",
+      "value": 360,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "spend_rows",
+      "value": 1563,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_spend_vendor_ids",
+      "value": 307,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "blank_tax_id_count",
+      "value": 38,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "spend_amount_total_usd",
+      "value": 4038035.51,
+      "unit": "usd",
+      "tolerance": 0.01
+    }
+  ],
+  "expectedOutputCsv": "vendor_id,company_group\nVN20003,C001\nVN20243,C001\nVN20006,C002\nVN20288,C002\nVN20010,C003\nVN20062,C003\nVN20271,C003\nVN20011,C004\nVN20063,C004\nVN20013,C005\nVN20269,C005\nVN20014,C006\nVN20229,C006\nVN20019,C007\nVN20037,C007\nVN20197,C007\nVN20020,C008\nVN20174,C008\nVN20023,C009\nVN20221,C009\nVN20025,C010\nVN20238,C010\nVN20026,C011\nVN20058,C011\nVN20029,C012\nVN20245,C012\nVN20275,C012\nVN20030,C013\nVN20242,C013\nVN20031,C014\nVN20157,C014\nVN20038,C015\nVN20353,C015\nVN20040,C016\nVN20141,C016\nVN20165,C016\nVN20041,C017\nVN20053,C017\nVN20048,C018\nVN20268,C018\nVN20049,C019\nVN20191,C019\nVN20050,C020\nVN20224,C020\nVN20055,C021\nVN20298,C021\nVN20057,C022\nVN20096,C022\nVN20059,C023\nVN20217,C023\nVN20066,C024\nVN20115,C024\nVN20067,C025\nVN20107,C025\nVN20075,C026\nVN20272,C026\nVN20076,C027\nVN20192,C027\nVN20077,C028\nVN20142,C028\nVN20216,C028\nVN20081,C029\nVN20306,C029\nVN20350,C029\nVN20082,C030\nVN20116,C030\nVN20083,C031\nVN20276,C031\nVN20088,C032\nVN20265,C032\nVN20100,C033\nVN20341,C033\nVN20110,C034\nVN20188,C034\nVN20111,C035\nVN20339,C035\nVN20117,C036\nVN20311,C036\nVN20120,C037\nVN20233,C037\nVN20304,C037\nVN20121,C038\nVN20129,C038\nVN20131,C039\nVN20178,C039\nVN20136,C040\nVN20219,C040\nVN20138,C041\nVN20202,C041\nVN20143,C042\nVN20255,C042\nVN20146,C043\nVN20303,C043\nVN20321,C043\nVN20159,C044\nVN20235,C044\nVN20163,C045\nVN20292,C045\nVN20169,C046\nVN20314,C046\nVN20175,C047\nVN20345,C047\nVN20194,C048\nVN20246,C048\nVN20234,C049\nVN20284,C049\nVN20240,C050\nVN20281,C050\nVN20249,C051\nVN20267,C051\nVN20319,C052\nVN20342,C052\n"
+}

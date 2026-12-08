@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "title": "Bank-to-GL reconciliation",
+  "domain": "Record to report",
+  "difficulty": "hard",
+  "summary": "A logistics company's March operating account doesn't tie between the bank statement and the general ledger. Match the two and explain what's left over.",
+  "persona": {
+    "name": "Marcus Oyelaran",
+    "title": "Corporate Controller",
+    "company": "Brightwater Logistics",
+    "style": "Calm, experienced and short on time during close. Fluent in accounting terms (debits, credits, timing items) and expects precise answers. Says plainly when something is outside what he knows."
+  },
+  "brief": "Hi,\n\nWe're closing March and the operating account won't tie out. The bank statement and our GL cash account are off, and my team has been matching lines by hand in a spreadsheet for two days.\n\nI've exported March from both sides: the bank's transaction list and every GL entry to account 1010. Can you match them up and tell me what doesn't match and why? I want the leftover items to be things I can actually explain: deposits in transit, outstanding checks, bank fees, real errors.\n\nIf this works, I'd like to run it every month instead of the spreadsheet.\n\nMarcus",
+  "steps": {
+    "read": "Read Marcus's message and skim bank.csv and gl.csv. Note how each side records dates and amounts, and anything that would make matching hard.",
+    "ask": "Ask Marcus what counts as a match: how far apart the dates can be, how amounts compare between the two sides, and any entries that need special handling.",
+    "count": "Use the data assistant to count lines on each side, totals, and how many match under the rules you've agreed. Check how it counted.",
+    "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the matching rules in order, the output, and how you'll check it.",
+    "note": "Write Marcus a short note in plain language: what matched, what didn't and why, with numbers, and what you'll build.",
+    "part2": "Build the reconciliation in Python. Read bank.csv and gl.csv from data/, match them using the rules you agreed with Marcus, and write output/result.csv in the format shown in Output requirements."
+  },
+  "files": [
+    {
+      "name": "bank",
+      "description": "March transactions from the bank statement. Money out is negative."
+    },
+    {
+      "name": "gl",
+      "description": "March entries to GL account 1010 Operating Cash, with separate debit and credit columns."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "check_clearing_window",
+      "content": "Checks take a while to clear: up to a week after we write them, sometimes longer than you'd expect. Use a 7-day window. The bank date can be the same day or up to 7 days after the GL date, never before it.",
+      "revealCondition": "The user asks how far apart the bank and GL dates can be, about a date window or tolerance for matching, about how long checks take to clear, or about timing differences in general.",
+      "affects": ["matched_group_count", "unmatched_bank_count", "unmatched_gl_count"]
+    },
+    {
+      "id": "batched_card_deposits",
+      "content": "Card sales are booked in the GL per store, one entry for each store each day. The card processor deposits the whole day's total as a single 'MERCHANT DEPOSIT' the next business day. So one bank line matches several GL entries from the previous business day.",
+      "revealCondition": "The user asks about the merchant deposits or card settlements, about amounts that don't match one-to-one, whether one bank line can match several GL entries, or about split or batched transactions.",
+      "affects": ["matched_group_count", "unmatched_bank_count", "unmatched_gl_count"]
+    },
+    {
+      "id": "reversed_entries",
+      "content": "A few GL entries were posted in error and reversed. The reversal's memo starts with 'REV' and has the same reference as the original. Neither one ever hit the bank, so leave both out. They aren't reconciling items.",
+      "revealCondition": "The user asks about GL entries with no bank counterpart, about memos starting with REV, about reversals, corrections or entries posted in error, or about GL entries that offset each other.",
+      "affects": ["unmatched_gl_count"]
+    }
+  ],
+  "dontKnow": [
+    "Exact match counts or the size of the difference. That's what Marcus needs you to find.",
+    "Transactions in February or April, beyond knowing that some late-March items clear in April.",
+    "Details of individual customer or vendor disputes.",
+    "How the bank's systems assign transaction IDs."
+  ],
+  "timers": { "part1Minutes": 15, "part2Minutes": 30 },
+  "outputContract": {
+    "mode": "group",
+    "description": "One row per matched bank line or GL entry. Each match is a group: one bank line plus the GL entries it matches. Unmatched lines are left out.",
+    "keyColumns": [
+      {
+        "name": "source",
+        "meaning": "Which file the line comes from: bank or gl.",
+        "type": "string"
+      },
+      { "name": "id", "meaning": "The line's bank_txn_id or gl_entry_id.", "type": "string" }
+    ],
+    "groupColumn": {
+      "name": "match_id",
+      "meaning": "Any label you like, shared by a bank line and the GL entries it matches (for example M001)."
+    },
+    "valueColumns": []
+  },
+  "rubricWeights": {
+    "client_questioning": 1,
+    "verification": 1,
+    "plan_concreteness": 1,
+    "note_clarity": 1,
+    "code_correctness": 1.5,
+    "time_management": 0.5
+  }
+}

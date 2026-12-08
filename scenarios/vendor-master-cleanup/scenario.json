@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "title": "Vendor master cleanup",
+  "domain": "Procurement",
+  "difficulty": "medium",
+  "summary": "A hospital network has to clean its vendor master before an ERP migration: find records that are the same company, and inactive vendors that were still paid.",
+  "persona": {
+    "name": "Priya Raman",
+    "title": "Procurement Operations Lead",
+    "company": "Castellan Health Partners",
+    "style": "Organized and precise, under deadline pressure from the ERP migration. Knows procurement policy well but not data tools. Answers what's asked, and admits when something is a guess."
+  },
+  "brief": "Hello,\n\nWe go live on the new ERP in eight weeks, and our vendor master can't come across as it is. Over the years people created new vendor records instead of finding the existing one, so the same company is often in there two or three times under slightly different names.\n\nTwo things I need:\n1. Which vendor records are really the same company, so we can merge them before migration.\n2. Which inactive vendors we've still been paying. Compliance asked about this specifically.\n\nI've attached the vendor master and our invoice spend since January 2025. Same tax ID usually means same company, but our tax ID column isn't reliable.\n\nThanks,\nPriya",
+  "steps": {
+    "read": "Read Priya's message and skim vendors.csv and spend.csv. Note her two questions and what looks unreliable in the data.",
+    "ask": "Ask Priya how to decide two records are the same company, especially when the tax ID is missing or wrong, and what counts as paying an inactive vendor.",
+    "count": "Use the data assistant to count the vendor records, missing tax IDs, likely duplicates and inactive vendors with spend. Check how it counted.",
+    "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the matching rules, steps, the output, and how you'll check it.",
+    "note": "Write Priya a short note in plain language: what you found, with numbers, what you'll build, and what's still open.",
+    "part2": "Build the vendor matching tool in Python. Read the CSVs from data/, group records that are the same company using the rules you agreed with Priya, and write output/result.csv in the format shown in Output requirements."
+  },
+  "files": [
+    {
+      "name": "vendors",
+      "description": "The vendor master: one row per vendor record, with tax ID, address and status. status_date is when the status last changed."
+    },
+    {
+      "name": "spend",
+      "description": "Invoice spend from January 2025 to June 2026: one row per invoice."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "placeholder_tax_ids",
+      "content": "When the old team didn't have a vendor's tax ID, they typed a placeholder to get past the required field, usually 999999999 or 000000000, sometimes with a dash. Those aren't real tax IDs. Treat them as missing.",
+      "revealCondition": "The user asks about tax IDs that repeat across unrelated vendors, invalid or fake tax IDs, placeholders or dummy values, 999999999 or 000000000, or why the tax ID column isn't reliable.",
+      "affects": ["duplicate_cluster_count", "records_in_clusters", "missing_tax_id_count"]
+    },
+    {
+      "id": "name_zip_fallback",
+      "content": "If a record has no usable tax ID, treat it as the same company as another record with the same name in the same ZIP code. Ignore capitalization, punctuation and endings like Inc, LLC, Corp, Co or Ltd. Some ZIP codes lost their leading zero, and some have the four-digit extension; it's the first five digits that matter.",
+      "revealCondition": "The user asks how to match records when the tax ID is missing, blank or invalid, whether name or address can be used to match, how to compare names that differ slightly, or about ZIP code formats.",
+      "affects": ["duplicate_cluster_count", "records_in_clusters"]
+    },
+    {
+      "id": "spend_after_inactive",
+      "content": "Spend only counts as paying an inactive vendor if the invoice date is after the vendor was made inactive, which is the status_date. Invoices from before they were deactivated were fine at the time.",
+      "revealCondition": "The user asks what 'paying an inactive vendor' means exactly, whether invoices from before deactivation count, what status_date means, or how to tell when a vendor became inactive.",
+      "affects": ["inactive_with_spend_count", "inactive_spend_usd"]
+    }
+  ],
+  "dontKnow": [
+    "Exact counts of duplicates or inactive spend. That's what Priya needs you to find.",
+    "Which record should survive a merge. That's a later decision for her team.",
+    "How the new ERP will import vendors.",
+    "Spend before January 2025.",
+    "Why individual vendors were made inactive."
+  ],
+  "timers": { "part1Minutes": 15, "part2Minutes": 30 },
+  "outputContract": {
+    "mode": "group",
+    "description": "One row per vendor record that belongs to a company with more than one record. Records with no duplicate are left out.",
+    "keyColumns": [
+      {
+        "name": "vendor_id",
+        "meaning": "The record's vendor_id from vendors.csv.",
+        "type": "string"
+      }
+    ],
+    "groupColumn": {
+      "name": "company_group",
+      "meaning": "Any label you like, shared by all records of the same company (for example C001)."
+    },
+    "valueColumns": []
+  },
+  "rubricWeights": {
+    "client_questioning": 1,
+    "verification": 1,
+    "plan_concreteness": 1,
+    "note_clarity": 1,
+    "code_correctness": 1.5,
+    "time_management": 0.5
+  }
+}

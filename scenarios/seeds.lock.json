@@ -1,0 +1,16 @@
+{
+  "seeds": [
+    {
+      "id": "bank-to-gl-reconciliation",
+      "hash": "10bca6732e1037d16dda6b9e259788149abe3f72ad866c866d0a4a8254c66165"
+    },
+    {
+      "id": "duplicate-invoice-payments",
+      "hash": "4c066b4a952af7422974e73832e764a44b167b04509bfd0332d21e11f383fcb8"
+    },
+    {
+      "id": "vendor-master-cleanup",
+      "hash": "3954b1883a33239460f83c7e9c6dd6f775176e3d443d1a1532f02a9b0549b639"
+    }
+  ]
+}

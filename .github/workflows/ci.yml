@@ -49,6 +49,10 @@ jobs:
       - name: Smoke test the published dev port
         run: curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:3100/health
       - run: pnpm run test:integration
+      - name: Seed manifest matches the seed folders
+        run: pnpm scenarios:check-lock
+      - name: Strict validation of every checked-in scenario
+        run: pnpm scenarios:validate --strict
       - name: Executor logs
         if: failure()
         run: docker compose logs executor

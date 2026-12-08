@@ -1,0 +1,46 @@
+import { jsonRoute } from "@/lib/api/route";
+import { ensureValidated, queueProgress } from "@/lib/scenarios/queue";
+import {
+  listScenarioIds,
+  loadScenario,
+  loadSeedManifest,
+  scenarioStatus,
+  toPublicScenario,
+} from "@/lib/scenarios/store";
+
+export const dynamic = "force-dynamic";
+
+export const GET = jsonRoute(async () => {
+  await ensureValidated();
+  const manifest = await loadSeedManifest();
+  const scenarios = await Promise.all(
+    (await listScenarioIds()).map(async (id) => {
+      const status = await scenarioStatus(id, manifest);
+      const scenario = status.loadError ? null : toPublicScenario(id, await loadScenario(id));
+      return {
+        id,
+        title: scenario?.title ?? id,
+        domain: scenario?.domain ?? null,
+        difficulty: scenario?.difficulty ?? null,
+        summary: scenario?.summary ?? null,
+        persona: scenario?.persona ?? null,
+        timers: scenario?.timers ?? null,
+        status: {
+          seed: status.seed,
+          review: status.review,
+          playable: status.playable,
+          loadError: status.loadError,
+          validation: status.validation
+            ? {
+                result: status.validation.result,
+                mode: status.validation.mode,
+                errors: status.validation.errors,
+                at: status.validation.at,
+              }
+            : null,
+        },
+      };
+    })
+  );
+  return { scenarios, validation: queueProgress() };
+});

@@ -1,0 +1,391 @@
+gl_entry_id,entry_date,account,memo,reference,debit,credit
+JE-50001,2026-03-02,1010 Operating Cash,Check 20439 - Unified Insurance,CHK20439,,1256.03
+JE-50002,2026-03-02,1010 Operating Cash,Check 20472 - Summit Fleet Leasing,CHK20472,,546.32
+JE-50003,2026-03-02,1010 Operating Cash,Check 20508 - Wexford Parts,CHK20508,,6230.93
+JE-50004,2026-03-02,1010 Operating Cash,Check 20555 - Pacer Fuel,CHK20555,,2407.05
+JE-50005,2026-03-02,1010 Operating Cash,Check 20575 - Granger Repair,CHK20575,,585.15
+JE-50006,2026-03-02,1010 Operating Cash,Check 20586 - Granger Repair,CHK20586,,776.65
+JE-50007,2026-03-02,1010 Operating Cash,Check 20601 - Vantage Telematics,CHK20601,,1623.87
+JE-50008,2026-03-02,1010 Operating Cash,Check 20614 - Vantage Telematics,CHK20614,,3656.76
+JE-50009,2026-03-02,1010 Operating Cash,Check 20630 - Tollway Authority,CHK20630,,2310.26
+JE-50010,2026-03-02,1010 Operating Cash,Check 20643 - Granger Repair,CHK20643,,357.60
+JE-50011,2026-03-02,1010 Operating Cash,Card settlement - Store 01,CS-0302-01,13025.41,
+JE-50012,2026-03-02,1010 Operating Cash,Card settlement - Store 02,CS-0302-02,4502.21,
+JE-50013,2026-03-02,1010 Operating Cash,Card settlement - Store 03,CS-0302-03,2298.40,
+JE-50014,2026-03-02,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4100,11976.76,
+JE-50015,2026-03-02,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4129,886.53,
+JE-50016,2026-03-02,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4154,2887.49,
+JE-50017,2026-03-02,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4200,2814.85,
+JE-50018,2026-03-03,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7712,,2407.70
+JE-50019,2026-03-03,1010 Operating Cash,ACH payment - Granger Repair,ACH-7716,,6985.03
+JE-50020,2026-03-03,1010 Operating Cash,Check 20521 - Granger Repair,CHK20521,,847.24
+JE-50021,2026-03-03,1010 Operating Cash,Check 20526 - Pacer Fuel,CHK20526,,15273.72
+JE-50022,2026-03-03,1010 Operating Cash,Check 20583 - Granger Repair,CHK20583,,1832.21
+JE-50023,2026-03-03,1010 Operating Cash,Check 20588 - Wexford Parts,CHK20588,,2993.09
+JE-50024,2026-03-03,1010 Operating Cash,Card settlement - Store 01,CS-0303-01,2561.15,
+JE-50025,2026-03-03,1010 Operating Cash,Card settlement - Store 02,CS-0303-02,4565.01,
+JE-50026,2026-03-03,1010 Operating Cash,Card settlement - Store 03,CS-0303-03,2708.24,
+JE-50027,2026-03-03,1010 Operating Cash,Card settlement - Store 04,CS-0303-04,2781.44,
+JE-50028,2026-03-03,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4116,818.01,
+JE-50029,2026-03-03,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4132,1122.87,
+JE-50030,2026-03-03,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4136,4105.45,
+JE-50031,2026-03-03,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4140,7270.72,
+JE-50032,2026-03-03,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4158,4037.90,
+JE-50033,2026-03-03,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4166,1689.47,
+JE-50034,2026-03-04,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7722,,478.56
+JE-50035,2026-03-04,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7725,,746.92
+JE-50036,2026-03-04,1010 Operating Cash,ACH payment - Roadline Tires,ACH-7739,,1673.99
+JE-50037,2026-03-04,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7745,,489.98
+JE-50038,2026-03-04,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7749,,7560.55
+JE-50039,2026-03-04,1010 Operating Cash,Check 20420 - Pacer Fuel,CHK20420,,3781.96
+JE-50040,2026-03-04,1010 Operating Cash,Check 20425 - Vantage Telematics,CHK20425,,3302.03
+JE-50041,2026-03-04,1010 Operating Cash,Check 20430 - Pacer Fuel,CHK20430,,1255.17
+JE-50042,2026-03-04,1010 Operating Cash,Check 20446 - Pacer Fuel,CHK20446,,1389.92
+JE-50043,2026-03-04,1010 Operating Cash,Check 20483 - Zenith Uniforms,CHK20483,,856.05
+JE-50044,2026-03-04,1010 Operating Cash,Check 20489 - Wexford Parts,CHK20489,,1626.49
+JE-50045,2026-03-04,1010 Operating Cash,Check 20506 - Unified Insurance,CHK20506,,1873.97
+JE-50046,2026-03-04,1010 Operating Cash,Check 20546 - Roadline Tires,CHK20546,,1835.10
+JE-50047,2026-03-04,1010 Operating Cash,Check 20548 - Granger Repair,CHK20548,,3629.29
+JE-50048,2026-03-04,1010 Operating Cash,Check 20557 - Yellowpine Warehousing,CHK20557,,3732.65
+JE-50049,2026-03-04,1010 Operating Cash,Check 20582 - Roadline Tires,CHK20582,,2004.81
+JE-50050,2026-03-04,1010 Operating Cash,Check 20595 - Zenith Uniforms,CHK20595,,1993.74
+JE-50051,2026-03-04,1010 Operating Cash,Check 20620 - Granger Repair,CHK20620,,3577.33
+JE-50052,2026-03-04,1010 Operating Cash,Check 20624 - Tollway Authority,CHK20624,,554.95
+JE-50053,2026-03-04,1010 Operating Cash,Card settlement - Store 01,CS-0304-01,2512.73,
+JE-50054,2026-03-04,1010 Operating Cash,Card settlement - Store 02,CS-0304-02,1187.60,
+JE-50055,2026-03-04,1010 Operating Cash,Card settlement - Store 03,CS-0304-03,1971.13,
+JE-50056,2026-03-04,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4108,1922.01,
+JE-50057,2026-03-04,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4109,2927.91,
+JE-50058,2026-03-04,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4152,3148.70,
+JE-50059,2026-03-04,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4155,4941.79,
+JE-50060,2026-03-04,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4170,2893.69,
+JE-50061,2026-03-04,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4197,934.64,
+JE-50062,2026-03-05,1010 Operating Cash,ACH payment - Granger Repair,ACH-7701,,9030.62
+JE-50063,2026-03-05,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7703,,1104.49
+JE-50064,2026-03-05,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7736,,8710.17
+JE-50065,2026-03-05,1010 Operating Cash,Check 20443 - Vantage Telematics,CHK20443,,4426.66
+JE-50066,2026-03-05,1010 Operating Cash,Check 20447 - Unified Insurance,CHK20447,,887.92
+JE-50067,2026-03-05,1010 Operating Cash,Check 20465 - Yellowpine Warehousing,CHK20465,,1012.38
+JE-50068,2026-03-05,1010 Operating Cash,Check 20497 - Roadline Tires,CHK20497,,709.03
+JE-50069,2026-03-05,1010 Operating Cash,Check 20510 - Tollway Authority,CHK20510,,1439.54
+JE-50070,2026-03-05,1010 Operating Cash,Check 20551 - Yellowpine Warehousing,CHK20551,,1606.96
+JE-50071,2026-03-05,1010 Operating Cash,Check 20559 - Summit Fleet Leasing,CHK20559,,1798.86
+JE-50072,2026-03-05,1010 Operating Cash,Check 20562 - Unified Insurance,CHK20562,,437.98
+JE-50073,2026-03-05,1010 Operating Cash,Card settlement - Store 01,CS-0305-01,1894.47,
+JE-50074,2026-03-05,1010 Operating Cash,Card settlement - Store 02,CS-0305-02,2832.25,
+JE-50075,2026-03-05,1010 Operating Cash,Card settlement - Store 03,CS-0305-03,2994.66,
+JE-50076,2026-03-05,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4118,2304.30,
+JE-50077,2026-03-05,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4204,3166.10,
+JE-50078,2026-03-06,1010 Operating Cash,ACH payment - Granger Repair,ACH-7728,,244.94
+JE-50079,2026-03-06,1010 Operating Cash,ACH payment - Granger Repair,ACH-7900,,11345.81
+JE-50080,2026-03-06,1010 Operating Cash,Check 20479 - Unified Insurance,CHK20479,,4969.09
+JE-50081,2026-03-06,1010 Operating Cash,Check 20480 - Unified Insurance,CHK20480,,1579.05
+JE-50082,2026-03-06,1010 Operating Cash,Check 20490 - Summit Fleet Leasing,CHK20490,,1664.98
+JE-50083,2026-03-06,1010 Operating Cash,Check 20518 - Vantage Telematics,CHK20518,,2019.53
+JE-50084,2026-03-06,1010 Operating Cash,Check 20540 - Unified Insurance,CHK20540,,1174.44
+JE-50085,2026-03-06,1010 Operating Cash,Check 20591 - Zenith Uniforms,CHK20591,,735.91
+JE-50086,2026-03-06,1010 Operating Cash,Check 20598 - Pacer Fuel,CHK20598,,2751.46
+JE-50087,2026-03-06,1010 Operating Cash,Check 20634 - Pacer Fuel,CHK20634,,453.26
+JE-50088,2026-03-06,1010 Operating Cash,Check 20654 - Tollway Authority,CHK20654,,3297.42
+JE-50089,2026-03-06,1010 Operating Cash,Card settlement - Store 01,CS-0306-01,2494.29,
+JE-50090,2026-03-06,1010 Operating Cash,Card settlement - Store 02,CS-0306-02,1702.03,
+JE-50091,2026-03-06,1010 Operating Cash,Card settlement - Store 03,CS-0306-03,1591.29,
+JE-50092,2026-03-06,1010 Operating Cash,Card settlement - Store 04,CS-0306-04,1860.58,
+JE-50093,2026-03-06,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4103,4548.24,
+JE-50094,2026-03-06,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4111,11802.49,
+JE-50095,2026-03-06,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4145,5182.24,
+JE-50096,2026-03-06,1010 Operating Cash,Customer receipt - Cedar Grove Markets,RCPT-4173,5605.99,
+JE-50097,2026-03-06,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4180,1505.38,
+JE-50098,2026-03-06,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4182,14757.29,
+JE-50099,2026-03-09,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7734,,1179.40
+JE-50100,2026-03-09,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7741,,6141.85
+JE-50101,2026-03-09,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7747,,1705.99
+JE-50102,2026-03-09,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7753,,3211.84
+JE-50103,2026-03-09,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7758,,1245.29
+JE-50104,2026-03-09,1010 Operating Cash,REV ACH payment - Granger Repair (posted in error),ACH-7900,11345.81,
+JE-50105,2026-03-09,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7904,,1977.76
+JE-50106,2026-03-09,1010 Operating Cash,Check 20421 - Unified Insurance,CHK20421,,1782.98
+JE-50107,2026-03-09,1010 Operating Cash,Check 20429 - Pacer Fuel,CHK20429,,3944.24
+JE-50108,2026-03-09,1010 Operating Cash,Check 20469 - Vantage Telematics,CHK20469,,2341.18
+JE-50109,2026-03-09,1010 Operating Cash,Check 20493 - Roadline Tires,CHK20493,,2102.21
+JE-50110,2026-03-09,1010 Operating Cash,Check 20554 - Granger Repair,CHK20554,,5773.25
+JE-50111,2026-03-09,1010 Operating Cash,Card settlement - Store 01,CS-0309-01,1315.74,
+JE-50112,2026-03-09,1010 Operating Cash,Card settlement - Store 02,CS-0309-02,2285.82,
+JE-50113,2026-03-09,1010 Operating Cash,Card settlement - Store 03,CS-0309-03,2797.39,
+JE-50114,2026-03-09,1010 Operating Cash,Card settlement - Store 04,CS-0309-04,2001.13,
+JE-50115,2026-03-09,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4115,11618.42,
+JE-50116,2026-03-09,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4117,22159.43,
+JE-50117,2026-03-09,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4130,20941.18,
+JE-50118,2026-03-09,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4162,41374.88,
+JE-50119,2026-03-09,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4175,4173.70,
+JE-50120,2026-03-09,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4191,363.27,
+JE-50121,2026-03-10,1010 Operating Cash,ACH payment - Granger Repair,ACH-7746,,1504.64
+JE-50122,2026-03-10,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7903,,1985.76
+JE-50123,2026-03-10,1010 Operating Cash,REV ACH payment - Tollway Authority (posted in error),ACH-7904,1977.76,
+JE-50124,2026-03-10,1010 Operating Cash,Check 20461 - Yellowpine Warehousing,CHK20461,,936.80
+JE-50125,2026-03-10,1010 Operating Cash,Check 20464 - Vantage Telematics,CHK20464,,508.65
+JE-50126,2026-03-10,1010 Operating Cash,Check 20477 - Yellowpine Warehousing,CHK20477,,3382.36
+JE-50127,2026-03-10,1010 Operating Cash,Check 20520 - Yellowpine Warehousing,CHK20520,,3063.78
+JE-50128,2026-03-10,1010 Operating Cash,Check 20533 - Zenith Uniforms,CHK20533,,1817.83
+JE-50129,2026-03-10,1010 Operating Cash,Check 20658 - Wexford Parts,CHK20658,,2968.47
+JE-50130,2026-03-10,1010 Operating Cash,Card settlement - Store 01,CS-0310-01,1252.46,
+JE-50131,2026-03-10,1010 Operating Cash,Card settlement - Store 02,CS-0310-02,4769.36,
+JE-50132,2026-03-10,1010 Operating Cash,Card settlement - Store 03,CS-0310-03,1393.97,
+JE-50133,2026-03-10,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4101,1677.64,
+JE-50134,2026-03-10,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4190,2812.38,
+JE-50135,2026-03-11,1010 Operating Cash,ACH payment - Roadline Tires,ACH-7711,,1030.82
+JE-50136,2026-03-11,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7729,,48731.93
+JE-50137,2026-03-11,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7750,,18853.75
+JE-50138,2026-03-11,1010 Operating Cash,REV ACH payment - Tollway Authority (posted in error),ACH-7903,1985.76,
+JE-50139,2026-03-11,1010 Operating Cash,Check 20428 - Roadline Tires,CHK20428,,972.45
+JE-50140,2026-03-11,1010 Operating Cash,Check 20435 - Wexford Parts,CHK20435,,499.97
+JE-50141,2026-03-11,1010 Operating Cash,Check 20441 - Unified Insurance,CHK20441,,899.93
+JE-50142,2026-03-11,1010 Operating Cash,Check 20504 - Pacer Fuel,CHK20504,,7717.76
+JE-50143,2026-03-11,1010 Operating Cash,Check 20522 - Granger Repair,CHK20522,,2136.94
+JE-50144,2026-03-11,1010 Operating Cash,Check 20535 - Granger Repair,CHK20535,,1415.90
+JE-50145,2026-03-11,1010 Operating Cash,Check 20550 - Vantage Telematics,CHK20550,,3992.77
+JE-50146,2026-03-11,1010 Operating Cash,Check 20593 - Pacer Fuel,CHK20593,,10312.72
+JE-50147,2026-03-11,1010 Operating Cash,Check 20656 - Tollway Authority,CHK20656,,5396.73
+JE-50148,2026-03-11,1010 Operating Cash,Card settlement - Store 01,CS-0311-01,2598.86,
+JE-50149,2026-03-11,1010 Operating Cash,Card settlement - Store 02,CS-0311-02,1271.05,
+JE-50150,2026-03-11,1010 Operating Cash,Card settlement - Store 03,CS-0311-03,6157.72,
+JE-50151,2026-03-11,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4126,3938.58,
+JE-50152,2026-03-11,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4149,5015.68,
+JE-50153,2026-03-11,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4164,660.77,
+JE-50154,2026-03-11,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4181,3813.38,
+JE-50155,2026-03-11,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4183,1915.43,
+JE-50156,2026-03-11,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4195,3719.98,
+JE-50157,2026-03-11,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4196,1631.34,
+JE-50158,2026-03-11,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4201,1256.48,
+JE-50159,2026-03-11,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4202,1262.66,
+JE-50160,2026-03-12,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7707,,504.61
+JE-50161,2026-03-12,1010 Operating Cash,ACH payment - Granger Repair,ACH-7709,,30846.47
+JE-50162,2026-03-12,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7723,,2575.31
+JE-50163,2026-03-12,1010 Operating Cash,Check 20424 - Tollway Authority,CHK20424,,522.00
+JE-50164,2026-03-12,1010 Operating Cash,Check 20503 - Wexford Parts,CHK20503,,1179.65
+JE-50165,2026-03-12,1010 Operating Cash,Check 20565 - Granger Repair,CHK20565,,1748.73
+JE-50166,2026-03-12,1010 Operating Cash,Check 20576 - Unified Insurance,CHK20576,,295.57
+JE-50167,2026-03-12,1010 Operating Cash,Check 20603 - Granger Repair,CHK20603,,2172.46
+JE-50168,2026-03-12,1010 Operating Cash,Check 20632 - Pacer Fuel,CHK20632,,1799.48
+JE-50169,2026-03-12,1010 Operating Cash,Card settlement - Store 01,CS-0312-01,3324.53,
+JE-50170,2026-03-12,1010 Operating Cash,Card settlement - Store 02,CS-0312-02,10776.26,
+JE-50171,2026-03-12,1010 Operating Cash,Card settlement - Store 03,CS-0312-03,3780.82,
+JE-50172,2026-03-12,1010 Operating Cash,Card settlement - Store 04,CS-0312-04,3673.19,
+JE-50173,2026-03-12,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4119,5570.95,
+JE-50174,2026-03-12,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4124,2949.11,
+JE-50175,2026-03-12,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4184,9883.88,
+JE-50176,2026-03-13,1010 Operating Cash,Payroll funding,,,129695.04
+JE-50177,2026-03-13,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7719,,6194.85
+JE-50178,2026-03-13,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7726,,2365.38
+JE-50179,2026-03-13,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7757,,3547.09
+JE-50180,2026-03-13,1010 Operating Cash,Check 20413 - Granger Repair,CHK20413,,2554.19
+JE-50181,2026-03-13,1010 Operating Cash,Check 20433 - Pacer Fuel,CHK20433,,6613.79
+JE-50182,2026-03-13,1010 Operating Cash,Check 20450 - Pacer Fuel,CHK20450,,3083.88
+JE-50183,2026-03-13,1010 Operating Cash,Check 20454 - Yellowpine Warehousing,CHK20454,,1474.00
+JE-50184,2026-03-13,1010 Operating Cash,Check 20466 - Granger Repair,CHK20466,,1352.44
+JE-50185,2026-03-13,1010 Operating Cash,Check 20572 - Vantage Telematics,CHK20572,,2549.40
+JE-50186,2026-03-13,1010 Operating Cash,Check 20610 - Yellowpine Warehousing,CHK20610,,1180.24
+JE-50187,2026-03-13,1010 Operating Cash,Check 20612 - Yellowpine Warehousing,CHK20612,,658.49
+JE-50188,2026-03-13,1010 Operating Cash,Check 20617 - Granger Repair,CHK20617,,1336.50
+JE-50189,2026-03-13,1010 Operating Cash,Check 20659 - Summit Fleet Leasing,CHK20659,,469.50
+JE-50190,2026-03-13,1010 Operating Cash,Card settlement - Store 01,CS-0313-01,4270.08,
+JE-50191,2026-03-13,1010 Operating Cash,Card settlement - Store 02,CS-0313-02,686.43,
+JE-50192,2026-03-13,1010 Operating Cash,Card settlement - Store 03,CS-0313-03,2668.69,
+JE-50193,2026-03-13,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4120,2513.92,
+JE-50194,2026-03-13,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4146,10450.17,
+JE-50195,2026-03-13,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4148,4296.15,
+JE-50196,2026-03-13,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4193,10569.84,
+JE-50197,2026-03-13,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4198,11787.32,
+JE-50198,2026-03-16,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7730,,2828.37
+JE-50199,2026-03-16,1010 Operating Cash,ACH payment - Roadline Tires,ACH-7768,,940.63
+JE-50200,2026-03-16,1010 Operating Cash,Check 20474 - Zenith Uniforms,CHK20474,,6360.65
+JE-50201,2026-03-16,1010 Operating Cash,Check 20484 - Roadline Tires,CHK20484,,5829.59
+JE-50202,2026-03-16,1010 Operating Cash,Check 20487 - Tollway Authority,CHK20487,,1793.07
+JE-50203,2026-03-16,1010 Operating Cash,Check 20514 - Unified Insurance,CHK20514,,275.30
+JE-50204,2026-03-16,1010 Operating Cash,Check 20537 - Vantage Telematics,CHK20537,,1206.89
+JE-50205,2026-03-16,1010 Operating Cash,Check 20641 - Zenith Uniforms,CHK20641,,2390.17
+JE-50206,2026-03-16,1010 Operating Cash,Check 20646 - Tollway Authority,CHK20646,,1135.84
+JE-50207,2026-03-16,1010 Operating Cash,Card settlement - Store 01,CS-0316-01,2254.22,
+JE-50208,2026-03-16,1010 Operating Cash,Card settlement - Store 02,CS-0316-02,5989.22,
+JE-50209,2026-03-16,1010 Operating Cash,Card settlement - Store 03,CS-0316-03,4145.74,
+JE-50210,2026-03-16,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4102,8564.69,
+JE-50211,2026-03-16,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4125,2691.34,
+JE-50212,2026-03-16,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4127,40328.03,
+JE-50213,2026-03-16,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4142,3530.26,
+JE-50214,2026-03-17,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7705,,5798.74
+JE-50215,2026-03-17,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7710,,2384.23
+JE-50216,2026-03-17,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7740,,867.61
+JE-50217,2026-03-17,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7760,,7667.47
+JE-50218,2026-03-17,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7766,,7614.86
+JE-50219,2026-03-17,1010 Operating Cash,Check 20442 - Yellowpine Warehousing,CHK20442,,3149.42
+JE-50220,2026-03-17,1010 Operating Cash,Check 20456 - Vantage Telematics,CHK20456,,2000.44
+JE-50221,2026-03-17,1010 Operating Cash,Check 20459 - Pacer Fuel,CHK20459,,6520.63
+JE-50222,2026-03-17,1010 Operating Cash,Check 20528 - Granger Repair,CHK20528,,1576.91
+JE-50223,2026-03-17,1010 Operating Cash,Check 20534 - Wexford Parts,CHK20534,,2899.21
+JE-50224,2026-03-17,1010 Operating Cash,Check 20543 - Roadline Tires,CHK20543,,2755.79
+JE-50225,2026-03-17,1010 Operating Cash,Check 20570 - Pacer Fuel,CHK20570,,2866.99
+JE-50226,2026-03-17,1010 Operating Cash,Check 20604 - Yellowpine Warehousing,CHK20604,,2332.49
+JE-50227,2026-03-17,1010 Operating Cash,Check 20607 - Granger Repair,CHK20607,,5933.90
+JE-50228,2026-03-17,1010 Operating Cash,Check 20647 - Zenith Uniforms,CHK20647,,1950.39
+JE-50229,2026-03-17,1010 Operating Cash,Check 20652 - Wexford Parts,CHK20652,,4782.12
+JE-50230,2026-03-17,1010 Operating Cash,Card settlement - Store 01,CS-0317-01,2367.80,
+JE-50231,2026-03-17,1010 Operating Cash,Card settlement - Store 02,CS-0317-02,1064.53,
+JE-50232,2026-03-17,1010 Operating Cash,Card settlement - Store 03,CS-0317-03,2505.82,
+JE-50233,2026-03-17,1010 Operating Cash,Card settlement - Store 04,CS-0317-04,4772.94,
+JE-50234,2026-03-17,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4131,2110.70,
+JE-50235,2026-03-17,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4133,3975.49,
+JE-50236,2026-03-17,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4134,3534.56,
+JE-50237,2026-03-17,1010 Operating Cash,Customer receipt - Cedar Grove Markets,RCPT-4144,1060.37,
+JE-50238,2026-03-17,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4179,6921.52,
+JE-50239,2026-03-17,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4185,3592.42,
+JE-50240,2026-03-17,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4189,3839.16,
+JE-50241,2026-03-17,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4203,5857.71,
+JE-50242,2026-03-18,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7733,,1859.76
+JE-50243,2026-03-18,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7763,,4193.65
+JE-50244,2026-03-18,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7767,,2110.44
+JE-50245,2026-03-18,1010 Operating Cash,Check 20499 - Roadline Tires,CHK20499,,8433.78
+JE-50246,2026-03-18,1010 Operating Cash,Check 20531 - Zenith Uniforms,CHK20531,,7405.37
+JE-50247,2026-03-18,1010 Operating Cash,Check 20538 - Summit Fleet Leasing,CHK20538,,4088.36
+JE-50248,2026-03-18,1010 Operating Cash,Check 20544 - Unified Insurance,CHK20544,,2735.23
+JE-50249,2026-03-18,1010 Operating Cash,Check 20567 - Vantage Telematics,CHK20567,,1741.47
+JE-50250,2026-03-18,1010 Operating Cash,Check 20638 - Yellowpine Warehousing,CHK20638,,1566.34
+JE-50251,2026-03-18,1010 Operating Cash,Card settlement - Store 01,CS-0318-01,1687.42,
+JE-50252,2026-03-18,1010 Operating Cash,Card settlement - Store 02,CS-0318-02,1476.12,
+JE-50253,2026-03-18,1010 Operating Cash,Card settlement - Store 03,CS-0318-03,3515.52,
+JE-50254,2026-03-18,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4122,8351.54,
+JE-50255,2026-03-18,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4139,2579.54,
+JE-50256,2026-03-18,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4143,2176.61,
+JE-50257,2026-03-18,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4150,4836.87,
+JE-50258,2026-03-18,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4156,3107.60,
+JE-50259,2026-03-19,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7700,,13611.58
+JE-50260,2026-03-19,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7752,,5453.14
+JE-50261,2026-03-19,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7762,,766.38
+JE-50262,2026-03-19,1010 Operating Cash,Check 20451 - Granger Repair,CHK20451,,1522.79
+JE-50263,2026-03-19,1010 Operating Cash,Check 20453 - Pacer Fuel,CHK20453,,1107.19
+JE-50264,2026-03-19,1010 Operating Cash,Check 20616 - Granger Repair,CHK20616,,1078.47
+JE-50265,2026-03-19,1010 Operating Cash,Check 20622 - Roadline Tires,CHK20622,,987.60
+JE-50266,2026-03-19,1010 Operating Cash,Check 20636 - Granger Repair,CHK20636,,608.60
+JE-50267,2026-03-19,1010 Operating Cash,Check 20650 - Roadline Tires,CHK20650,,2337.31
+JE-50268,2026-03-19,1010 Operating Cash,Card settlement - Store 01,CS-0319-01,2001.34,
+JE-50269,2026-03-19,1010 Operating Cash,Card settlement - Store 02,CS-0319-02,4341.24,
+JE-50270,2026-03-19,1010 Operating Cash,Card settlement - Store 03,CS-0319-03,5056.29,
+JE-50271,2026-03-19,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4123,1233.05,
+JE-50272,2026-03-19,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4128,4242.15,
+JE-50273,2026-03-19,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4160,8394.03,
+JE-50274,2026-03-19,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4161,1072.15,
+JE-50275,2026-03-19,1010 Operating Cash,Customer receipt - Lowell Auto Parts,RCPT-4194,10502.55,
+JE-50276,2026-03-20,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7724,,1899.29
+JE-50277,2026-03-20,1010 Operating Cash,ACH payment - Wexford Parts,ACH-7727,,3539.53
+JE-50278,2026-03-20,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7751,,1353.53
+JE-50279,2026-03-20,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7901,,2212.32
+JE-50280,2026-03-20,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7902,,1223.84
+JE-50281,2026-03-20,1010 Operating Cash,Check 20414 - Unified Insurance,CHK20414,,1801.64
+JE-50282,2026-03-20,1010 Operating Cash,Check 20417 - Granger Repair,CHK20417,,1889.10
+JE-50283,2026-03-20,1010 Operating Cash,Check 20438 - Roadline Tires,CHK20438,,2142.88
+JE-50284,2026-03-20,1010 Operating Cash,Check 20501 - Zenith Uniforms,CHK20501,,1152.56
+JE-50285,2026-03-20,1010 Operating Cash,Check 20512 - Vantage Telematics,CHK20512,,447.07
+JE-50286,2026-03-20,1010 Operating Cash,Check 20523 - Vantage Telematics,CHK20523,,1895.92
+JE-50287,2026-03-20,1010 Operating Cash,Check 20584 - Unified Insurance,CHK20584,,1423.20
+JE-50288,2026-03-20,1010 Operating Cash,Check 20618 - Pacer Fuel,CHK20618,,2460.67
+JE-50289,2026-03-20,1010 Operating Cash,Check 20627 - Zenith Uniforms,CHK20627,,6124.36
+JE-50290,2026-03-20,1010 Operating Cash,Check 20645 - Yellowpine Warehousing,CHK20645,,664.00
+JE-50291,2026-03-20,1010 Operating Cash,Card settlement - Store 01,CS-0320-01,6619.16,
+JE-50292,2026-03-20,1010 Operating Cash,Card settlement - Store 02,CS-0320-02,1436.10,
+JE-50293,2026-03-20,1010 Operating Cash,Card settlement - Store 03,CS-0320-03,1740.57,
+JE-50294,2026-03-20,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4121,1771.51,
+JE-50295,2026-03-20,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4151,2700.77,
+JE-50296,2026-03-20,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4199,9795.72,
+JE-50297,2026-03-23,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7708,,1357.07
+JE-50298,2026-03-23,1010 Operating Cash,ACH payment - Granger Repair,ACH-7737,,3698.73
+JE-50299,2026-03-23,1010 Operating Cash,REV ACH payment - Pacer Fuel (posted in error),ACH-7901,2212.32,
+JE-50300,2026-03-23,1010 Operating Cash,REV ACH payment - Vantage Telematics (posted in error),ACH-7902,1223.84,
+JE-50301,2026-03-23,1010 Operating Cash,Check 20494 - Granger Repair,CHK20494,,1490.27
+JE-50302,2026-03-23,1010 Operating Cash,Check 20517 - Yellowpine Warehousing,CHK20517,,2655.34
+JE-50303,2026-03-23,1010 Operating Cash,Check 20579 - Unified Insurance,CHK20579,,6497.40
+JE-50304,2026-03-23,1010 Operating Cash,Check 20642 - Summit Fleet Leasing,CHK20642,,13477.33
+JE-50305,2026-03-23,1010 Operating Cash,Card settlement - Store 01,CS-0323-01,3020.30,
+JE-50306,2026-03-23,1010 Operating Cash,Card settlement - Store 02,CS-0323-02,2937.96,
+JE-50307,2026-03-23,1010 Operating Cash,Card settlement - Store 03,CS-0323-03,1962.89,
+JE-50308,2026-03-23,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4165,28858.55,
+JE-50309,2026-03-23,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4174,3252.78,
+JE-50310,2026-03-24,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7704,,1015.54
+JE-50311,2026-03-24,1010 Operating Cash,ACH payment - Roadline Tires,ACH-7706,,3938.57
+JE-50312,2026-03-24,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7732,,4103.67
+JE-50313,2026-03-24,1010 Operating Cash,Card settlement - Store 01,CS-0324-01,4361.58,
+JE-50314,2026-03-24,1010 Operating Cash,Card settlement - Store 02,CS-0324-02,4316.52,
+JE-50315,2026-03-24,1010 Operating Cash,Card settlement - Store 03,CS-0324-03,4183.39,
+JE-50316,2026-03-24,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4105,2565.46,
+JE-50317,2026-03-24,1010 Operating Cash,Customer receipt - Cedar Grove Markets,RCPT-4114,1298.60,
+JE-50318,2026-03-24,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4141,5232.97,
+JE-50319,2026-03-24,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4177,5378.85,
+JE-50320,2026-03-25,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7717,,1852.18
+JE-50321,2026-03-25,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7721,,1546.11
+JE-50322,2026-03-25,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7738,,8356.00
+JE-50323,2026-03-25,1010 Operating Cash,ACH payment - Wexford Parts,ACH-7755,,1617.96
+JE-50324,2026-03-25,1010 Operating Cash,ACH payment - Wexford Parts,ACH-7761,,525.20
+JE-50325,2026-03-25,1010 Operating Cash,Card settlement - Store 01,CS-0325-01,3854.07,
+JE-50326,2026-03-25,1010 Operating Cash,Card settlement - Store 02,CS-0325-02,1357.38,
+JE-50327,2026-03-25,1010 Operating Cash,Card settlement - Store 03,CS-0325-03,4529.77,
+JE-50328,2026-03-25,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4106,1143.66,
+JE-50329,2026-03-26,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7702,,1161.36
+JE-50330,2026-03-26,1010 Operating Cash,ACH payment - Roadline Tires,ACH-7718,,3156.63
+JE-50331,2026-03-26,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7731,,818.84
+JE-50332,2026-03-26,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7744,,1249.95
+JE-50333,2026-03-26,1010 Operating Cash,ACH payment - Pacer Fuel,ACH-7748,,713.21
+JE-50334,2026-03-26,1010 Operating Cash,Check 20665 - Tollway Authority,CHK20665,,1726.60
+JE-50335,2026-03-26,1010 Operating Cash,Card settlement - Store 01,CS-0326-01,3617.12,
+JE-50336,2026-03-26,1010 Operating Cash,Card settlement - Store 02,CS-0326-02,1858.69,
+JE-50337,2026-03-26,1010 Operating Cash,Card settlement - Store 03,CS-0326-03,7611.06,
+JE-50338,2026-03-26,1010 Operating Cash,Card settlement - Store 04,CS-0326-04,1692.06,
+JE-50339,2026-03-26,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4104,4511.35,
+JE-50340,2026-03-26,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4135,1538.74,
+JE-50341,2026-03-26,1010 Operating Cash,Customer receipt - Glenrock Outfitters,RCPT-4167,9741.37,
+JE-50342,2026-03-26,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4171,5073.12,
+JE-50343,2026-03-26,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4172,32128.78,
+JE-50344,2026-03-27,1010 Operating Cash,Payroll funding,,,132098.29
+JE-50345,2026-03-27,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7714,,3264.65
+JE-50346,2026-03-27,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7756,,1521.10
+JE-50347,2026-03-27,1010 Operating Cash,ACH payment - Granger Repair,ACH-7759,,2185.69
+JE-50348,2026-03-27,1010 Operating Cash,Check 20663 - Summit Fleet Leasing,CHK20663,,655.15
+JE-50349,2026-03-27,1010 Operating Cash,Card settlement - Store 01,CS-0327-01,1510.08,
+JE-50350,2026-03-27,1010 Operating Cash,Card settlement - Store 02,CS-0327-02,3780.93,
+JE-50351,2026-03-27,1010 Operating Cash,Card settlement - Store 03,CS-0327-03,2045.39,
+JE-50352,2026-03-27,1010 Operating Cash,Card settlement - Store 04,CS-0327-04,3483.73,
+JE-50353,2026-03-27,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4107,2700.22,
+JE-50354,2026-03-27,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4110,533.89,
+JE-50355,2026-03-27,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4112,15313.44,
+JE-50356,2026-03-27,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4137,1962.46,
+JE-50357,2026-03-27,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4138,3189.22,
+JE-50358,2026-03-27,1010 Operating Cash,Customer receipt - Arden Foods,RCPT-4157,3850.71,
+JE-50359,2026-03-27,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4159,1597.97,
+JE-50360,2026-03-27,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4169,8649.36,
+JE-50361,2026-03-27,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4188,5303.68,
+JE-50362,2026-03-30,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7713,,12540.46
+JE-50363,2026-03-30,1010 Operating Cash,ACH payment - Vantage Telematics,ACH-7735,,3790.71
+JE-50364,2026-03-30,1010 Operating Cash,Check 20661 - Zenith Uniforms,CHK20661,,12969.52
+JE-50365,2026-03-30,1010 Operating Cash,Card settlement - Store 01,CS-0330-01,2425.13,
+JE-50366,2026-03-30,1010 Operating Cash,Card settlement - Store 02,CS-0330-02,2431.34,
+JE-50367,2026-03-30,1010 Operating Cash,Card settlement - Store 03,CS-0330-03,3556.28,
+JE-50368,2026-03-30,1010 Operating Cash,Customer receipt - Fernwood Pharmacy,RCPT-4113,4555.10,
+JE-50369,2026-03-30,1010 Operating Cash,Customer receipt - Jasper Farm Co-op,RCPT-4147,34296.25,
+JE-50370,2026-03-30,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4153,2789.47,
+JE-50371,2026-03-30,1010 Operating Cash,Customer receipt - Dunmore Hardware,RCPT-4163,4716.54,
+JE-50372,2026-03-30,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4168,4596.96,
+JE-50373,2026-03-30,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4176,2453.98,
+JE-50374,2026-03-30,1010 Operating Cash,Customer receipt - Hollis Building Supply,RCPT-4178,8581.33,
+JE-50375,2026-03-30,1010 Operating Cash,Customer receipt - Elkhorn Grocers,RCPT-4186,2022.19,
+JE-50376,2026-03-30,1010 Operating Cash,Customer receipt - Cedar Grove Markets,RCPT-4187,3812.36,
+JE-50377,2026-03-30,1010 Operating Cash,Customer receipt - Ivy Lane Bakeries,RCPT-4192,5186.07,
+JE-50378,2026-03-31,1010 Operating Cash,ACH payment - Tollway Authority,ACH-7715,,1629.59
+JE-50379,2026-03-31,1010 Operating Cash,ACH payment - Summit Fleet Leasing,ACH-7720,,798.04
+JE-50380,2026-03-31,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7742,,3468.58
+JE-50381,2026-03-31,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7743,,2623.79
+JE-50382,2026-03-31,1010 Operating Cash,ACH payment - Unified Insurance,ACH-7754,,1932.93
+JE-50383,2026-03-31,1010 Operating Cash,ACH payment - Zenith Uniforms,ACH-7764,,42424.65
+JE-50384,2026-03-31,1010 Operating Cash,ACH payment - Wexford Parts,ACH-7765,,3008.19
+JE-50385,2026-03-31,1010 Operating Cash,ACH payment - Yellowpine Warehousing,ACH-7769,,2080.17
+JE-50386,2026-03-31,1010 Operating Cash,Card settlement - Store 01,CS-0331-01,2443.91,
+JE-50387,2026-03-31,1010 Operating Cash,Card settlement - Store 02,CS-0331-02,2115.29,
+JE-50388,2026-03-31,1010 Operating Cash,Card settlement - Store 03,CS-0331-03,1105.48,
+JE-50389,2026-03-31,1010 Operating Cash,Customer receipt - Kingsley Beverages,RCPT-4300,19237.20,
+JE-50390,2026-03-31,1010 Operating Cash,Customer receipt - Blackstone Retail,RCPT-4301,1960.62,
