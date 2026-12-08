@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"t2"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"Thinking"}}
+{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"{\"n\":3,\"w\":\"lake\"}"}}
+{"type":"turn.completed","usage":{"input_tokens":812,"cached_input_tokens":0,"output_tokens":31}}

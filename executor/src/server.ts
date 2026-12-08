@@ -22,14 +22,16 @@ function log(level: "info" | "warn" | "error", msg: string, meta: Record<string,
   );
 }
 
+/**
+ * Uses FDE_SIM_EXECUTOR_SECRET in dev mode, otherwise a fresh secret per start. Either way the
+ * secret is written to the shared file, so a containerized app always reads the one in use.
+ */
 async function loadSecret(): Promise<string> {
   const fromEnv = process.env.FDE_SIM_EXECUTOR_SECRET;
-  if (fromEnv) {
-    if (fromEnv.length < 32)
-      throw new Error("FDE_SIM_EXECUTOR_SECRET must be at least 32 characters");
-    return fromEnv;
+  if (fromEnv && fromEnv.length < 32) {
+    throw new Error("FDE_SIM_EXECUTOR_SECRET must be at least 32 characters");
   }
-  const secret = randomBytes(32).toString("hex");
+  const secret = fromEnv || randomBytes(32).toString("hex");
   await mkdir(path.dirname(SECRET_FILE), { recursive: true });
   const tmp = `${SECRET_FILE}.tmp`;
   await writeFile(tmp, secret, { mode: 0o644 });

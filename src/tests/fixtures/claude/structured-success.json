@@ -1,0 +1,19 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "api_error_status": null,
+  "duration_ms": 760,
+  "num_turns": 2,
+  "result": "{\"n\":7,\"w\":\"river\"}",
+  "structured_output": { "n": 7, "w": "river" },
+  "stop_reason": "tool_use",
+  "terminal_reason": "completed",
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 1108,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 74
+  },
+  "modelUsage": { "claude-haiku-5-5": { "inputTokens": 2, "outputTokens": 74 } }
+}

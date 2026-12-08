@@ -1,0 +1,13 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": true,
+  "api_error_status": null,
+  "duration_ms": 32,
+  "num_turns": 1,
+  "result": "Not logged in · Please run /login",
+  "stop_reason": "stop_sequence",
+  "terminal_reason": "api_error",
+  "usage": { "input_tokens": 0, "output_tokens": 0 },
+  "modelUsage": {}
+}

@@ -1,7 +1,38 @@
 @import "tailwindcss";
 
+/* Working-papers palette: paper, ink, hairline rules, ledger green for verified, amber and red flags. */
 @theme {
-  --font-mono:
-    var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-  --color-background: #09090b;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-paper: #f4f5f2;
+  --color-sheet: #ffffff;
+  --color-ink: #17202e;
+  --color-ink-muted: #586171;
+  --color-ink-faint: #8a919c;
+  --color-rule: #d9dcd5;
+  --color-rule-strong: #b9beb4;
+  --color-ledger: #1f6b4e;
+  --color-ledger-strong: #165039;
+  --color-ledger-soft: #e2eee7;
+  --color-flag: #9a5711;
+  --color-flag-soft: #f5eadb;
+  --color-stop: #a5302b;
+  --color-stop-soft: #f6e2df;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-paper text-ink;
+    font-feature-settings: "tnum" 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ledger);
+    outline-offset: 2px;
+  }
 }

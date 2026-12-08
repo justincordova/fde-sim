@@ -1,0 +1,74 @@
+// Browser-side fetch wrapper for /api routes. Echoes the launch token cookie in a header,
+// refreshes it once after a server restart, and announces when that fails.
+
+import {
+  BOOTSTRAP_PATH,
+  SERVER_RESTARTED_EVENT,
+  TOKEN_COOKIE,
+  TOKEN_HEADER,
+} from "@/constants/security";
+
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function readTokenCookie(): string {
+  const match = document.cookie.split("; ").find((c) => c.startsWith(`${TOKEN_COOKIE}=`));
+  return match ? decodeURIComponent(match.slice(TOKEN_COOKIE.length + 1)) : "";
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  return fetch(path, {
+    ...init,
+    credentials: "same-origin",
+    headers: {
+      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+      ...init.headers,
+      [TOKEN_HEADER]: readTokenCookie(),
+    },
+  });
+}
+
+async function toError(response: Response): Promise<ApiClientError> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string;
+    code?: string;
+  } | null;
+  return new ApiClientError(
+    response.status,
+    body?.error ?? `Request failed (${response.status})`,
+    body?.code
+  );
+}
+
+export async function api<T>(
+  path: string,
+  options: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; signal?: AbortSignal } = {}
+): Promise<T> {
+  const init: RequestInit = {
+    method: options.method ?? "GET",
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+  };
+  let response = await send(path, init);
+  if (response.status === 403) {
+    const error = await toError(response);
+    if (error.code !== "token") throw error;
+    const bootstrap = await fetch(BOOTSTRAP_PATH, { credentials: "same-origin" }).catch(() => null);
+    if (bootstrap?.ok) response = await send(path, init);
+    if (!bootstrap?.ok || response.status === 403) {
+      window.dispatchEvent(new Event(SERVER_RESTARTED_EVENT));
+      throw new ApiClientError(403, "The server restarted. Reload to continue.", "token");
+    }
+  }
+  if (!response.ok) throw await toError(response);
+  return (await response.json()) as T;
+}

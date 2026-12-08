@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "roles": {
+    "client": { "provider": "claude-cli", "model": "haiku" },
+    "assistant": { "provider": "claude-cli", "model": "haiku" },
+    "coach": { "provider": "claude-cli", "model": "sonnet" },
+    "grader": { "provider": "claude-cli", "model": "opus" },
+    "generator": { "provider": "claude-cli", "model": "opus" }
+  }
+}
