@@ -1,0 +1,37 @@
+#!/bin/sh
+# Logs a CLI in as the app's runtime user, so the app can read the login files.
+# Usage: docker compose exec -it app fde-sim-login claude|codex
+set -eu
+
+. /run/fde-sim/runtime.env
+chown "$FDE_SIM_RUNTIME_UID:$FDE_SIM_RUNTIME_GID" "$HOME"
+chown -R "$FDE_SIM_RUNTIME_UID:$FDE_SIM_RUNTIME_GID" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME"
+
+as_runtime_user() {
+  exec setpriv --reuid="$FDE_SIM_RUNTIME_UID" --regid="$FDE_SIM_RUNTIME_GID" --clear-groups \
+    env -i PATH="$PATH" HOME="$HOME" TERM="${TERM:-xterm}" LANG=C.UTF-8 \
+    CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR" CODEX_HOME="$CODEX_HOME" "$@"
+}
+
+case "${1:-}" in
+  claude)
+    cat <<'EOF'
+Signing in to Claude (Pro/Max subscription).
+Open the link below, approve, and copy the token it prints.
+Then add this line to .env.local in the repo folder:
+
+  CLAUDE_CODE_OAUTH_TOKEN=<the token>
+
+and run `docker compose up -d` so the app picks it up. The token lasts one year.
+EOF
+    as_runtime_user claude setup-token
+    ;;
+  codex)
+    echo "Signing in to ChatGPT for Codex. The login is saved in the codex-home volume."
+    as_runtime_user codex login --device-auth
+    ;;
+  *)
+    echo "usage: fde-sim-login claude|codex" >&2
+    exit 2
+    ;;
+esac

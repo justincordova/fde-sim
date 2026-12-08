@@ -1,0 +1,12 @@
+[project]
+name = "fde-sim-runner"
+version = "1.0.0"
+description = "Pinned Python environment for fde-sim run containers"
+requires-python = "==3.12.*"
+dependencies = [
+  "numpy==2.5.5",
+  "pandas==3.1.2",
+]
+
+[tool.uv]
+package = false

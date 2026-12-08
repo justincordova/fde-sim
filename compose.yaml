@@ -1,0 +1,71 @@
+name: fde-sim
+
+services:
+  # Builds the pinned Python image that every run container uses, then exits.
+  runner:
+    build: ./docker/runner
+    image: fde-sim-runner:1
+    command: ["python", "-c", "pass"]
+    network_mode: none
+    restart: "no"
+
+  # The only service with the Docker socket. Reachable only on the internal network.
+  executor:
+    build:
+      context: .
+      dockerfile: docker/executor/Dockerfile
+    image: fde-sim-executor:local
+    depends_on:
+      runner:
+        condition: service_completed_successfully
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./scenarios:/scenarios:ro
+      - exec-jobs:/exec
+      - exec-secret:/secret
+    networks:
+      - exec-internal
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    image: fde-sim-app:local
+    depends_on:
+      runner:
+        condition: service_completed_successfully
+      executor:
+        condition: service_healthy
+    env_file:
+      - path: .env.local
+        required: false
+    environment:
+      FDE_SIM_PORT: ${FDE_SIM_PORT:-3000}
+      FDE_SIM_EXECUTOR_URL: http://executor:3100
+      FDE_SIM_SECRET_FILE: /run/fde-sim-secret/executor-secret
+      FDE_SIM_UID: ${FDE_SIM_UID:-}
+      FDE_SIM_GID: ${FDE_SIM_GID:-}
+    ports:
+      - "127.0.0.1:${FDE_SIM_PORT:-3000}:3000"
+    volumes:
+      - ./scenarios:/app/scenarios
+      - ./data:/app/data
+      - claude-home:/home/fde/.claude
+      - codex-home:/home/fde/.codex
+      - exec-secret:/run/fde-sim-secret:ro
+    networks:
+      - default
+      - exec-internal
+    restart: unless-stopped
+
+networks:
+  exec-internal:
+    internal: true
+
+volumes:
+  exec-jobs:
+    name: fde-sim-exec
+  exec-secret:
+  claude-home:
+  codex-home:

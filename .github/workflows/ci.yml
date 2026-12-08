@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm run type-check
+      - run: pnpm run test
+      - run: pnpm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  isolation:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Configure dev executor secret
+        run: echo "FDE_SIM_EXECUTOR_SECRET=$(openssl rand -hex 32)" > .env.local
+      - name: Start executor and runner
+        run: docker compose --env-file .env.local -f compose.yaml -f compose.dev.yaml up --build -d --wait executor
+      - name: Smoke test the published dev port
+        run: curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://127.0.0.1:3100/health
+      - run: pnpm run test:integration
+      - name: Executor logs
+        if: failure()
+        run: docker compose logs executor

@@ -1,0 +1,16 @@
+# Dev override: run `pnpm dev` on the host against the real containerized executor.
+#   docker compose --env-file .env.local -f compose.yaml -f compose.dev.yaml up --build executor runner
+services:
+  executor:
+    # Docker drops published ports on containers attached only to internal networks,
+    # so dev mode adds a normal bridge network. The port is published on 127.0.0.1 only.
+    networks:
+      - exec-internal
+      - exec-dev
+    ports:
+      - "127.0.0.1:${FDE_SIM_EXECUTOR_PORT:-3100}:3100"
+    environment:
+      FDE_SIM_EXECUTOR_SECRET: ${FDE_SIM_EXECUTOR_SECRET:?set FDE_SIM_EXECUTOR_SECRET in .env.local}
+
+networks:
+  exec-dev: {}

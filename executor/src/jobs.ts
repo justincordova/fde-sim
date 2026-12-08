@@ -1,0 +1,323 @@
+import { randomBytes } from "node:crypto";
+import { chown, lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import {
+  isInSessionRun,
+  type KillReason,
+  LIMITS,
+  type RunOutputFile,
+  type RunResult,
+  type RunType,
+  type SmokeResult,
+} from "../../shared/runner.ts";
+import { docker, getStatus, infraProblem, killContainer, spawnDocker } from "./docker.ts";
+import {
+  buildRunArgs,
+  buildSmokeArgs,
+  containerName,
+  MOUNTS,
+  writableDirs,
+} from "./docker-args.ts";
+import {
+  readHiddenFactIds,
+  readScenarioData,
+  readScenarioFile,
+  ScenarioFileError,
+} from "./scenario-files.ts";
+import { PrioritySlots } from "./slots.ts";
+import type { ParsedRunRequest } from "./validate.ts";
+
+export class InfraError extends Error {}
+
+export interface JobConfig {
+  execRoot: string;
+  scenariosRoot: string;
+}
+
+interface ActiveJob {
+  sessionId: string;
+  type: RunType;
+  kill: (reason: KillReason) => void;
+}
+
+const slots = new PrioritySlots(LIMITS.maxConcurrentRuns);
+const active = new Map<string, ActiveJob>();
+const DISK_POLL_MS = 500;
+const STATUS_TTL_MS = 30_000;
+let statusCheckedAt = 0;
+
+async function ensureInfraReady() {
+  if (Date.now() - statusCheckedAt < STATUS_TTL_MS) return;
+  const problem = infraProblem(await getStatus());
+  if (problem) throw new InfraError(problem);
+  statusCheckedAt = Date.now();
+}
+
+export function newJobId(): string {
+  return `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`;
+}
+
+function jobDir(config: JobConfig, jobId: string) {
+  return path.join(config.execRoot, "jobs", jobId);
+}
+
+async function dirSize(dir: string): Promise<number> {
+  let total = 0;
+  let entries: string[];
+  try {
+    entries = await readdir(dir);
+  } catch {
+    return 0;
+  }
+  for (const name of entries) {
+    const full = path.join(dir, name);
+    try {
+      const stats = await lstat(full);
+      if (stats.isDirectory()) total += await dirSize(full);
+      else total += stats.size;
+    } catch {
+      // The file may have been removed between readdir and lstat.
+    }
+  }
+  return total;
+}
+
+async function collectOutputs(
+  root: string,
+  prefix: string
+): Promise<{ files: RunOutputFile[]; tooLarge: boolean }> {
+  const files: RunOutputFile[] = [];
+  let total = 0;
+  const walk = async (dir: string, rel: string): Promise<boolean> => {
+    const entries = (await readdir(dir)).sort();
+    for (const name of entries) {
+      const full = path.join(dir, name);
+      const relPath = rel ? `${rel}/${name}` : name;
+      const stats = await lstat(full);
+      if (stats.isDirectory()) {
+        if (!(await walk(full, relPath))) return false;
+        continue;
+      }
+      if (!stats.isFile()) continue;
+      total += stats.size;
+      if (total > LIMITS.maxOutputBytes) return false;
+      const content = await readFile(full);
+      files.push({
+        path: `${prefix}/${relPath}`,
+        contentBase64: content.toString("base64"),
+        size: stats.size,
+        mtimeMs: stats.mtimeMs,
+      });
+    }
+    return true;
+  };
+  const ok = await walk(root, "");
+  return ok ? { files, tooLarge: false } : { files: [], tooLarge: true };
+}
+
+/** Stages the job folder from request content and no-follow copies of scenario files. */
+async function stageJob(config: JobConfig, jobId: string, req: ParsedRunRequest) {
+  const root = jobDir(config, jobId);
+  for (const { dir, writable } of MOUNTS[req.type]) {
+    const full = path.join(root, dir);
+    await mkdir(full, { recursive: true, mode: 0o755 });
+    if (writable) await chown(full, LIMITS.runUid, LIMITS.runGid);
+  }
+  const src = path.join(root, "src");
+  const data = path.join(root, "data");
+
+  switch (req.type) {
+    case "assistant":
+      await writeFile(path.join(src, "code.py"), req.code ?? "", { mode: 0o644 });
+      break;
+    case "part2":
+      await writeFile(path.join(src, "main.py"), req.code ?? "", { mode: 0o644 });
+      break;
+    case "generate": {
+      const script = await readScenarioFile(
+        config.scenariosRoot,
+        req.scenarioId,
+        "generate_data.py"
+      );
+      await writeFile(path.join(src, "script.py"), script, { mode: 0o644 });
+      break;
+    }
+    case "solution": {
+      if (req.naiveFactId) {
+        const factIds = await readHiddenFactIds(config.scenariosRoot, req.scenarioId);
+        if (!factIds.includes(req.naiveFactId)) {
+          throw new ScenarioFileError(
+            `naiveFactId ${req.naiveFactId} is not a hidden fact of this scenario`
+          );
+        }
+      }
+      const script = await readScenarioFile(config.scenariosRoot, req.scenarioId, "solution.py");
+      await writeFile(path.join(src, "script.py"), script, { mode: 0o644 });
+      break;
+    }
+  }
+
+  if (req.type !== "generate") {
+    for (const file of await readScenarioData(config.scenariosRoot, req.scenarioId)) {
+      await writeFile(path.join(data, file.name), file.content, { mode: 0o644 });
+    }
+  }
+}
+
+export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<RunResult> {
+  await ensureInfraReady();
+  const jobId = newJobId();
+  const root = jobDir(config, jobId);
+  try {
+    await stageJob(config, jobId, req);
+
+    const queuedAt = Date.now();
+    const release = await slots.acquire(isInSessionRun(req.type));
+    const queuedMs = Date.now() - queuedAt;
+    try {
+      return await executeStaged(config, jobId, req, queuedMs);
+    } finally {
+      release();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+async function executeStaged(
+  config: JobConfig,
+  jobId: string,
+  req: ParsedRunRequest,
+  queuedMs: number
+): Promise<RunResult> {
+  const root = jobDir(config, jobId);
+  const name = containerName(jobId);
+  const writable = writableDirs(req.type).map((d) => path.join(root, d));
+  let killReason: KillReason | null = null;
+  const kill = (reason: KillReason) => {
+    if (killReason) return;
+    killReason = reason;
+    void killContainer(name);
+  };
+  active.set(jobId, { sessionId: req.sessionId, type: req.type, kill });
+
+  const startedAt = Date.now();
+  const timer = setTimeout(() => kill("timeout"), req.timeoutMs);
+  let polling = false;
+  const diskPoll = setInterval(async () => {
+    if (polling || killReason) return;
+    polling = true;
+    try {
+      let total = 0;
+      for (const dir of writable) total += await dirSize(dir);
+      if (total > LIMITS.maxWritableBytes) kill("disk");
+    } finally {
+      polling = false;
+    }
+  }, DISK_POLL_MS);
+
+  try {
+    const run = spawnDocker(
+      buildRunArgs({
+        jobId,
+        type: req.type,
+        sessionId: req.sessionId,
+        timeoutMs: req.timeoutMs,
+        naiveFactId: req.naiveFactId,
+      })
+    );
+    const { exitCode, stdout, stderr } = await run.done;
+    const durationMs = Date.now() - startedAt;
+
+    if (exitCode === 125 && !killReason) {
+      statusCheckedAt = 0;
+      throw new InfraError(
+        `Docker could not start the run container: ${stderr.text.trim().slice(0, 500)}`
+      );
+    }
+
+    let outputs: RunOutputFile[] = [];
+    let outputTooLarge = killReason === "disk";
+    if (!outputTooLarge) {
+      for (const dir of writableDirs(req.type)) {
+        const collected = await collectOutputs(path.join(root, dir), dir);
+        if (collected.tooLarge) {
+          outputTooLarge = true;
+          outputs = [];
+          break;
+        }
+        outputs.push(...collected.files);
+      }
+    }
+
+    return {
+      jobId,
+      exitCode,
+      durationMs,
+      queuedMs,
+      killReason,
+      stdout: stdout.text,
+      stderr: stderr.text,
+      stdoutTruncated: stdout.truncated,
+      stderrTruncated: stderr.truncated,
+      outputs,
+      outputTooLarge,
+    };
+  } finally {
+    clearTimeout(timer);
+    clearInterval(diskPoll);
+    active.delete(jobId);
+  }
+}
+
+export function killSessionRuns(sessionId: string, type: RunType): number {
+  let count = 0;
+  for (const job of active.values()) {
+    if (job.sessionId === sessionId && job.type === type) {
+      job.kill("deadline");
+      count++;
+    }
+  }
+  return count;
+}
+
+export async function runSmoke(): Promise<SmokeResult> {
+  const problem = infraProblem(await getStatus());
+  if (problem)
+    return { ok: false, durationMs: 0, pandasVersion: null, networkBlocked: false, error: problem };
+  const startedAt = Date.now();
+  const run = spawnDocker(buildSmokeArgs(newJobId()));
+  const { exitCode, stdout, stderr } = await run.done;
+  const durationMs = Date.now() - startedAt;
+  try {
+    const parsed = JSON.parse(stdout.text.trim().split("\n").pop() ?? "") as {
+      pandas: string;
+      networkBlocked: boolean;
+    };
+    return {
+      ok: exitCode === 0 && parsed.networkBlocked,
+      durationMs,
+      pandasVersion: parsed.pandas,
+      networkBlocked: parsed.networkBlocked,
+      error: parsed.networkBlocked ? null : "The run container could reach the network.",
+    };
+  } catch {
+    return {
+      ok: false,
+      durationMs,
+      pandasVersion: null,
+      networkBlocked: false,
+      error: `Smoke test failed (exit ${exitCode}): ${stderr.text.slice(0, 500)}`,
+    };
+  }
+}
+
+/** Removes leftover containers (found by label, so only fde-sim's own) and job folders from a previous executor process. */
+export async function cleanupLeftovers(config: JobConfig) {
+  const ids = (await docker(["ps", "-aq", "--filter", "label=fde-sim.job"]))
+    .split("\n")
+    .filter(Boolean);
+  if (ids.length > 0) await docker(["rm", "-f", ...ids], 60_000);
+  await rm(path.join(config.execRoot, "jobs"), { recursive: true, force: true });
+  await mkdir(path.join(config.execRoot, "jobs"), { recursive: true, mode: 0o755 });
+}
