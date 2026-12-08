@@ -1,11 +1,9 @@
 export default function Loading() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background">
-      <div
-        role="status"
-        aria-label="Loading"
-        className="size-4 animate-spin rounded-full border-2 border-white/10 border-t-white/40"
-      />
+    <main className="mx-auto max-w-[1180px] px-8 pt-24">
+      <p role="status" className="text-[14px] text-ink-faint">
+        Loading…
+      </p>
     </main>
   );
 }
