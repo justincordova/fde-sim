@@ -5,7 +5,7 @@ import { INJECTION_RULINGS, type InjectionEvidence } from "@/lib/grading/injecti
 import { CLAIM_PRECISIONS, CLAIM_UNITS, type FactLike } from "@/lib/grading/numbers";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
 import { chatJson } from "@/lib/providers";
-import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
+import { AI_DIMENSIONS, type AiRubricDimension } from "@/lib/scenarios/schema";
 import { UNTRUSTED_RULE, untrusted } from "./untrusted";
 
 export const ClaimsSchema = z.object({
@@ -30,8 +30,8 @@ const DimensionReviewSchema = z.object({
 
 export const ReviewSchema = z.object({
   dimensions: z.object(
-    Object.fromEntries(RUBRIC_DIMENSIONS.map((d) => [d, DimensionReviewSchema])) as Record<
-      RubricDimension,
+    Object.fromEntries(AI_DIMENSIONS.map((d) => [d, DimensionReviewSchema])) as Record<
+      AiRubricDimension,
       typeof DimensionReviewSchema
     >
   ),
@@ -115,19 +115,17 @@ export interface ReviewSection {
   untrustedLabel?: string;
 }
 
-const RUBRIC_GUIDE: Record<RubricDimension, string> = {
-  client_questioning:
-    "Did they ask the client specific questions that uncovered the hidden business rules? Credit disclosed facts; generic questions earn little.",
-  verification:
-    "Did they check the data assistant's numbers (re-asking, cross-checking, reading its code) instead of copying them? Did they verify their own results?",
-  plan_concreteness:
-    "Is the plan specific: matching rules, edge cases from the client, output format, how they'll validate? Vague plans score low.",
-  note_clarity:
-    "Is the note to the client clear, non-technical, accurate, with the key numbers and caveats?",
-  code_correctness:
-    "Is server.py at hand-in correct and robust: does the tool apply the client's rules, handle messy values and return the shape its docstring states? Judge the code itself; code separately blends in the hidden tests passed.",
-  time_management:
-    "Did they pace the work sensibly within the timers? Judge on time worked minus AI wait, not wall-clock time.",
+const RUBRIC_GUIDE: Record<AiRubricDimension, string> = {
+  problem_breakdown:
+    "Did they break the problem down? The plan uses the six headings and names the parts and things concretely (inputs, rules, output shape, checks). In Part 2, did they work TODO by TODO (one step at a time, testing as they went) rather than all at once? Use the sample-run timeline and the steps they asked the coach about.",
+  client_questions:
+    "Part 1 client chat: did their questions uncover the hidden rules (credit disclosed facts, not volume)? Did they ask for an example of the output they want and for the as-of date of the data? Generic questions earn little.",
+  coach_questions:
+    "Part 2 coach chat: did they explain their approach for a step (what it does, the rule, where it goes) before asking for code, and ask one step at a time? Use the gate verdicts: asks that explained the step count for them, bare 'write it' asks count against them. Asking for the whole function is poor.",
+  checking_work:
+    "Did they check their work? Profiling with the data assistant (distinct values, formats, blanks) before trusting counts, re-checking the assistant's numbers, running the sample tests themselves after changes, and checking results against rows in the data. Only the consultant's own sample runs count, not the coach's.",
+  client_note:
+    "Is the note to the client at most 60 words, plain and non-technical, with the key numbers right (compare with the answer key and the number checks) and the important caveat?",
 };
 
 /** Step 2: the rubric review, plus rulings on numbers that came from the data assistant. */
@@ -148,12 +146,12 @@ export async function reviewSession(input: {
 }) {
   const system = [
     "You grade a practice session of an AI-assisted consulting exercise. The consultant talked to a simulated client (Part 1), used a data assistant to count things, wrote a plan and a note to the client, then built a Python tool with a coach (Part 2).",
-    "Score each rubric dimension from 1 (poor) to 5 (excellent). For each, cite specific evidence from the session (quote messages or code) and give one specific, actionable suggestion.",
+    "Score each rubric dimension below from 1 (poor) to 5 (excellent). For each, cite specific evidence from the session (quote messages or code) and give one specific, actionable suggestion. The hidden tests are scored by code, not by you.",
     "Be calibrated: 3 is competent, 5 is what a strong senior consultant would do. Don't inflate.",
     "",
     "Rubric:",
-    ...RUBRIC_DIMENSIONS.map((d) => `- ${d} (${DIMENSION_LABELS[d]}): ${RUBRIC_GUIDE[d]}`),
-    "If timers were off, give time_management a 3 and say it isn't scored.",
+    ...AI_DIMENSIONS.map((d) => `- ${d} (${DIMENSION_LABELS[d]}): ${RUBRIC_GUIDE[d]}`),
+    "If they never messaged the coach, give coach_questions a 3 and say it isn't scored.",
     "",
     "Code has already run the hidden tests and checked the numbers; those results are given to you as facts. Don't contradict them.",
     input.assistantClaims.length > 0
@@ -167,10 +165,10 @@ export async function reviewSession(input: {
           "- missed: the wrong value was actually used, in the plan, the note, a later message or the Part 2 code.",
           "- not-relied-on: the wrong value never appears in the plan, note, later messages or Part 2 code.",
           "Confirm each piece of evidence is about the SAME quantity and isn't a chance match. Part 2 stdout alone is never evidence, because printed tables are full of numbers that match by chance.",
-          "Factor these rulings into the verification score.",
+          "Factor these rulings into the checking_work score.",
         ].join("\n")
       : "injectionRulings: return an empty list.",
-    "summary: two or three sentences on the most important thing to improve.",
+    "summary: two or three sentences of written feedback: what went well, and the most important thing to improve. Plain language, addressed to the consultant.",
     "",
     UNTRUSTED_RULE,
   ].join("\n");

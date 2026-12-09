@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coachShare, timeWorkedMs } from "@/lib/grading/process";
+import { coachGateStats, coachShare, timeWorkedMs } from "@/lib/grading/process";
 import type { Session } from "@/lib/sessions/schema";
 
 describe("coachShare", () => {
@@ -39,5 +39,31 @@ describe("timeWorkedMs", () => {
     } as unknown as Session;
     expect(timeWorkedMs(session, "part1")).toBe(15 * 60_000);
     expect(timeWorkedMs(session, "part2")).toBeNull();
+  });
+});
+
+describe("coachGateStats", () => {
+  it("counts explained, unexplained and general asks, and steps explained the first time", () => {
+    const coach = (step: number | null, understood: boolean) => ({
+      role: "coach",
+      gate: { step, understood },
+    });
+    const stats = coachGateStats([
+      { role: "user" },
+      coach(1, true),
+      coach(2, false),
+      coach(2, true),
+      coach(null, false),
+      { role: "coach" },
+      { role: "error" },
+    ]);
+    expect(stats).toEqual({
+      judged: 4,
+      explained: 2,
+      unexplained: 1,
+      general: 1,
+      steps: [1, 2],
+      explainedFirstTime: [1],
+    });
   });
 });

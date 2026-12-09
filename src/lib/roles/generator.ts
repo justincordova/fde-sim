@@ -65,7 +65,7 @@ Follow the example's structure exactly (schemaVersion 2, every field present):
     - At least 2 sample cases: small (a handful of ids, at most 100 rows in total), handpicked, one of them showing a trap.
     - At least 4 hidden cases: the whole extract ("all" for every param), plus one small case per hidden fact that fails unless that fact's rule is applied.
     - No hidden case may pick exactly the same rows as a sample case.
-- rubricWeights: client_questioning, verification, plan_concreteness, note_clarity, code_correctness, time_management (numbers; the example's weights are a good default).
+- rubricWeights: problem_breakdown, client_questions, coach_questions, checking_work, client_note, hidden_tests (numbers; the example's weights are a good default).
 
 ## Python rules (all three scripts)
 

@@ -96,11 +96,11 @@
     ]
   },
   "rubricWeights": {
-    "client_questioning": 1,
-    "verification": 1,
-    "plan_concreteness": 1,
-    "note_clarity": 1,
-    "code_correctness": 1.5,
-    "time_management": 0.5
+    "problem_breakdown": 1,
+    "client_questions": 1,
+    "coach_questions": 1,
+    "checking_work": 1,
+    "client_note": 1,
+    "hidden_tests": 1.5
   }
 }

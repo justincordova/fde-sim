@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Adapter, ChatRequest } from "@/lib/providers/types";
-import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
+import { AI_DIMENSIONS } from "@/lib/scenarios/schema";
 import { RUNNER_VERSION } from "../../../shared/runner.ts";
 
 const repo = path.resolve(__dirname, "../../..");
@@ -25,7 +25,7 @@ const NOTE = "Hi Dana, we found 37 duplicate invoices and 12 extra payments wort
 
 const review = {
   dimensions: Object.fromEntries(
-    RUBRIC_DIMENSIONS.map((d) => [
+    AI_DIMENSIONS.map((d) => [
       d,
       { score: 4, evidence: `evidence for ${d}`, suggestion: `do better at ${d}` },
     ])
@@ -204,10 +204,15 @@ describe("grading a finished session", () => {
     ]);
 
     const dims = grade.dimensions;
-    expect(dims?.code_correctness).toMatchObject({ ai: 4, automated: 5, final: 4.5 });
-    expect(dims?.note_clarity.final).toBe(2);
+    expect(dims?.hidden_tests).toMatchObject({ ai: null, automated: 5, final: 5 });
+    expect(dims?.client_note?.final).toBe(2);
+    // The coach wasn't used, so coach questions aren't scored.
+    expect(dims?.coach_questions).toMatchObject({ na: true, final: null });
+    expect(grade.schemaVersion).toBe(3);
     expect(grade.overall).toBeGreaterThan(3);
     expect(grade.process.runs).toEqual({ total: 1, onTime: 1, allPassed: 1 });
+    expect(grade.process.coachRuns).toBe(0);
+    expect(grade.process.coachGate).toMatchObject({ judged: 0 });
     expect(grade.process.facts).toHaveLength(3);
 
     const files = path.join(store.sessionDir(id), "grades");

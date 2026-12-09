@@ -14,13 +14,19 @@ import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 
 const SHORT: Record<RubricDimension, string> = {
-  client_questioning: "Client",
-  verification: "Verify",
-  plan_concreteness: "Plan",
-  note_clarity: "Note",
-  code_correctness: "Code",
-  time_management: "Time",
+  problem_breakdown: "Plan",
+  client_questions: "Client",
+  coach_questions: "Coach",
+  checking_work: "Checks",
+  client_note: "Note",
+  hidden_tests: "Tests",
 };
+
+/** Graded before the current rubric: none of its dimensions are in the grade. */
+const olderRubric = (item: HistoryItem) =>
+  item.grade !== null &&
+  Object.keys(item.grade.dimensions).length > 0 &&
+  RUBRIC_DIMENSIONS.every((d) => !(d in (item.grade?.dimensions ?? {})));
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -342,11 +348,21 @@ export function HistoryList() {
                       <Score value={item.grade?.overall} strong />
                     )}
                   </td>
-                  {RUBRIC_DIMENSIONS.map((d) => (
-                    <td key={d} className="py-2.5 pr-3 text-right text-[13px]">
-                      <Score value={item.grade?.dimensions[d]} />
+                  {olderRubric(item) ? (
+                    <td
+                      colSpan={RUBRIC_DIMENSIONS.length}
+                      className="py-2.5 pr-3 text-right text-[12.5px] text-ink-faint"
+                      title="Graded on an older rubric. Open the session to see its scores."
+                    >
+                      Older rubric
                     </td>
-                  ))}
+                  ) : (
+                    RUBRIC_DIMENSIONS.map((d) => (
+                      <td key={d} className="py-2.5 pr-3 text-right text-[13px]">
+                        <Score value={item.grade?.dimensions[d]} />
+                      </td>
+                    ))
+                  )}
                   <td className="py-3 pr-5 pl-3 font-mono text-[12px] text-ink-faint">
                     {item.grade?.graderModel ?? ""}
                   </td>

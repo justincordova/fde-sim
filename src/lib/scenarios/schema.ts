@@ -3,14 +3,30 @@ import { z } from "zod/v4";
 export const SCENARIO_SCHEMA_VERSION = 2;
 
 export const RUBRIC_DIMENSIONS = [
-  "client_questioning",
-  "verification",
-  "plan_concreteness",
-  "note_clarity",
-  "code_correctness",
-  "time_management",
+  "problem_breakdown",
+  "client_questions",
+  "coach_questions",
+  "checking_work",
+  "client_note",
+  "hidden_tests",
 ] as const;
 export type RubricDimension = (typeof RUBRIC_DIMENSIONS)[number];
+
+/** The dimensions the grader model scores. `hidden_tests` is set by code from the pass rate. */
+export const AI_DIMENSIONS = RUBRIC_DIMENSIONS.filter(
+  (d): d is Exclude<RubricDimension, "hidden_tests"> => d !== "hidden_tests"
+);
+export type AiRubricDimension = Exclude<RubricDimension, "hidden_tests">;
+
+/** Weights for scenarios written before the current rubric (older snapshots, local scenarios). */
+export const DEFAULT_RUBRIC_WEIGHTS: Record<RubricDimension, number> = {
+  problem_breakdown: 1,
+  client_questions: 1,
+  coach_questions: 1,
+  checking_work: 1,
+  client_note: 1,
+  hidden_tests: 1.5,
+};
 
 export const FACT_UNITS = ["count", "usd", "percent", "days", "ratio"] as const;
 export type FactUnit = (typeof FACT_UNITS)[number];
@@ -170,11 +186,11 @@ export const ScenarioSchema = z
       part2Minutes: z.number().int().min(1),
     }),
     tool: ToolSchema,
+    /** Missing dimensions get the default weight and old ones are dropped, so older scenarios still load. */
     rubricWeights: z.object(
-      Object.fromEntries(RUBRIC_DIMENSIONS.map((d) => [d, z.number().min(0)])) as Record<
-        RubricDimension,
-        z.ZodNumber
-      >
+      Object.fromEntries(
+        RUBRIC_DIMENSIONS.map((d) => [d, z.number().min(0).default(DEFAULT_RUBRIC_WEIGHTS[d])])
+      ) as Record<RubricDimension, z.ZodDefault<z.ZodNumber>>
     ),
   })
   .superRefine((s, ctx) => {

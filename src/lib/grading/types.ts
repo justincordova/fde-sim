@@ -1,11 +1,15 @@
-import type { RubricDimension } from "@/lib/scenarios/schema";
 import type { Session } from "@/lib/sessions/schema";
 import type { InjectionReport } from "./injections";
 import type { CheckedClaim, FactLike } from "./numbers";
-import type { CoachShare } from "./process";
+import type { CoachGateStats, CoachShare } from "./process";
 import type { DimensionScore } from "./score";
 
-export const GRADE_SCHEMA_VERSION = 2;
+/**
+ * 3: the rubric became problem_breakdown, client_questions, coach_questions, checking_work,
+ * client_note and hidden_tests. Older grades keep the dimensions they were scored on, so readers
+ * treat dimension keys as open-ended.
+ */
+export const GRADE_SCHEMA_VERSION = 3;
 
 /** Hidden test results, with case names (grades are only served once the session is over). */
 export interface GradeHiddenTests {
@@ -29,7 +33,8 @@ export interface PartTiming {
  * so they include the hidden facts and the answer key for the debrief.
  */
 export interface Grade {
-  schemaVersion: typeof GRADE_SCHEMA_VERSION;
+  /** GRADE_SCHEMA_VERSION for new grades; older files keep their own. */
+  schemaVersion: number;
   n: number;
   sessionId: string;
   scenarioId: string;
@@ -55,13 +60,18 @@ export interface Grade {
     facts: Array<{ id: string; content: string; disclosed: boolean; qualifiedOnly: boolean }>;
     /** Sample test runs: all of them, the ones before the deadline, and those where every sample passed. */
     runs: { total: number; onTime: number; allPassed: number };
+    /** Sample test runs the coach made itself before answering. Not the consultant's. Absent on older grades. */
+    coachRuns?: number;
     coach: CoachShare & { inserts: number; pastes: number };
+    /** The coach gate's verdicts on the consultant's messages. Absent on older grades. */
+    coachGate?: CoachGateStats;
     time: { part1: PartTiming; part2: PartTiming };
   };
   answerKey: FactLike[];
   /** Unreliable mode: each injected assistant error and whether it was caught. Absent on older grades. */
   unreliable?: { enabled: boolean; probability: number; injections: InjectionReport[] };
-  dimensions: Record<RubricDimension, DimensionScore> | null;
+  /** Keyed by rubric dimension. Older grades have the older rubric's keys. */
+  dimensions: Record<string, DimensionScore> | null;
   overall: number | null;
   summary: string | null;
 }
@@ -71,7 +81,7 @@ export interface GradeSummary {
   status: Grade["status"];
   overall: number | null;
   graderModel: string | null;
-  dimensions: Partial<Record<RubricDimension, number | null>>;
+  dimensions: Record<string, number | null>;
   createdAt: string;
 }
 
@@ -82,7 +92,7 @@ export function summarizeGrade(grade: Grade): GradeSummary {
     overall: grade.overall,
     graderModel: grade.graderModel,
     dimensions: grade.dimensions
-      ? Object.fromEntries(Object.entries(grade.dimensions).map(([k, v]) => [k, v.final]))
+      ? Object.fromEntries(Object.entries(grade.dimensions).map(([k, v]) => [k, v?.final ?? null]))
       : {},
     createdAt: grade.createdAt,
   };
