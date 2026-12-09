@@ -46,14 +46,14 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 }
 
 async function toError(response: Response): Promise<ApiClientError> {
-  const body = (await response.json().catch(() => null)) as {
-    error?: string;
-    code?: string;
-  } | null;
+  const body = (await response.json().catch(() => null)) as
+    | ({ error?: string; code?: string } & Record<string, unknown>)
+    | null;
   return new ApiClientError(
     response.status,
     body?.error ?? `Request failed (${response.status})`,
-    body?.code
+    body?.code,
+    body
   );
 }
 
