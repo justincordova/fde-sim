@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Prose } from "@/components/ui/prose";
 import type { PublicCoachMessage, PublicSession } from "@/lib/sessions/view";
-import { Composer, LateTag, MessageList } from "./chat";
+import { cn } from "@/utils/cn";
+import { ChatError, Composer, LateTag, MessageList, Replying, usePendingSend } from "./chat";
 
 type Part = { kind: "text"; text: string } | { kind: "code"; code: string };
 
@@ -20,33 +22,47 @@ export function splitFences(text: string): Part[] {
   return parts;
 }
 
+function UserMessage({ text, sending = false }: { text: string; sending?: boolean }) {
+  return (
+    <div className="mb-4 flex justify-end">
+      <p
+        className={cn(
+          "max-w-[88%] rounded-lg bg-ledger-soft px-3.5 py-2.5 text-[14px] break-words whitespace-pre-wrap",
+          sending && "opacity-70"
+        )}
+      >
+        {text}
+      </p>
+    </div>
+  );
+}
+
 function CoachMessage({
   message,
   canInsert,
   onInsert,
+  animate,
 }: {
   message: PublicCoachMessage;
   canInsert: boolean;
   onInsert: (code: string, mode: "insert" | "replace", at: string) => void;
+  animate: boolean;
 }) {
-  if (message.role === "user") {
-    return (
-      <div className="mb-4 flex justify-end">
-        <p className="max-w-[88%] rounded-lg bg-ledger-soft px-3.5 py-2.5 text-[14px] whitespace-pre-wrap">
-          {message.text}
-        </p>
-      </div>
-    );
-  }
+  if (message.role === "user") return <UserMessage text={message.text} />;
   if (message.role === "error") {
     return (
-      <p className="mb-4 rounded-lg bg-stop-soft px-3.5 py-2.5 text-[14px] text-stop">
+      <p
+        className={cn(
+          "mb-4 rounded-lg bg-stop-soft px-3.5 py-2.5 text-[14px] text-stop",
+          animate && "animate-rise-in"
+        )}
+      >
         {message.text}
       </p>
     );
   }
   return (
-    <div className="mb-5">
+    <div className={cn("mb-5", animate && "animate-rise-in")}>
       <span className="mb-1 block text-[12px] text-ink-faint">
         Coach
         {message.late && <LateTag />}
@@ -55,9 +71,7 @@ function CoachMessage({
         {splitFences(message.text).map((part, i) =>
           part.kind === "text" ? (
             // biome-ignore lint/suspicious/noArrayIndexKey: parts are a fixed split of immutable text
-            <p key={i} className="whitespace-pre-wrap">
-              {part.text.trim()}
-            </p>
+            <Prose key={i} text={part.text.trim()} />
           ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: parts are a fixed split of immutable text
             <div key={i} className="overflow-hidden rounded-md border border-rule">
@@ -65,7 +79,7 @@ function CoachMessage({
                 {part.code}
               </pre>
               {canInsert && (
-                <div className="flex gap-1 border-t border-rule bg-sheet px-2 py-1.5">
+                <div className="flex items-center gap-1 border-t border-rule bg-sheet px-2 py-1.5">
                   <Button variant="quiet" onClick={() => onInsert(part.code, "insert", message.at)}>
                     Insert at cursor
                   </Button>
@@ -75,6 +89,7 @@ function CoachMessage({
                   >
                     Replace editor
                   </Button>
+                  <CopyButton text={part.code} what="Code copied" className="ml-auto" />
                 </div>
               )}
             </div>
@@ -96,48 +111,42 @@ export function CoachChat({
   send: (message: string, mainPy: string) => Promise<void>;
   onInsert: (code: string, mode: "insert" | "replace", at: string) => void;
 }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { pending, error, onSend } = usePendingSend((text) => send(text, currentCode()));
   const canUse = session.access.coach === "use";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <MessageList
         count={session.coach.length}
+        pending={pending !== null}
         empty="The coach sees the brief, your plan, the file schemas, your current main.py and your last run. It doesn't see your Part 1 chats."
       >
-        {session.coach.map((m) => (
-          <CoachMessage
-            key={`${m.at}-${m.role}`}
-            message={m}
-            canInsert={session.access.editor === "use"}
-            onInsert={onInsert}
-          />
-        ))}
-        {pending && <p className="text-[13px] text-ink-faint">The coach is replying…</p>}
+        {(isNew) => (
+          <>
+            {session.coach.map((m, i) => (
+              <CoachMessage
+                key={`${m.at}-${m.role}`}
+                message={m}
+                canInsert={session.access.editor === "use"}
+                onInsert={onInsert}
+                animate={m.role !== "user" && isNew(i)}
+              />
+            ))}
+            {pending !== null && (
+              <>
+                <UserMessage text={pending} sending />
+                <Replying who="Coach" text="The coach is replying…" />
+              </>
+            )}
+          </>
+        )}
       </MessageList>
-      {error && (
-        <p role="alert" className="mb-2 text-[13px] text-stop">
-          {error}
-        </p>
-      )}
+      <ChatError error={error} />
       {canUse && (
         <Composer
           placeholder="Ask the coach"
           disabled={!canUse}
-          pending={pending}
-          onSend={async (text) => {
-            setPending(true);
-            setError(null);
-            try {
-              await send(text, currentCode());
-              return true;
-            } catch (err) {
-              setError((err as Error).message);
-              return false;
-            } finally {
-              setPending(false);
-            }
-          }}
+          pending={pending !== null}
+          onSend={onSend}
         />
       )}
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import { type SaveState, useDeliverable } from "./use-session";
@@ -7,25 +9,57 @@ import { type SaveState, useDeliverable } from "./use-session";
 const STATE_TEXT: Record<SaveState, string> = {
   saved: "Saved",
   saving: "Saving…",
-  unsaved: "Unsaved changes",
+  unsaved: "Editing",
   locked: "Locked",
   error: "Not saved",
 };
 
+const DOT: Record<SaveState, string> = {
+  saved: "bg-ledger",
+  saving: "bg-ink-faint",
+  unsaved: "bg-ink-faint",
+  locked: "bg-stop",
+  error: "bg-stop",
+};
+
+/**
+ * Quiet while things are fine (a small dot and a word), red only when a save failed. Screen
+ * readers hear only the problems, not every keystroke's "Saving…".
+ */
 export function SaveIndicator({ state }: { state: SaveState }) {
+  const problem = state === "error" || state === "locked";
   return (
     <span
-      role="status"
+      role={problem ? "alert" : undefined}
       className={cn(
-        "text-[12px]",
+        "inline-flex items-center gap-1.5 text-[12px] transition-colors duration-200",
         state === "saved" && "text-ink-faint",
         (state === "saving" || state === "unsaved") && "text-ink-muted",
-        (state === "error" || state === "locked") && "text-stop"
+        problem && "font-medium text-stop"
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full transition-colors duration-200",
+          DOT[state],
+          state === "saving" && "animate-skeleton"
+        )}
+      />
       {STATE_TEXT[state]}
     </span>
   );
+}
+
+/** One toast per failed save, keyed by deliverable so retries replace it rather than stack. */
+export function useSaveErrorToast(state: SaveState, message: string | null, label: string) {
+  useEffect(() => {
+    if (state !== "error" || !message) return;
+    toast.error(`${label} not saved`, {
+      key: `save-${label}`,
+      description: `${message} Your edits are kept in this browser.`,
+    });
+  }, [state, message, label]);
 }
 
 export function DeliverableEditor({
@@ -67,6 +101,7 @@ export function DeliverableEditor({
     onConflict,
   });
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  useSaveErrorToast(state, message, label);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -76,7 +111,9 @@ export function DeliverableEditor({
           <p className="text-[13px] text-ink-muted">{hint}</p>
         </div>
         <span className="flex items-baseline gap-3">
-          <span className="text-[12px] text-ink-faint">{words} words</span>
+          <span className="font-mono text-[11.5px] text-ink-faint tabular-nums">
+            {words} {words === 1 ? "word" : "words"}
+          </span>
           {editable ? (
             <SaveIndicator state={state} />
           ) : (
@@ -84,7 +121,7 @@ export function DeliverableEditor({
           )}
         </span>
       </div>
-      {message && <p className="mb-2 text-[13px] text-flag">{message}</p>}
+      {message && <p className="mb-2 animate-fade-in text-[13px] text-flag">{message}</p>}
       <textarea
         value={text}
         readOnly={!editable}
@@ -99,8 +136,8 @@ export function DeliverableEditor({
         aria-label={label}
         spellCheck
         className={cn(
-          "min-h-0 flex-1 resize-none rounded-md border px-4 py-3 text-[15px] leading-[1.65]",
-          editable ? "border-rule-strong bg-sheet" : "border-rule bg-paper text-ink-muted"
+          "field min-h-0 flex-1 resize-none px-4 py-3 text-[15px] leading-[1.65] placeholder:text-ink-faint/80",
+          !editable && "border-rule"
         )}
       />
     </div>

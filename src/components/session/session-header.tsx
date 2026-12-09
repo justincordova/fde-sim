@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { PublicSession } from "@/lib/sessions/view";
 import { cn } from "@/utils/cn";
@@ -9,32 +9,61 @@ import { Countdown } from "./countdown";
 
 export const STEP_LABELS = ["Read", "Ask", "Count", "Plan", "Note"] as const;
 
-/** A button that asks for a second click before acting. */
+const DISARM_MS = 5000;
+
+/**
+ * A button that asks for a second click before acting. The confirmation takes focus, and backs
+ * out on Escape, on Cancel, or by itself after a few seconds.
+ */
 function ConfirmButton({
   label,
   confirmLabel,
   onConfirm,
   variant = "secondary",
+  danger = false,
 }: {
   label: string;
   confirmLabel: string;
   onConfirm: () => Promise<void>;
   variant?: "primary" | "secondary" | "quiet";
+  danger?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!armed || busy) return;
+    confirmRef.current?.focus();
+    const timer = setTimeout(() => setArmed(false), DISARM_MS);
+    return () => clearTimeout(timer);
+  }, [armed, busy]);
+
+  const disarm = () => {
+    setArmed(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+
   if (!armed) {
     return (
-      <Button variant={variant} onClick={() => setArmed(true)}>
+      <Button ref={triggerRef} variant={variant} onClick={() => setArmed(true)}>
         {label}
       </Button>
     );
   }
   return (
-    <span className="flex items-center gap-1">
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape backs out of the confirmation
+    <span
+      className="flex animate-fade-in items-center gap-1"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") disarm();
+      }}
+    >
       <Button
-        variant="primary"
-        disabled={busy}
+        ref={confirmRef}
+        variant={danger ? "danger" : "primary"}
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           try {
@@ -47,9 +76,11 @@ function ConfirmButton({
       >
         {confirmLabel}
       </Button>
-      <Button variant="quiet" onClick={() => setArmed(false)}>
-        Cancel
-      </Button>
+      {!busy && (
+        <Button variant="quiet" onClick={disarm}>
+          Cancel
+        </Button>
+      )}
     </span>
   );
 }
@@ -63,7 +94,7 @@ function StepStrip({
 }) {
   const exam = session.mode === "exam";
   return (
-    <ol className="flex items-center gap-1" aria-label="Part 1 steps">
+    <ol className="flex items-center gap-0.5" aria-label="Part 1 steps">
       {STEP_LABELS.map((label, i) => {
         const step = i + 1;
         const current = step === session.step;
@@ -77,13 +108,20 @@ function StepStrip({
               aria-current={current ? "step" : undefined}
               onClick={() => void onStep(step)}
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px]",
+                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] transition-[background-color,color] duration-150",
                 current && "bg-ink text-paper",
-                !current && reachable && "text-ink hover:bg-paper",
+                !current && reachable && "text-ink hover:bg-ink/[0.06]",
                 !current && !reachable && (done ? "text-ink-muted" : "text-ink-faint")
               )}
             >
-              <span className="font-mono text-[11px] opacity-70">{step}</span>
+              <span
+                className={cn(
+                  "font-mono text-[11px]",
+                  done && !current ? "text-ledger" : "opacity-70"
+                )}
+              >
+                {done && !current ? "✓" : step}
+              </span>
               {label}
             </button>
           </li>
@@ -96,41 +134,68 @@ function StepStrip({
 export function SessionHeader({
   session,
   serverNow,
+  aiInFlight,
   onStep,
   onTransition,
 }: {
   session: PublicSession;
   serverNow: () => number;
+  /** AI calls from this tab still waiting for a reply. */
+  aiInFlight: boolean;
   onStep: (step: number) => Promise<void>;
   onTransition: (action: string) => Promise<void>;
 }) {
   const s = session;
+  const [stepping, setStepping] = useState(false);
   const part = s.state === "part2" ? "Part 2" : s.state === "part1" ? "Part 1" : null;
   const deadline =
     s.state === "part1" ? s.part1.deadline : s.state === "part2" ? s.part2.deadline : null;
+  const limitMinutes = s.state === "part2" ? s.timers.part2Minutes : s.timers.part1Minutes;
   const canPause =
     s.mode === "practice" && s.timers.enabled && (s.state === "part1" || s.state === "part2");
   const nextStep = s.state === "part1" && s.step < 5 && !s.pausedAt;
 
+  const step = async (n: number) => {
+    setStepping(true);
+    try {
+      await onStep(n);
+    } finally {
+      setStepping(false);
+    }
+  };
+
   return (
-    <div className="border-b border-rule bg-sheet">
+    <div className="relative border-b border-rule bg-sheet">
       <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[12px] text-ink-faint">
-            <Link href="/" className="hover:text-ink">
+            <Link href="/" className="transition-colors hover:text-ink">
               Practice
             </Link>{" "}
             / {s.mode === "exam" ? "Exam" : "Practice"} session
           </p>
-          <h1 className="truncate text-[17px] font-semibold tracking-tight">{s.scenario.title}</h1>
+          <h1
+            className="truncate text-[17px] font-semibold tracking-[-0.01em]"
+            title={s.scenario.title}
+          >
+            {s.scenario.title}
+          </h1>
         </div>
-        {s.state === "part1" && !s.pausedAt && <StepStrip session={s} onStep={onStep} />}
+        {s.state === "part1" && !s.pausedAt && <StepStrip session={s} onStep={step} />}
         {part && (
-          <Countdown label={part} deadline={deadline} serverNow={serverNow} frozenAt={s.pausedAt} />
+          <Countdown
+            label={part}
+            deadline={deadline}
+            serverNow={serverNow}
+            frozenAt={s.pausedAt}
+            limitMs={s.timers.enabled ? limitMinutes * 60_000 : null}
+            held={s.ignoreAiWait && aiInFlight}
+            rule
+          />
         )}
         <div className="flex items-center gap-2">
           {nextStep && (
-            <Button variant="primary" onClick={() => void onStep(s.step + 1)}>
+            <Button variant="primary" busy={stepping} onClick={() => void step(s.step + 1)}>
               Next step
             </Button>
           )}
@@ -157,6 +222,7 @@ export function SessionHeader({
               label="Abandon"
               confirmLabel="Abandon session"
               variant="quiet"
+              danger
               onConfirm={() => onTransition("abandon")}
             />
           )}

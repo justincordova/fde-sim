@@ -2,9 +2,13 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
 import { cn } from "@/utils/cn";
 
-/** A message box: Enter sends, Shift+Enter adds a line. Disabled while a reply is pending. */
+/**
+ * A message box: Enter sends, Shift+Enter adds a line. The text leaves the box as soon as it's
+ * sent (the message shows in the list right away) and comes back if sending fails.
+ */
 export function Composer({
   placeholder,
   disabled,
@@ -22,7 +26,10 @@ export function Composer({
   const submit = async () => {
     const value = text.trim();
     if (!value || disabled || pending) return;
-    if (await onSend(value)) setText("");
+    setText("");
+    const sent = await onSend(value);
+    // Put the message back, unless something new was typed in the meantime.
+    if (!sent) setText((current) => (current === "" ? value : current));
   };
   return (
     <form
@@ -45,32 +52,53 @@ export function Composer({
         placeholder={placeholder}
         disabled={disabled}
         aria-label={placeholder}
-        className="min-h-[52px] flex-1 resize-y rounded-md border border-rule-strong bg-sheet px-3 py-2 text-[14px] leading-relaxed disabled:bg-paper disabled:text-ink-faint"
+        className="field min-h-[52px] flex-1 resize-y px-3 py-2 text-[14px] leading-relaxed"
       />
-      <Button type="submit" variant="primary" disabled={disabled || pending || !text.trim()}>
-        {pending ? "Waiting…" : sendLabel}
+      <Button
+        type="submit"
+        variant="primary"
+        busy={pending}
+        disabled={disabled || !text.trim()}
+        className="min-w-[84px]"
+      >
+        {sendLabel}
       </Button>
     </form>
   );
 }
 
-/** Scrolls to the newest message whenever the list grows. */
+/**
+ * Scrolls to the newest message whenever the list grows: instantly on first show, smoothly after.
+ * `children` gets `isNew(index)`, true for messages that arrived while the list was on screen, so
+ * only those animate in (reopening a tab doesn't replay the whole conversation).
+ */
 export function MessageList({
   children,
   count,
+  pending = false,
   empty,
 }: {
-  children: ReactNode;
+  children: (isNew: (index: number) => boolean) => ReactNode;
   count: number;
+  pending?: boolean;
   empty: string;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  const [initialCount] = useState(count);
+  const mounted = useRef(false);
   useEffect(() => {
-    if (count > 0) end.current?.scrollIntoView({ block: "end" });
-  }, [count]);
+    if (count > 0 || pending) {
+      end.current?.scrollIntoView({ block: "end", behavior: mounted.current ? "smooth" : "auto" });
+    }
+    mounted.current = true;
+  }, [count, pending]);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pr-1" aria-live="polite">
-      {count === 0 ? <p className="pt-2 text-[14px] text-ink-faint">{empty}</p> : children}
+      {count === 0 && !pending ? (
+        <p className="max-w-[52ch] pt-2 text-[14px] leading-relaxed text-ink-faint">{empty}</p>
+      ) : (
+        children((index) => index >= initialCount)
+      )}
       <div ref={end} />
     </div>
   );
@@ -84,33 +112,84 @@ export function LateTag() {
   );
 }
 
+/** The reply that's on its way: where it will appear, with a shimmering line in place of text. */
+export function Replying({ who, text }: { who: string; text: string }) {
+  return (
+    <div className="mb-4 flex animate-fade-in flex-col items-start [animation-delay:120ms]">
+      <span className="mb-1 text-[12px] text-ink-faint">{who}</span>
+      <Shimmer className="px-0.5 py-1 text-[14px]">{text}</Shimmer>
+    </div>
+  );
+}
+
 export function Bubble({
   from,
   who,
   children,
   late,
+  animate = false,
+  sending = false,
 }: {
   from: "user" | "other" | "error";
   who: string;
   children: ReactNode;
   late?: boolean;
+  animate?: boolean;
+  /** Shown before the server has it: slightly faded until the reply confirms it. */
+  sending?: boolean;
 }) {
   return (
-    <div className={cn("mb-4 flex flex-col", from === "user" ? "items-end" : "items-start")}>
+    <div
+      className={cn(
+        "mb-4 flex flex-col",
+        from === "user" ? "items-end" : "items-start",
+        animate && "animate-rise-in"
+      )}
+    >
       <span className="mb-1 text-[12px] text-ink-faint">
         {who}
         {late && <LateTag />}
       </span>
       <div
         className={cn(
-          "max-w-[88%] rounded-lg px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap",
+          "max-w-[88%] rounded-lg px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap transition-opacity duration-200",
           from === "user" && "bg-ledger-soft text-ink",
           from === "other" && "border border-rule bg-sheet",
-          from === "error" && "bg-stop-soft text-stop"
+          from === "error" && "bg-stop-soft text-stop",
+          sending && "opacity-70"
         )}
       >
         {children}
       </div>
     </div>
+  );
+}
+
+/** Pending state for a chat: the message being sent, and a send function that tracks it. */
+export function usePendingSend(send: (text: string) => Promise<void>) {
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const onSend = async (text: string) => {
+    setPending(text);
+    setError(null);
+    try {
+      await send(text);
+      return true;
+    } catch (err) {
+      setError((err as Error).message);
+      return false;
+    } finally {
+      setPending(null);
+    }
+  };
+  return { pending, error, onSend };
+}
+
+export function ChatError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="mb-2 animate-fade-in text-[13px] text-stop">
+      {error} Your message is back in the box, so you can send it again.
+    </p>
   );
 }

@@ -14,6 +14,41 @@ if (typeof window !== "undefined") {
       }),
   };
   loader.config({ monaco });
+  // The working-papers palette: white sheet, faint gutter, ledger-green cursor and selection,
+  // and thin scrollbars that only darken when used.
+  monaco.editor.defineTheme("fde-paper", {
+    base: "vs",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "8a919c", fontStyle: "italic" },
+      { token: "string", foreground: "1f6b4e" },
+      { token: "number", foreground: "9a5711" },
+      { token: "keyword", foreground: "17202e", fontStyle: "bold" },
+    ],
+    colors: {
+      "editor.background": "#ffffff",
+      "editor.foreground": "#17202e",
+      "editorLineNumber.foreground": "#b9beb4",
+      "editorLineNumber.activeForeground": "#586171",
+      "editor.lineHighlightBackground": "#f4f5f2",
+      "editor.lineHighlightBorder": "#00000000",
+      "editor.selectionBackground": "#1f6b4e2e",
+      "editor.inactiveSelectionBackground": "#1f6b4e1a",
+      "editorCursor.foreground": "#1f6b4e",
+      "editorIndentGuide.background1": "#eceee9",
+      "editorIndentGuide.activeBackground1": "#d9dcd5",
+      "editorBracketMatch.background": "#e2eee7",
+      "editorBracketMatch.border": "#00000000",
+      "scrollbar.shadow": "#00000000",
+      "scrollbarSlider.background": "#b9beb455",
+      "scrollbarSlider.hoverBackground": "#8a919c88",
+      "scrollbarSlider.activeBackground": "#586171aa",
+      "editorWidget.background": "#ffffff",
+      "editorWidget.border": "#d9dcd5",
+      "editorSuggestWidget.selectedBackground": "#e2eee7",
+      focusBorder: "#00000000",
+    },
+  });
 }
 
 export interface EditorHandle {
@@ -71,8 +106,8 @@ export function CodeEditor({
       value={value}
       onChange={(v) => onChange(v ?? "")}
       onMount={mount}
-      theme="vs"
-      loading={<p className="p-4 text-[13px] text-ink-faint">Loading editor…</p>}
+      theme="fde-paper"
+      loading={<div />}
       options={{
         readOnly,
         fontFamily: "var(--font-plex-mono), ui-monospace, monospace",
@@ -84,7 +119,19 @@ export function CodeEditor({
         insertSpaces: true,
         automaticLayout: true,
         renderLineHighlight: "line",
-        padding: { top: 12 },
+        padding: { top: 12, bottom: 12 },
+        scrollbar: {
+          verticalScrollbarSize: 8,
+          horizontalScrollbarSize: 8,
+          useShadows: false,
+          alwaysConsumeMouseWheel: false,
+        },
+        overviewRulerLanes: 0,
+        overviewRulerBorder: false,
+        hideCursorInOverviewRuler: true,
+        cursorBlinking: "smooth",
+        smoothScrolling: true,
+        fixedOverflowWidgets: true,
       }}
     />
   );

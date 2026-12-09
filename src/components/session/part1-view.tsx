@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Tabs } from "@/components/ui/tabs";
 import type { PublicSession } from "@/lib/sessions/view";
-import { cn } from "@/utils/cn";
 import { AssistantChat } from "./assistant-chat";
 import { ClientChat } from "./client-chat";
 import { DeliverableEditor } from "./deliverable-editor";
@@ -59,11 +59,14 @@ export function Part1View({
   const current = visible.find((t) => t.id === tab) ? tab : (visible[0]?.id ?? null);
 
   return (
-    <div className="mx-auto grid h-[calc(100vh-56px-65px)] max-w-[1600px] grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-6 px-6 pt-5 pb-4">
+    <div className="mx-auto grid h-[calc(100vh-56px-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-6 px-6 pt-5 pb-4">
       <Materials sessionId={session.id} scenario={session.scenario} />
 
       <section aria-label="Your work" className="flex min-h-0 flex-col">
-        <div className="mb-4 rounded-md border-l-[3px] border-ledger bg-sheet px-4 py-3">
+        <div
+          key={session.step}
+          className="mb-4 animate-rise-in rounded-md border-l-[3px] border-ledger bg-sheet px-4 py-3"
+        >
           <p className="text-[12px] text-ink-faint">
             Step {session.step} of 5: {STEP_LABELS[session.step - 1]}
           </p>
@@ -71,31 +74,19 @@ export function Part1View({
         </div>
 
         {visible.length === 0 ? (
-          <p className="text-[14px] text-ink-muted">
-            Read the brief and skim the files on the left. Move on with Next step when you're ready.
+          <p className="text-[14px] leading-relaxed text-ink-muted">
+            Read the brief and skim the files on the left. Your tools unlock step by step: the
+            client in Ask, the data assistant in Count. Move on with Next step when you're ready.
           </p>
         ) : (
-          <>
-            <div role="tablist" aria-label="Tools" className="flex gap-1 border-b border-rule">
-              {visible.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={current === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "-mb-px border-b-2 px-3 py-2 text-[13px]",
-                    current === t.id
-                      ? "border-ledger font-medium text-ink"
-                      : "border-transparent text-ink-muted hover:text-ink"
-                  )}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" className="min-h-0 flex-1 pt-4">
+          <Tabs
+            label="Tools"
+            items={visible.map((t) => ({ id: t.id, label: t.label }))}
+            value={current}
+            onChange={setTab}
+            className="flex-1"
+          >
+            <div className="h-full pt-4">
               {current === "client" && <ClientChat session={session} send={sendClient} />}
               {current === "assistant" && <AssistantChat session={session} ask={askAssistant} />}
               {current === "plan" && (
@@ -133,7 +124,7 @@ export function Part1View({
                 />
               )}
             </div>
-          </>
+          </Tabs>
         )}
       </section>
     </div>
