@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Adapter, ChatRequest } from "@/lib/providers/types";
 import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
+import { RUNNER_VERSION } from "../../../shared/runner.ts";
 
 const repo = path.resolve(__dirname, "../../..");
 if (existsSync(path.join(repo, ".env.local"))) process.loadEnvFile(path.join(repo, ".env.local"));
@@ -117,7 +118,7 @@ beforeAll(async () => {
   const status = await scenarios.scenarioStatus(SCENARIO);
   await scenarios.recordValidation(SCENARIO, {
     hash: status.hash,
-    runnerVersion: "1",
+    runnerVersion: RUNNER_VERSION,
     result: "passed",
     mode: "strict",
     errors: [],

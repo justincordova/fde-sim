@@ -1,7 +1,7 @@
 // Shared between the Next.js app and the executor service. Node builtins only,
 // erasable TypeScript only, so the executor can run it with type stripping.
 
-export const RUNNER_VERSION = "1";
+export const RUNNER_VERSION = "2";
 export const RUNNER_IMAGE = `fde-sim-runner:${RUNNER_VERSION}`;
 export const RUNNER_VERSION_LABEL = "fde-sim.runner-version";
 export const EXEC_VOLUME = "fde-sim-exec";
@@ -27,6 +27,8 @@ export const LIMITS = {
   maxStreamBytes: 200_000,
   maxOutputBytes: 20 * 1024 * 1024,
   maxWritableBytes: 50 * 1024 * 1024,
+  /** Files and folders a run may create in its writable folders. */
+  maxWritableEntries: 1_000,
   maxScenarioDataBytes: 50 * 1024 * 1024,
   maxConcurrentRuns: 4,
   pidsLimit: 128,

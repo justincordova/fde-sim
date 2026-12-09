@@ -42,7 +42,10 @@ interface ActiveJob {
 
 const slots = new PrioritySlots(LIMITS.maxConcurrentRuns);
 const active = new Map<string, ActiveJob>();
+/** Jobs waiting for a slot. A /kill marks them cancelled so they never start. */
+const queued = new Map<string, { sessionId: string; type: RunType; cancelled: boolean }>();
 const DISK_POLL_MS = 500;
+const KILL_RETRY_MS = 1_000;
 const STATUS_TTL_MS = 30_000;
 let statusCheckedAt = 0;
 
@@ -61,25 +64,32 @@ function jobDir(config: JobConfig, jobId: string) {
   return path.join(config.execRoot, "jobs", jobId);
 }
 
-async function dirSize(dir: string): Promise<number> {
-  let total = 0;
-  let entries: string[];
+interface Usage {
+  bytes: number;
+  entries: number;
+}
+
+/** Bytes and entries (files and folders) under a folder, stopping early past the entry cap. */
+async function dirUsage(dir: string, usage: Usage = { bytes: 0, entries: 0 }): Promise<Usage> {
+  let names: string[];
   try {
-    entries = await readdir(dir);
+    names = await readdir(dir);
   } catch {
-    return 0;
+    return usage;
   }
-  for (const name of entries) {
+  for (const name of names) {
+    usage.entries++;
+    if (usage.entries > LIMITS.maxWritableEntries) return usage;
     const full = path.join(dir, name);
     try {
       const stats = await lstat(full);
-      if (stats.isDirectory()) total += await dirSize(full);
-      else total += stats.size;
+      if (stats.isDirectory()) await dirUsage(full, usage);
+      else usage.bytes += stats.size;
     } catch {
       // The file may have been removed between readdir and lstat.
     }
   }
-  return total;
+  return usage;
 }
 
 async function collectOutputs(
@@ -88,9 +98,12 @@ async function collectOutputs(
 ): Promise<{ files: RunOutputFile[]; tooLarge: boolean }> {
   const files: RunOutputFile[] = [];
   let total = 0;
+  let count = 0;
   const walk = async (dir: string, rel: string): Promise<boolean> => {
     const entries = (await readdir(dir)).sort();
     for (const name of entries) {
+      count++;
+      if (count > LIMITS.maxWritableEntries) return false;
       const full = path.join(dir, name);
       const relPath = rel ? `${rel}/${name}` : name;
       const stats = await lstat(full);
@@ -172,9 +185,17 @@ export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<
     await stageJob(config, jobId, req);
 
     const queuedAt = Date.now();
-    const release = await slots.acquire(isInSessionRun(req.type));
+    const ticket = { sessionId: req.sessionId, type: req.type, cancelled: false };
+    queued.set(jobId, ticket);
+    let release: () => void;
+    try {
+      release = await slots.acquire(isInSessionRun(req.type));
+    } finally {
+      queued.delete(jobId);
+    }
     const queuedMs = Date.now() - queuedAt;
     try {
+      if (ticket.cancelled) return cancelledResult(jobId, queuedMs);
       return await executeStaged(config, jobId, req, queuedMs);
     } finally {
       release();
@@ -182,6 +203,28 @@ export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+
+/** A run killed (at the deadline) while it was still waiting for a slot: it never started. */
+function cancelledResult(jobId: string, queuedMs: number): RunResult {
+  return {
+    jobId,
+    exitCode: null,
+    durationMs: 0,
+    queuedMs,
+    killReason: "deadline",
+    stdout: "",
+    stderr: "",
+    stdoutTruncated: false,
+    stderrTruncated: false,
+    outputs: [],
+    outputTooLarge: false,
+  };
+}
+
+/** Docker's own failures (exit 125) start with "docker:"; user code can also exit 125. */
+export function isDockerStartFailure(exitCode: number | null, stderr: string): boolean {
+  return exitCode === 125 && /^docker: /m.test(stderr);
 }
 
 async function executeStaged(
@@ -194,10 +237,13 @@ async function executeStaged(
   const name = containerName(jobId);
   const writable = writableDirs(req.type).map((d) => path.join(root, d));
   let killReason: KillReason | null = null;
+  let killRetry: ReturnType<typeof setInterval> | null = null;
   const kill = (reason: KillReason) => {
     if (killReason) return;
     killReason = reason;
     void killContainer(name);
+    // The container may not exist yet (docker run still starting), so keep trying until the run ends.
+    killRetry = setInterval(() => void killContainer(name), KILL_RETRY_MS);
   };
   active.set(jobId, { sessionId: req.sessionId, type: req.type, kill });
 
@@ -208,9 +254,11 @@ async function executeStaged(
     if (polling || killReason) return;
     polling = true;
     try {
-      let total = 0;
-      for (const dir of writable) total += await dirSize(dir);
-      if (total > LIMITS.maxWritableBytes) kill("disk");
+      const usage: Usage = { bytes: 0, entries: 0 };
+      for (const dir of writable) await dirUsage(dir, usage);
+      if (usage.bytes > LIMITS.maxWritableBytes || usage.entries > LIMITS.maxWritableEntries) {
+        kill("disk");
+      }
     } finally {
       polling = false;
     }
@@ -229,7 +277,7 @@ async function executeStaged(
     const { exitCode, stdout, stderr } = await run.done;
     const durationMs = Date.now() - startedAt;
 
-    if (exitCode === 125 && !killReason) {
+    if (isDockerStartFailure(exitCode, stderr.text) && !killReason) {
       statusCheckedAt = 0;
       throw new InfraError(
         `Docker could not start the run container: ${stderr.text.trim().slice(0, 500)}`
@@ -266,12 +314,19 @@ async function executeStaged(
   } finally {
     clearTimeout(timer);
     clearInterval(diskPoll);
+    if (killRetry) clearInterval(killRetry);
     active.delete(jobId);
   }
 }
 
 export function killSessionRuns(sessionId: string, type: RunType): number {
   let count = 0;
+  for (const ticket of queued.values()) {
+    if (ticket.sessionId === sessionId && ticket.type === type && !ticket.cancelled) {
+      ticket.cancelled = true;
+      count++;
+    }
+  }
   for (const job of active.values()) {
     if (job.sessionId === sessionId && job.type === type) {
       job.kill("deadline");

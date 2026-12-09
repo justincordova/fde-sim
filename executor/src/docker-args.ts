@@ -63,6 +63,9 @@ function hardenedRunPrefix(jobId: string): string[] {
   return [
     "run",
     "--rm",
+    // Never pull: a missing image must fail, not fetch something from a registry.
+    "--pull",
+    "never",
     "--name",
     containerName(jobId),
     "--network",
@@ -77,6 +80,9 @@ function hardenedRunPrefix(jobId: string): string[] {
     "--pids-limit",
     String(LIMITS.pidsLimit),
     "--memory",
+    LIMITS.memory,
+    // Equal to --memory, so the container gets no extra swap.
+    "--memory-swap",
     LIMITS.memory,
     "--cpus",
     LIMITS.cpus,

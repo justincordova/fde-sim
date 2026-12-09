@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { lstat, open, readdir, realpath } from "node:fs/promises";
+import { lstat, open, readdir, readlink, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { DATA_FILE_RE, LIMITS, SCENARIO_ID_RE } from "../../shared/runner.ts";
 
@@ -44,17 +44,48 @@ async function assertSafePath(
   }
   const scenarioReal = await realpath(path.join(scenariosRoot, scenarioId));
   const targetReal = await realpath(current);
-  if (targetReal !== scenarioReal && !targetReal.startsWith(scenarioReal + path.sep)) {
+  if (!isInside(targetReal, scenarioReal)) {
     throw new ScenarioFileError("path resolves outside the scenario folder");
   }
-  return current;
+  return { path: current, scenarioReal };
 }
 
-/** Reads a regular file without following symlinks. */
-async function readNoFollow(filePath: string, maxBytes: number): Promise<Buffer> {
+function isInside(target: string, root: string) {
+  return target === root || target.startsWith(root + path.sep);
+}
+
+/**
+ * Reads a regular file without following symlinks. O_NOFOLLOW only covers the last path
+ * component, so after opening, the file actually opened is checked to still be inside the
+ * scenario folder: through /proc/self/fd on Linux (where the executor runs), else by
+ * comparing it with the checked path's inode.
+ */
+async function readNoFollow(
+  safe: { path: string; scenarioReal: string },
+  maxBytes: number
+): Promise<Buffer> {
+  const filePath = safe.path;
   const handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stats = await handle.stat();
+    let opened: string | null = null;
+    try {
+      opened = await readlink(`/proc/self/fd/${handle.fd}`);
+    } catch {
+      opened = null;
+    }
+    if (opened !== null) {
+      if (!isInside(opened, safe.scenarioReal))
+        throw new ScenarioFileError("path resolves outside the scenario folder");
+    } else {
+      const now = await stat(await realpath(filePath));
+      if (
+        now.ino !== stats.ino ||
+        now.dev !== stats.dev ||
+        !isInside(await realpath(filePath), safe.scenarioReal)
+      )
+        throw new ScenarioFileError("scenario file changed while it was being read");
+    }
     if (!stats.isFile())
       throw new ScenarioFileError(`${path.basename(filePath)} is not a regular file`);
     if (stats.size > maxBytes)
@@ -70,8 +101,8 @@ export async function readScenarioFile(
   scenarioId: string,
   name: string
 ): Promise<Buffer> {
-  const filePath = await assertSafePath(scenariosRoot, scenarioId, [name], "file");
-  return readNoFollow(filePath, LIMITS.maxScenarioDataBytes);
+  const safe = await assertSafePath(scenariosRoot, scenarioId, [name], "file");
+  return readNoFollow(safe, LIMITS.maxScenarioDataBytes);
 }
 
 /** Reads every `data/*.csv` of a scenario. Other entries in `data/` are rejected if they look like CSVs but aren't regular files. */
@@ -80,14 +111,14 @@ export async function readScenarioData(
   scenarioId: string
 ): Promise<Array<{ name: string; content: Buffer }>> {
   const dataDir = await assertSafePath(scenariosRoot, scenarioId, ["data"], "dir");
-  const entries = await readdir(dataDir);
+  const entries = await readdir(dataDir.path);
   const files: Array<{ name: string; content: Buffer }> = [];
   let total = 0;
   for (const name of entries.sort()) {
     if (!name.endsWith(".csv")) continue;
     if (!DATA_FILE_RE.test(name)) throw new ScenarioFileError(`invalid data file name: ${name}`);
-    const filePath = await assertSafePath(scenariosRoot, scenarioId, ["data", name], "file");
-    const content = await readNoFollow(filePath, LIMITS.maxScenarioDataBytes);
+    const safe = await assertSafePath(scenariosRoot, scenarioId, ["data", name], "file");
+    const content = await readNoFollow(safe, LIMITS.maxScenarioDataBytes);
     total += content.length;
     if (total > LIMITS.maxScenarioDataBytes)
       throw new ScenarioFileError("scenario data is too large");

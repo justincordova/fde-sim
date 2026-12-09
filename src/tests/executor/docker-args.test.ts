@@ -9,6 +9,8 @@ const HARDENING = [
   ["--user", "10001:10001"],
   ["--pids-limit", "128"],
   ["--memory", "1g"],
+  ["--memory-swap", "1g"],
+  ["--pull", "never"],
   ["--cpus", "1"],
 ];
 

@@ -164,6 +164,12 @@ describe("assistant AST check", () => {
     ],
     ["dfs['invoices'].to_csv('x.csv')\nresult = 1", /file I\/O function 'to_csv'/],
     ["result = getattr(dfs, 'keys')()", /'getattr' is not allowed/],
+    [
+      "import pandas as pd\nresult = pd.io.common.os.listdir('.')",
+      /attribute '(io|os)' is not allowed/,
+    ],
+    ["import numpy as np\nresult = np.lib.format.open_memmap('x')", /attribute 'open_memmap'/],
+    ["exit(0)", /'exit' is not allowed/],
   ])("rejects %j", async (code, message) => {
     const envelope = assistantEnvelope(await ask(code));
     expect(envelope).toMatchObject({ status: "error", kind: "check" });

@@ -46,8 +46,13 @@ BANNED_NAMES = frozenset(
         "vars",
         "input",
         "breakpoint",
+        "exit",
+        "quit",
     }
 )
+
+# Modules reachable as attributes of allowed ones, e.g. `pd.io.common.os.listdir(...)`.
+BANNED_ATTRS = frozenset({"os", "sys", "io", "builtins", "subprocess", "shutil", "pathlib", "open_memmap"})
 
 NUMPY_IO = frozenset({"load", "save", "savez", "savez_compressed", "savetxt", "loadtxt", "genfromtxt", "fromfile", "memmap", "tofile"})
 
@@ -114,6 +119,8 @@ def check(source, filename="<code>"):
         elif isinstance(node, ast.Attribute):
             if node.attr.startswith("_"):
                 raise CheckError(line, f"private attribute '{node.attr}' is not allowed")
+            if node.attr in BANNED_ATTRS:
+                raise CheckError(line, f"attribute '{node.attr}' is not allowed; use the data that's already loaded")
             if _is_io_attr(node.attr):
                 raise CheckError(line, f"file I/O function '{node.attr}' is not allowed; use the data that's already loaded")
         elif isinstance(node, ast.Name):

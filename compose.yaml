@@ -4,7 +4,7 @@ services:
   # Builds the pinned Python image that every run container uses, then exits.
   runner:
     build: ./docker/runner
-    image: fde-sim-runner:1
+    image: fde-sim-runner:2
     command: ["python", "-c", "pass"]
     network_mode: none
     restart: "no"
@@ -44,8 +44,6 @@ services:
       FDE_SIM_PORT: ${FDE_SIM_PORT:-3000}
       FDE_SIM_EXECUTOR_URL: http://executor:3100
       FDE_SIM_SECRET_FILE: /run/fde-sim-secret/executor-secret
-      FDE_SIM_UID: ${FDE_SIM_UID:-}
-      FDE_SIM_GID: ${FDE_SIM_GID:-}
     ports:
       - "127.0.0.1:${FDE_SIM_PORT:-3000}:3000"
     volumes:
