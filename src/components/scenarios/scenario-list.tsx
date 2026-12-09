@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { type Status, StatusMark } from "@/components/ui/status-mark";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/utils/api-client";
 import { GenerateScenario } from "./generate-scenario";
 
@@ -52,15 +55,23 @@ function describeStatus(item: ScenarioItem, validating: boolean): { status: Stat
 
 function ScenarioRow({
   item,
+  index,
   validating,
   onRevalidate,
   onVerify,
 }: {
   item: ScenarioItem;
+  index: number;
   validating: boolean;
-  onRevalidate: () => void;
-  onVerify: () => void;
+  onRevalidate: () => Promise<void>;
+  onVerify: () => Promise<void>;
 }) {
+  const [busy, setBusy] = useState<"verify" | "revalidate" | null>(null);
+  const run = (which: "verify" | "revalidate", action: () => Promise<void>) => async () => {
+    setBusy(which);
+    await action();
+    setBusy(null);
+  };
   const { status, text } = describeStatus(item, validating);
   const errors = item.status.loadError
     ? [item.status.loadError]
@@ -71,10 +82,16 @@ function ScenarioRow({
     item.status.validation?.result === "passed";
 
   return (
-    <li className="grid grid-cols-[1fr_260px] gap-10 py-7">
+    <li
+      className="grid animate-rise-in grid-cols-[1fr_260px] gap-10 py-7"
+      // One entrance for the list: rows settle in quick succession, only on first load.
+      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+    >
       <div className="min-w-0">
         <div className="flex items-baseline gap-3">
-          <h2 className="text-[19px] font-semibold tracking-tight">{item.title}</h2>
+          <h2 className="text-[19px] font-semibold tracking-[-0.015em] text-pretty">
+            {item.title}
+          </h2>
           {item.status.seed === "seed" && <span className="text-[13px] text-ink-faint">Seed</span>}
         </div>
         {item.summary && (
@@ -113,8 +130,8 @@ function ScenarioRow({
           )}
         </dl>
         {errors.length > 0 && !validating && (
-          <details className="mt-4 max-w-[80ch] rounded-md bg-stop-soft px-4 py-3 text-[13px] text-stop">
-            <summary className="cursor-pointer font-medium">
+          <details className="disclosure mt-4 max-w-[80ch] rounded-md bg-stop-soft px-4 py-3 text-[13px] text-stop">
+            <summary className="font-medium">
               {errors.length} problem{errors.length > 1 ? "s" : ""} found
             </summary>
             <ul className="mt-2 grid gap-1.5 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap">
@@ -139,21 +156,27 @@ function ScenarioRow({
       <div className="flex flex-col items-end gap-3 pt-1">
         <span className="flex items-center gap-2 text-[14px] font-medium">
           <StatusMark status={status} />
-          {text}
+          {validating || item.status.generating ? (
+            <Shimmer className="text-[14px]">{text}</Shimmer>
+          ) : (
+            text
+          )}
         </span>
         <div className="flex gap-2">
           {item.status.playable && !validating && (
-            <Link
-              href={`/scenarios/${item.id}`}
-              className="inline-flex items-center rounded-md bg-ledger px-3.5 py-1.5 text-[14px] font-medium text-white hover:bg-ledger-strong"
-            >
+            <Link href={`/scenarios/${item.id}`} className={buttonClass("primary")}>
               Start
             </Link>
           )}
-          {canVerify && <Button onClick={onVerify}>Mark verified</Button>}
+          {canVerify && (
+            <Button busy={busy === "verify"} onClick={run("verify", onVerify)}>
+              Mark verified
+            </Button>
+          )}
           <Button
             variant="quiet"
-            onClick={onRevalidate}
+            onClick={run("revalidate", onRevalidate)}
+            busy={busy === "revalidate"}
             disabled={validating || item.status.generating}
           >
             Re-validate
@@ -174,8 +197,8 @@ const REVIEW_CHECKLIST = [
 
 function ReviewChecklist({ id }: { id: string }) {
   return (
-    <details className="mt-4 max-w-[80ch] rounded-md border border-flag/30 bg-flag-soft/60 px-4 py-3 text-[13px]">
-      <summary className="cursor-pointer font-medium text-flag">Review before you trust it</summary>
+    <details className="disclosure mt-4 max-w-[80ch] rounded-md border border-flag/30 bg-flag-soft/60 px-4 py-3 text-[13px]">
+      <summary className="font-medium text-flag">Review before you trust it</summary>
       <p className="mt-2 text-ink-muted">
         This scenario wasn't written or checked by a person yet. Open{" "}
         <code className="font-mono">scenarios/{id}/</code> and check:
@@ -232,12 +255,13 @@ export function ScenarioList() {
     return () => clearInterval(timer);
   }, [busy, load]);
 
-  const act = async (path: string, body?: unknown) => {
+  const act = async (path: string, body: unknown, done: string | null) => {
     try {
       await api(path, { method: "POST", body });
       await load();
+      if (done) toast.success(done);
     } catch (err) {
-      setError((err as Error).message);
+      toast.error("That didn't work", { description: (err as Error).message });
     }
   };
 
@@ -246,7 +270,7 @@ export function ScenarioList() {
   return (
     <section aria-label="Scenarios" className="mt-10">
       {current && (
-        <div className="mb-6 flex items-center justify-between rounded-md border border-ledger/30 bg-ledger-soft px-4 py-3 text-[14px]">
+        <div className="mb-6 flex animate-fade-in items-center justify-between rounded-md border border-ledger/30 bg-ledger-soft px-4 py-3 text-[14px]">
           <p>You have a session in progress.</p>
           <Link
             href={`/sessions/${current.id}`}
@@ -257,9 +281,13 @@ export function ScenarioList() {
         </div>
       )}
       {error && (
-        <p role="alert" className="mb-4 rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="mb-4 flex items-center justify-between gap-6 rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop"
+        >
+          <p>Couldn't load scenarios: {error}</p>
+          <Button onClick={() => void load()}>Try again</Button>
+        </div>
       )}
       {data?.validation.infraError && (
         <p role="alert" className="mb-4 rounded-md bg-flag-soft px-4 py-3 text-[14px] text-flag">
@@ -268,7 +296,7 @@ export function ScenarioList() {
         </p>
       )}
       <GenerateScenario onChanged={() => void load()} />
-      {!data && !error && <p className="text-[14px] text-ink-faint">Loading scenarios…</p>}
+      {!data && !error && <ScenarioSkeleton />}
       {data && data.scenarios.length === 0 && (
         <p className="text-[15px] text-ink-muted">
           No scenarios found. Add one under <code className="font-mono">scenarios/</code>.
@@ -276,17 +304,49 @@ export function ScenarioList() {
       )}
       {data && data.scenarios.length > 0 && (
         <ul className="divide-y divide-rule border-y border-rule-strong">
-          {data.scenarios.map((item) => (
+          {data.scenarios.map((item, index) => (
             <ScenarioRow
               key={item.id}
               item={item}
+              index={index}
               validating={validating.has(item.id)}
-              onRevalidate={() => act(`/api/scenarios/${item.id}/validate`)}
-              onVerify={() => act(`/api/scenarios/${item.id}/verify`, { hash: item.status.hash })}
+              onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
+              onVerify={() =>
+                act(
+                  `/api/scenarios/${item.id}/verify`,
+                  { hash: item.status.hash },
+                  `${item.title} marked verified`
+                )
+              }
             />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function ScenarioSkeleton() {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only" role="status">
+        Loading scenarios
+      </span>
+      <ul className="divide-y divide-rule border-y border-rule-strong">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="grid grid-cols-[1fr_260px] gap-10 py-7">
+            <div>
+              <Skeleton className="h-6 w-72" />
+              <SkeletonText lines={2} className="mt-3 max-w-[68ch]" />
+              <Skeleton className="mt-4 h-3 w-96" />
+            </div>
+            <div className="flex flex-col items-end gap-3 pt-1">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-8 w-40" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

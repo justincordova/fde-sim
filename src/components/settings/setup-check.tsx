@@ -1,6 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusMark } from "@/components/ui/status-mark";
 import type { CheckItem, SetupReport } from "@/lib/setup/check";
 
@@ -19,17 +21,18 @@ const GROUPS: Array<{ id: CheckItem["group"]; title: string; placeholder: string
 
 function Row({ item }: { item: CheckItem }) {
   return (
-    <li className="grid grid-cols-[20px_200px_1fr] items-start gap-x-4 py-3.5">
+    <li className="grid animate-fade-in grid-cols-[20px_200px_1fr] items-start gap-x-4 py-3.5">
       <StatusMark status={item.status} className="mt-px" />
       <span className="text-[14px] font-medium">{item.label}</span>
       <div className="min-w-0">
-        <p className="text-[14px] leading-relaxed text-ink-muted">{item.detail}</p>
+        <p className="text-[14px] leading-relaxed break-words text-ink-muted">{item.detail}</p>
         {item.fix && (
-          <p className="mt-1.5 text-[13px] text-ink-muted">
-            Fix:{" "}
-            <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-[12.5px] text-ink select-all">
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-muted">
+            Fix:
+            <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-[12.5px] break-all text-ink select-all">
               {item.fix}
             </code>
+            <CopyButton text={item.fix} what="Command copied" />
           </p>
         )}
       </div>
@@ -42,7 +45,7 @@ function PendingRow({ label }: { label: string }) {
     <li className="grid grid-cols-[20px_200px_1fr] items-center gap-x-4 py-3.5">
       <StatusMark status="pending" />
       <span className="text-[14px] font-medium text-ink-muted">{label}</span>
-      <span className="h-2 w-40 animate-pulse rounded bg-rule motion-reduce:animate-none" />
+      <Skeleton className="h-2.5 w-40" />
     </li>
   );
 }
@@ -70,8 +73,8 @@ export function SetupCheck({
               Checked {new Date(report.checkedAt).toLocaleTimeString()}
             </span>
           )}
-          <Button onClick={onRecheck} disabled={checking}>
-            {checking ? "Checking…" : "Check again"}
+          <Button onClick={onRecheck} busy={checking}>
+            Check again
           </Button>
         </div>
       </div>

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { type ApiClientError, api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 
@@ -35,14 +37,15 @@ function Choice({
   return (
     <label
       className={cn(
-        "flex cursor-pointer gap-3 rounded-md border px-4 py-3",
+        "flex cursor-pointer gap-3 rounded-md border px-4 py-3 transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--color-sheet),0_0_0_4px_var(--color-ledger)]",
         selected
           ? "border-ledger bg-ledger-soft/50"
-          : "border-rule-strong bg-sheet hover:border-ink-muted"
+          : "border-rule-strong bg-sheet hover:border-ink-faint"
       )}
     >
       <input
         type="radio"
+        name="mode"
         checked={selected}
         onChange={onSelect}
         className="mt-1 accent-[var(--color-ledger)]"
@@ -76,7 +79,7 @@ function MinutesInput({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Math.max(1, Math.min(240, Number(e.target.value) || 1)))}
-        className="w-20 rounded-md border border-rule-strong bg-sheet px-2 py-1 font-mono text-[14px] disabled:text-ink-faint"
+        className="field w-20 px-2 py-1 font-mono text-[14px]"
       />
       <span className="text-ink-muted">minutes</span>
     </label>
@@ -150,25 +153,48 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
 
   const abandon = async () => {
     if (!unfinished) return;
-    await api(`/api/sessions/${unfinished}/transition`, {
-      method: "POST",
-      body: { action: "abandon" },
-    }).catch(() => undefined);
-    setUnfinished(null);
-    setError(null);
+    try {
+      await api(`/api/sessions/${unfinished}/transition`, {
+        method: "POST",
+        body: { action: "abandon" },
+      });
+      toast.success("Session abandoned", {
+        description: "It's still graded, and you'll find it in History.",
+      });
+      setUnfinished(null);
+      setError(null);
+    } catch (err) {
+      toast.error("Couldn't abandon the session", { description: (err as Error).message });
+    }
   };
 
   if (loadError) {
     return (
       <main className="mx-auto max-w-[760px] px-8 pt-12">
-        <p className="text-[15px] text-stop">{loadError}</p>
+        <p className="text-[13px] text-ink-faint">
+          <Link href="/" className="transition-colors hover:text-ink">
+            Practice
+          </Link>
+        </p>
+        <h1 className="mt-1 text-[24px] font-semibold tracking-[-0.015em]">
+          Can't open this scenario
+        </h1>
+        <p className="mt-2 text-[15px] text-ink-muted">{loadError}</p>
       </main>
     );
   }
   if (!scenario) {
     return (
-      <main className="mx-auto max-w-[760px] px-8 pt-12">
-        <p className="text-[14px] text-ink-faint">Loading…</p>
+      <main className="mx-auto max-w-[760px] px-8 pt-12" aria-busy="true">
+        <span className="sr-only" role="status">
+          Loading
+        </span>
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="mt-2.5 h-8 w-96" />
+        <SkeletonText lines={2} className="mt-4" />
+        <Skeleton className="mt-12 h-4 w-14" />
+        <Skeleton className="mt-4 h-[66px] w-full" />
+        <Skeleton className="mt-2 h-[66px] w-full" />
       </main>
     );
   }
@@ -176,11 +202,13 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   return (
     <main className="mx-auto max-w-[760px] px-8 pt-12 pb-24">
       <p className="text-[13px] text-ink-faint">
-        <Link href="/" className="hover:text-ink">
+        <Link href="/" className="transition-colors hover:text-ink">
           Practice
         </Link>
       </p>
-      <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{scenario.title}</h1>
+      <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-pretty">
+        {scenario.title}
+      </h1>
       {scenario.summary && (
         <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{scenario.summary}</p>
       )}
@@ -193,7 +221,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
       {unfinished && (
         <div
           role="alert"
-          className="mt-8 rounded-md border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
+          className="mt-8 animate-fade-in rounded-md border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
         >
           <p>You have an unfinished session. Only one can be open at a time.</p>
           <div className="mt-2 flex gap-2">
@@ -251,7 +279,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           />
         </div>
         {mode === "practice" && timersEnabled && (
-          <label className="mt-3 flex items-start gap-2 text-[14px]">
+          <label className="mt-3 flex animate-fade-in items-start gap-2 text-[14px]">
             <input
               type="checkbox"
               checked={ignoreAiWait}
@@ -287,7 +315,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           </span>
         </label>
         {unreliable && (
-          <label className="mt-3 ml-6 flex items-center gap-3 text-[14px]">
+          <label className="mt-3 ml-6 flex animate-fade-in items-center gap-3 text-[14px]">
             <span className="text-ink-muted">Chance per eligible answer</span>
             <input
               type="range"
@@ -307,9 +335,11 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         <Button
           variant="primary"
           onClick={() => void start()}
-          disabled={starting || !scenario.status.playable}
+          busy={starting}
+          busyLabel="Checking Docker and your AI roles…"
+          disabled={!scenario.status.playable}
         >
-          {starting ? "Checking Docker and your AI roles…" : "Start session"}
+          Start session
         </Button>
         {!scenario.status.playable && (
           <p className="mt-2 text-[13px] text-flag">
@@ -319,7 +349,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         {error && !unfinished && (
           <div
             role="alert"
-            className="mt-4 rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop"
+            className="mt-4 animate-rise-in rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop"
           >
             {failures.length === 0 ? (
               <p>{error}</p>

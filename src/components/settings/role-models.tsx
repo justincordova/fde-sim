@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
+import { toast } from "@/components/ui/toast";
 import {
   DEFAULT_MODELS,
   PROVIDER_LABELS,
@@ -19,7 +21,6 @@ import {
 } from "@/lib/config/schema";
 import type { ProviderAvailability } from "@/lib/setup/check";
 import { api } from "@/utils/api-client";
-import { cn } from "@/utils/cn";
 
 type TestResult =
   | { state: "running" }
@@ -35,17 +36,16 @@ interface TestResponse {
 
 function TestOutcome({ result }: { result: TestResult | undefined }) {
   if (!result) return null;
-  if (result.state === "running")
-    return <span className="text-ink-faint">Waiting for a reply…</span>;
+  if (result.state === "running") return <Shimmer>Waiting for a reply…</Shimmer>;
   if (result.state === "ok") {
     return (
-      <span className="text-ledger">
+      <span className="animate-fade-in text-ledger">
         Replied in {(result.latencyMs / 1000).toFixed(1)} s{" "}
         <span className="font-mono text-[12.5px] text-ink-muted">({result.modelUsed})</span>
       </span>
     );
   }
-  return <span className="text-stop">{result.message}</span>;
+  return <span className="animate-fade-in break-words text-stop">{result.message}</span>;
 }
 
 export function RoleModels({
@@ -64,7 +64,6 @@ export function RoleModels({
   const [draft, setDraft] = useState<RoleConfig | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [tests, setTests] = useState<Partial<Record<Role, TestResult>>>({});
   // Bumped whenever a role's assignment changes, so a Test that finishes late is ignored.
   const assignmentVersion = useRef<Partial<Record<Role, number>>>({});
@@ -77,7 +76,6 @@ export function RoleModels({
     if (!draft) return;
     setDraft({ ...draft, roles: { ...draft.roles, [role]: next } });
     setDirty(true);
-    setSaveMessage(null);
     assignmentVersion.current[role] = (assignmentVersion.current[role] ?? 0) + 1;
     setTests((t) => ({ ...t, [role]: undefined }));
   };
@@ -89,7 +87,6 @@ export function RoleModels({
   const save = async () => {
     if (!draft || invalid.length > 0) return;
     setSaving(true);
-    setSaveMessage(null);
     try {
       const { config } = await api<{ config: RoleConfig }>("/api/config", {
         method: "PUT",
@@ -97,9 +94,9 @@ export function RoleModels({
       });
       setDirty(false);
       onSaved(config);
-      setSaveMessage({ ok: true, text: "Saved" });
+      toast.success("Models saved", { key: "models" });
     } catch (err) {
-      setSaveMessage({ ok: false, text: (err as Error).message });
+      toast.error("Models not saved", { key: "models", description: (err as Error).message });
     } finally {
       setSaving(false);
     }
@@ -136,20 +133,16 @@ export function RoleModels({
         </h2>
         {draft && (
           <div className="flex items-center gap-4">
-            {saveMessage && (
-              <span
-                role="status"
-                className={cn("text-[13px]", saveMessage.ok ? "text-ledger" : "text-stop")}
-              >
-                {saveMessage.text}
-              </span>
+            {dirty && (
+              <span className="animate-fade-in text-[13px] text-ink-muted">Unsaved changes</span>
             )}
             <Button
               variant="primary"
               onClick={save}
-              disabled={!dirty || saving || invalid.length > 0}
+              busy={saving}
+              disabled={!dirty || invalid.length > 0}
             >
-              {saving ? "Saving…" : "Save changes"}
+              Save changes
             </Button>
           </div>
         )}
@@ -233,7 +226,7 @@ export function RoleModels({
                         const provider = e.target.value as ProviderId;
                         update(role, { provider, model: DEFAULT_MODELS[provider][role] });
                       }}
-                      className="w-full rounded-md border border-rule-strong bg-sheet px-2.5 py-1.5 text-[14px]"
+                      className="field w-full px-2.5 py-1.5 text-[14px]"
                     >
                       {PROVIDERS.map((p) => (
                         <option key={p} value={p}>
@@ -255,17 +248,15 @@ export function RoleModels({
                       value={assignment.model}
                       onChange={(e) => update(role, { ...assignment, model: e.target.value })}
                       spellCheck={false}
-                      className={cn(
-                        "w-full rounded-md border bg-sheet px-2.5 py-1.5 font-mono text-[13px]",
-                        modelInvalid ? "border-stop" : "border-rule-strong"
-                      )}
+                      className="field w-full px-2.5 py-1.5 font-mono text-[13px]"
                     />
                   </td>
                   <td className="py-4">
                     <div className="flex items-start gap-4">
                       <Button
                         onClick={() => test(role)}
-                        disabled={tests[role]?.state === "running" || modelInvalid}
+                        busy={tests[role]?.state === "running"}
+                        disabled={modelInvalid}
                       >
                         Test
                       </Button>

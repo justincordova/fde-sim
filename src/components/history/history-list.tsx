@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { HistoryItem } from "@/lib/grading/history";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
 import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
@@ -64,7 +67,7 @@ function Progress({ items, latestModel }: { items: HistoryItem[]; latestModel: s
         )}
       </div>
       <ol className="mt-4 flex h-28 items-end gap-2">
-        {ordered.map((item) => {
+        {ordered.map((item, index) => {
           const overall = item.grade?.overall ?? 0;
           const otherModel = item.grade?.graderModel !== latestModel;
           return (
@@ -74,12 +77,15 @@ function Progress({ items, latestModel }: { items: HistoryItem[]; latestModel: s
                 href={`/sessions/${item.id}`}
                 title={`${item.scenarioTitle}, ${dateFormat.format(new Date(item.createdAt))}${otherModel ? `, graded by ${item.grade?.graderModel}` : ""}`}
                 className={cn(
-                  "w-full rounded-sm transition-colors",
+                  "w-full origin-bottom rounded-sm transition-colors [animation:bar-grow_500ms_var(--ease-out)_both]",
                   otherModel
                     ? "border border-dashed border-ink-faint bg-paper hover:bg-rule"
                     : "bg-ledger hover:bg-ledger-strong"
                 )}
-                style={{ height: `${(overall / 5) * 100}%` }}
+                style={{
+                  height: `${(overall / 5) * 100}%`,
+                  animationDelay: `${Math.min(index, 12) * 35}ms`,
+                }}
               >
                 <span className="sr-only">
                   {item.scenarioTitle}: {overall.toFixed(1)}
@@ -101,29 +107,50 @@ export function HistoryList() {
   const [error, setError] = useState<string | null>(null);
   const [includeAbandoned, setIncludeAbandoned] = useState(false);
 
-  useEffect(() => {
-    api<{ sessions: HistoryItem[] }>("/api/history")
-      .then((r) => setItems(r.sessions))
-      .catch((err: Error) => setError(err.message));
+  const load = useCallback(async () => {
+    try {
+      setItems((await api<{ sessions: HistoryItem[] }>("/api/history")).sessions);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }, []);
 
-  if (error) {
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Keep "Grading…" rows moving to their score without a manual reload.
+  const grading = items?.some((i) => i.grading) ?? false;
+  useEffect(() => {
+    if (!grading) return;
+    const timer = setInterval(() => void load(), 4000);
+    return () => clearInterval(timer);
+  }, [grading, load]);
+
+  if (error && !items) {
     return (
-      <p role="alert" className="mt-8 text-[15px] text-stop">
-        {error}
-      </p>
+      <div role="alert" className="mt-8">
+        <p className="text-[15px] text-stop">Couldn't load your sessions: {error}</p>
+        <Button className="mt-4" onClick={() => void load()}>
+          Try again
+        </Button>
+      </div>
     );
   }
-  if (!items) return <p className="mt-8 text-[14px] text-ink-faint">Loading…</p>;
+  if (!items) return <HistorySkeleton />;
   if (items.length === 0) {
     return (
-      <p className="mt-8 text-[15px] text-ink-muted">
-        No sessions yet.{" "}
-        <Link href="/" className="text-ledger underline underline-offset-2">
-          Start one from Practice
+      <div className="mt-10 animate-fade-in rounded-md border border-dashed border-rule-strong px-8 py-12 text-center">
+        <h2 className="text-[17px] font-semibold tracking-[-0.01em]">No sessions yet</h2>
+        <p className="mx-auto mt-1 max-w-[46ch] text-[14px] text-ink-muted">
+          Finished sessions show up here with their grade, and your scores over time once you have
+          two.
+        </p>
+        <Link href="/" className={buttonClass("primary", "mt-5")}>
+          Pick a scenario
         </Link>
-        .
-      </p>
+      </div>
     );
   }
 
@@ -168,12 +195,18 @@ export function HistoryList() {
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id} className="border-b border-rule align-baseline hover:bg-sheet">
+              <tr
+                key={item.id}
+                className="border-b border-rule align-baseline transition-colors duration-100 hover:bg-sheet"
+              >
                 <td className="py-2.5 pr-4 whitespace-nowrap text-ink-muted">
                   {dateFormat.format(new Date(item.createdAt))}
                 </td>
                 <td className="py-2.5 pr-4">
-                  <Link href={`/sessions/${item.id}`} className="font-medium hover:text-ledger">
+                  <Link
+                    href={`/sessions/${item.id}`}
+                    className="font-medium transition-colors hover:text-ledger"
+                  >
                     {item.scenarioTitle}
                   </Link>
                   {item.state === "abandoned" && (
@@ -194,7 +227,7 @@ export function HistoryList() {
                 </td>
                 <td className="py-2.5 pr-4 text-right">
                   {item.grading ? (
-                    <span className="text-[12.5px] text-ink-faint">Grading…</span>
+                    <Shimmer className="text-[12.5px]">Grading…</Shimmer>
                   ) : item.gradingError && !item.grade ? (
                     <Link
                       href={`/sessions/${item.id}`}
@@ -226,6 +259,28 @@ export function HistoryList() {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function HistorySkeleton() {
+  return (
+    <div aria-busy="true" className="mt-8">
+      <span className="sr-only" role="status">
+        Loading your sessions
+      </span>
+      <Skeleton className="h-[170px] w-full" />
+      <div className="mt-8 grid gap-0 border-t border-rule-strong">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} className="flex items-center gap-6 border-b border-rule py-3.5">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-3.5 w-64" />
+            <Skeleton className="h-3.5 w-16" />
+            <span className="flex-1" />
+            <Skeleton className="h-3.5 w-80" />
+          </div>
+        ))}
       </div>
     </div>
   );

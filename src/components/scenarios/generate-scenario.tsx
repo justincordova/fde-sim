@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
 import { type Status, StatusMark } from "@/components/ui/status-mark";
+import { toast } from "@/components/ui/toast";
 import type { GeneratorJob, GeneratorStage } from "@/lib/scenarios/generator";
 import { api } from "@/utils/api-client";
+import { cn } from "@/utils/cn";
 
 const POLL_MS = 2000;
 
@@ -36,9 +39,13 @@ function Progress({ job }: { job: GeneratorJob }) {
           const status = stepStatus(stage, job);
           if (status === null) return null;
           return (
-            <li key={stage} className="flex items-center gap-2">
+            <li key={stage} className="flex animate-rise-in items-center gap-2">
               <StatusMark status={status} />
-              <span className={status === "pending" ? "" : "text-ink-muted"}>{label}</span>
+              {status === "pending" ? (
+                <Shimmer className="text-[14px]">{label}</Shimmer>
+              ) : (
+                <span className="text-ink-muted">{label}</span>
+              )}
             </li>
           );
         })}
@@ -80,8 +87,22 @@ export function GenerateScenario({ onChanged }: { onChanged: () => void }) {
       setJob(next);
       const marker = next ? `${next.stage}:${next.status}` : null;
       if (next && marker !== lastStage.current) {
+        const wasRunning = lastStage.current?.endsWith(":running") ?? false;
         lastStage.current = marker;
         onChanged();
+        if (wasRunning && next.status !== "running") {
+          if (next.status === "done" && next.result === "passed") {
+            toast.success("Scenario generated", {
+              key: "generator",
+              description: `${next.scenarioId} passed validation. Review it before you trust it.`,
+            });
+          } else {
+            toast.error("Generation didn't pass", {
+              key: "generator",
+              description: "Details are in the Generate a scenario panel.",
+            });
+          }
+        }
       }
     } catch (err) {
       setError((err as Error).message);
@@ -123,72 +144,91 @@ export function GenerateScenario({ onChanged }: { onChanged: () => void }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between px-5 py-3 text-left"
+        aria-controls="generate-panel"
+        className="group flex w-full items-center justify-between rounded-md px-5 py-3 text-left"
       >
         <span>
           <span className="text-[15px] font-semibold">Generate a scenario</span>
           <span className="ml-3 text-[13px] text-ink-muted">
-            {isRunning ? "Working…" : "An AI writes a new one, then it's validated in Docker"}
+            {isRunning ? (
+              <Shimmer>Working…</Shimmer>
+            ) : (
+              "An AI writes a new one, then it's validated in Docker"
+            )}
           </span>
         </span>
-        <span aria-hidden="true" className="text-ink-faint">
-          {open ? "−" : "+"}
-        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 border-r-[1.5px] border-b-[1.5px] border-ink-faint transition-transform duration-200 group-hover:border-ink",
+            open ? "-translate-y-px rotate-[225deg]" : "-translate-y-0.5 rotate-45"
+          )}
+        />
       </button>
-      {open && (
-        <div className="border-t border-rule px-5 pt-4 pb-5">
-          <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
-            <label className="grid gap-1 text-[13px]">
-              <span className="text-ink-muted">Area (optional)</span>
-              <input
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-                maxLength={60}
+      {/* Height animates through grid rows, so the panel opens smoothly at any content height. */}
+      <div
+        id="generate-panel"
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-250 ease-[var(--ease-out)]",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
+        inert={!open}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-t border-rule px-5 pt-4 pb-5">
+            <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+              <label className="grid gap-1 text-[13px]">
+                <span className="text-ink-muted">Area (optional)</span>
+                <input
+                  value={domain}
+                  onChange={(e) => setDomain(e.target.value)}
+                  maxLength={60}
+                  disabled={isRunning}
+                  placeholder="e.g. Payroll, Inventory, Expense reports"
+                  className="field px-2.5 py-1.5 text-[14px]"
+                />
+              </label>
+              <label className="grid gap-1 text-[13px]">
+                <span className="text-ink-muted">Difficulty</span>
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
+                  disabled={isRunning}
+                  className="field px-2 py-1.5 text-[14px]"
+                >
+                  <option value="">Medium (default)</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
+            </div>
+            <label className="mt-4 grid gap-1 text-[13px]">
+              <span className="text-ink-muted">Theme or situation (optional)</span>
+              <textarea
+                value={theme}
+                onChange={(e) => setTheme(e.target.value)}
+                maxLength={500}
+                rows={2}
                 disabled={isRunning}
-                placeholder="e.g. Payroll, Inventory, Expense reports"
-                className="rounded-md border border-rule-strong bg-sheet px-2.5 py-1.5 text-[14px]"
+                placeholder="e.g. A hospital network's travel nurses billed overtime twice after a scheduling system change"
+                className="field px-2.5 py-1.5 text-[14px]"
               />
             </label>
-            <label className="grid gap-1 text-[13px]">
-              <span className="text-ink-muted">Difficulty</span>
-              <select
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
-                disabled={isRunning}
-                className="rounded-md border border-rule-strong bg-sheet px-2 py-1.5 text-[14px]"
-              >
-                <option value="">Medium (default)</option>
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-            </label>
+            <div className="mt-4">
+              <Button variant="primary" onClick={() => void start()} busy={isRunning}>
+                Generate
+              </Button>
+            </div>
+            {error && (
+              <p role="alert" className="mt-3 text-[14px] text-stop">
+                {error}
+              </p>
+            )}
+            {job && <Progress job={job} />}
           </div>
-          <label className="mt-4 grid gap-1 text-[13px]">
-            <span className="text-ink-muted">Theme or situation (optional)</span>
-            <textarea
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-              maxLength={500}
-              rows={2}
-              disabled={isRunning}
-              placeholder="e.g. A hospital network's travel nurses billed overtime twice after a scheduling system change"
-              className="rounded-md border border-rule-strong bg-sheet px-2.5 py-1.5 text-[14px]"
-            />
-          </label>
-          <div className="mt-4">
-            <Button variant="primary" onClick={() => void start()} disabled={isRunning}>
-              {isRunning ? "Generating…" : "Generate"}
-            </Button>
-          </div>
-          {error && (
-            <p role="alert" className="mt-3 text-[14px] text-stop">
-              {error}
-            </p>
-          )}
-          {job && <Progress job={job} />}
         </div>
-      )}
+      </div>
     </div>
   );
 }

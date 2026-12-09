@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Shimmer } from "@/components/ui/shimmer";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import type { ClaimStatus } from "@/lib/grading/numbers";
 import { type DimensionScore, DIMENSION_LABELS as LABELS } from "@/lib/grading/score";
 import type { Grade } from "@/lib/grading/types";
@@ -38,28 +41,99 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ScoreBar({ value }: { value: number | null }) {
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Counts from 0 up to the score once, easing out; shows the value straight away otherwise. */
+function useCountUp(target: number | null, play: boolean): number | null {
+  const [value, setValue] = useState<number | null>(null);
+  useEffect(() => {
+    if (target === null || !play || prefersReducedMotion()) {
+      setValue(target);
+      return;
+    }
+    setValue(0);
+    const start = performance.now();
+    const DURATION = 800;
+    let frame = requestAnimationFrame(function tick(now) {
+      const t = Math.min(1, (now - start) / DURATION);
+      setValue(target * (1 - (1 - t) ** 4));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, play]);
+  return play ? (value ?? 0) : target;
+}
+
+/** Decided once per grade version and page load, so re-renders agree. */
+const revealDecisions = new Map<string, boolean>();
+
+/**
+ * Whether this is the first time this grade version is shown in this browser: the reveal plays
+ * once, and is instant when you come back from History.
+ */
+function isFirstView(sessionId: string, version: number | null): boolean {
+  if (version === null || typeof window === "undefined") return false;
+  const key = `fde-sim:revealed:${sessionId}:${version}`;
+  let first = revealDecisions.get(key);
+  if (first === undefined) {
+    first = localStorage.getItem(key) === null;
+    localStorage.setItem(key, "1");
+    revealDecisions.set(key, first);
+  }
+  return first;
+}
+
+function ScoreBar({
+  value,
+  reveal,
+  order,
+}: {
+  value: number | null;
+  reveal: boolean;
+  order: number;
+}) {
   return (
     <span className="flex gap-0.5" aria-hidden="true">
-      {[1, 2, 3, 4, 5].map((tick) => (
-        <span
-          key={tick}
-          className={cn(
-            "h-1.5 w-5 rounded-full",
-            value !== null && value >= tick - 0.25 ? "bg-ink" : "bg-rule"
-          )}
-        />
-      ))}
+      {[1, 2, 3, 4, 5].map((tick) => {
+        const filled = value !== null && value >= tick - 0.25;
+        return (
+          <span key={tick} className="h-1.5 w-5 overflow-hidden rounded-full bg-rule">
+            {filled && (
+              <span
+                className={cn(
+                  "block h-full origin-left rounded-full bg-ink",
+                  reveal && "[animation:bar-fill_420ms_var(--ease-out)_both]"
+                )}
+                style={reveal ? { animationDelay: `${300 + order * 70 + tick * 45}ms` } : undefined}
+              />
+            )}
+          </span>
+        );
+      })}
     </span>
   );
 }
 
-function DimensionRow({ id, d }: { id: RubricDimension; d: DimensionScore }) {
+function DimensionRow({
+  id,
+  d,
+  reveal,
+  order,
+}: {
+  id: RubricDimension;
+  d: DimensionScore;
+  reveal: boolean;
+  order: number;
+}) {
   return (
-    <li className="border-b border-rule py-4 last:border-b-0">
+    <li
+      className={cn("border-b border-rule py-4 last:border-b-0", reveal && "animate-rise-in")}
+      style={reveal ? { animationDelay: `${200 + order * 70}ms` } : undefined}
+    >
       <div className="flex items-baseline gap-4">
         <span className="flex-1 text-[15px] font-medium">{LABELS[id]}</span>
-        <ScoreBar value={d.final} />
+        <ScoreBar value={d.final} reveal={reveal} order={order} />
         <span
           className={cn("w-12 text-right font-mono text-[18px] tabular-nums", scoreTone(d.final))}
         >
@@ -199,8 +273,8 @@ function Output({ grade }: { grade: Grade }) {
 function Examples({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
-    <details>
-      <summary className="cursor-pointer text-ink-muted hover:text-ink">
+    <details className="disclosure">
+      <summary className="text-ink-muted transition-colors hover:text-ink">
         {title} (examples, up to 10)
       </summary>
       <ul className="mt-1 grid gap-0.5 font-mono text-[12.5px]">
@@ -262,8 +336,8 @@ function Injections({ grade }: { grade: Grade }) {
               )}
               <p className="mt-1 text-[13px]">{j.explanation}</p>
               {(j.evidence.correct.length > 0 || j.evidence.naive.length > 0) && (
-                <details className="mt-1">
-                  <summary className="cursor-pointer text-[13px] text-ink-muted hover:text-ink">
+                <details className="disclosure mt-1">
+                  <summary className="text-[13px] text-ink-muted transition-colors hover:text-ink">
                     Evidence
                   </summary>
                   <ul className="mt-1 grid gap-0.5 text-[12.5px]">
@@ -337,8 +411,8 @@ function Process({ grade }: { grade: Grade }) {
           detail={`${minutes(p.time.part2.aiWaitMs)} AI wait${p.time.part2.limitMs ? ` · limit ${minutes(p.time.part2.limitMs)}` : ""}`}
         />
       </dl>
-      <details>
-        <summary className="cursor-pointer text-ink-muted hover:text-ink">Answer key</summary>
+      <details className="disclosure">
+        <summary className="text-ink-muted transition-colors hover:text-ink">Answer key</summary>
         <ul className="mt-2 grid gap-0.5 font-mono text-[12.5px]">
           {grade.answerKey.map((f) => (
             <li key={f.name}>
@@ -370,8 +444,8 @@ function ReviewedCode({ grade }: { grade: Grade }) {
         {reviewedCode.code || "(empty)"}
       </pre>
       {reviewedCode.laterEdits && (
-        <details>
-          <summary className="cursor-pointer text-ink-muted hover:text-ink">
+        <details className="disclosure">
+          <summary className="text-ink-muted transition-colors hover:text-ink">
             Changes made after the reviewed run
           </summary>
           <pre className="mt-2 max-h-[320px] overflow-auto rounded-md border border-rule bg-sheet px-4 py-3 font-mono text-[12.5px] leading-snug">
@@ -426,20 +500,55 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
     return () => clearInterval(timer);
   }, [grading, load]);
 
+  // Re-grading shows a toast that turns into the result when the new grade lands.
+  const regrading = useRef(false);
+  useEffect(() => {
+    if (!regrading.current || !data || data.state === "grading") return;
+    regrading.current = false;
+    if (data.error) {
+      toast.error("Re-grade failed", { key: "regrade", description: data.error });
+    } else if (data.grade?.status === "incomplete") {
+      toast.error("Re-grade incomplete", {
+        key: "regrade",
+        description: "The AI review failed again. The rest of the grade is below.",
+      });
+    } else {
+      const overall = data.grade?.overall;
+      toast.success("Re-graded", {
+        key: "regrade",
+        description: overall != null ? `New overall score: ${overall.toFixed(1)} / 5.` : undefined,
+      });
+    }
+  }, [data]);
+
   const regrade = async () => {
     const mine = ++seq.current;
     try {
       const next = await api<GradeResponse>(`/api/sessions/${sessionId}/grade`, { method: "POST" });
       if (mine !== seq.current) return;
+      regrading.current = true;
+      toast.loading("Re-grading…", {
+        key: "regrade",
+        description: "This can take a minute or two. You can leave this page.",
+      });
       setVersion(null);
       setData(next);
     } catch (err) {
-      if (mine === seq.current) setError((err as Error).message);
+      if (mine === seq.current)
+        toast.error("Couldn't start a re-grade", {
+          key: "regrade",
+          description: (err as Error).message,
+        });
     }
   };
 
   const grade = data?.grade ?? null;
   const latest = data?.versions.at(-1) ?? null;
+  const shown = version ?? latest;
+  const reveal = isFirstView(sessionId, grade && !grading ? shown : null);
+  const overall = useCountUp(grade?.overall ?? null, reveal);
+
+  if (!data && !error) return <ReportSkeleton />;
 
   return (
     <div>
@@ -448,12 +557,18 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           <p className="text-[13px] text-ink-faint">Overall</p>
           <p
             className={cn(
-              "font-mono text-[44px] leading-none font-medium tabular-nums",
-              scoreTone(grade?.overall ?? null)
+              "font-mono text-[44px] leading-none font-medium tracking-[-0.02em] tabular-nums transition-colors duration-300",
+              scoreTone(grade?.overall ?? null),
+              reveal && "animate-rise-in",
+              // A re-grade is running: the old score stays, faded, until the new one lands.
+              grading && "opacity-35"
             )}
           >
-            {grade?.overall != null ? grade.overall.toFixed(1) : "—"}
+            {overall != null ? overall.toFixed(1) : "—"}
             <span className="text-[20px] text-ink-faint"> / 5</span>
+            {grade?.overall != null && (
+              <span className="sr-only">Overall score {grade.overall.toFixed(1)} out of 5</span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-muted">
@@ -468,7 +583,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               <select
                 value={version ?? latest ?? ""}
                 onChange={(e) => setVersion(Number(e.target.value))}
-                className="rounded border border-rule-strong bg-sheet px-1.5 py-0.5 font-mono"
+                className="field px-1.5 py-0.5 font-mono"
               >
                 {data.versions.map((n) => (
                   <option key={n} value={n}>
@@ -481,9 +596,10 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           )}
           <Button
             onClick={() => void regrade()}
-            disabled={!data || grading || data.state === "not-finished"}
+            busy={grading}
+            disabled={!data || data.state === "not-finished"}
           >
-            {grading ? "Grading…" : "Re-grade"}
+            Re-grade
           </Button>
         </div>
       </div>
@@ -498,12 +614,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           Grading failed: {data.error}
         </p>
       )}
-      {grading && (
-        <p className="mt-4 text-[14px] text-ink-muted" aria-live="polite">
-          The grader is reviewing your session. With a subscription CLI this can take a minute or
-          two.
-        </p>
-      )}
+      {grading && <Grading />}
       {!grade && !grading && !data?.error && data && (
         <p className="mt-4 text-[14px] text-ink-muted">No grade yet.</p>
       )}
@@ -523,16 +634,25 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
             </div>
           )}
           {grade.summary && (
-            <p className="mt-6 max-w-[70ch] text-[15px] leading-relaxed">{grade.summary}</p>
+            <p
+              className={cn(
+                "mt-6 max-w-[70ch] text-[15px] leading-relaxed",
+                reveal && "animate-fade-in [animation-delay:150ms]"
+              )}
+            >
+              {grade.summary}
+            </p>
           )}
           {grade.dimensions && (
             <Section title="Rubric">
               <ul>
-                {RUBRIC_DIMENSIONS.map((id) => (
+                {RUBRIC_DIMENSIONS.map((id, order) => (
                   <DimensionRow
                     key={id}
                     id={id}
                     d={(grade.dimensions as Record<RubricDimension, DimensionScore>)[id]}
+                    reveal={reveal}
+                    order={order}
                   />
                 ))}
               </ul>
@@ -557,6 +677,72 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           </Section>
         </>
       )}
+    </div>
+  );
+}
+
+/** While grading: what's happening, how long it's been, and the shape of what's coming. */
+function Grading() {
+  const [startedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(startedAt);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const seconds = Math.floor((now - startedAt) / 1000);
+  return (
+    <div className="mt-6 animate-fade-in" aria-busy="true">
+      <p className="flex items-baseline gap-3">
+        <Shimmer className="text-[15px]">The grader is reviewing your session…</Shimmer>
+        <span className="font-mono text-[12px] text-ink-faint tabular-nums">
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+        </span>
+      </p>
+      <p className="mt-1 text-[13px] text-ink-muted">
+        With a subscription CLI this can take a minute or two. You can leave this page; grading
+        carries on.
+      </p>
+      <RubricSkeleton />
+    </div>
+  );
+}
+
+function RubricSkeleton() {
+  return (
+    <div className="mt-10">
+      <Skeleton className="h-5 w-20" />
+      <ul className="mt-4">
+        {RUBRIC_DIMENSIONS.map((id) => (
+          <li key={id} className="border-b border-rule py-4 last:border-b-0">
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-4 w-48" />
+              <span className="flex-1" />
+              <Skeleton className="h-1.5 w-[108px]" />
+              <Skeleton className="h-5 w-10" />
+            </div>
+            <SkeletonText lines={2} className="mt-3 max-w-[70ch]" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only" role="status">
+        Loading the report
+      </span>
+      <div className="flex items-end justify-between border-b border-rule pb-6">
+        <div>
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="mt-2 h-11 w-36" />
+        </div>
+        <Skeleton className="h-8 w-56" />
+      </div>
+      <SkeletonText lines={3} className="mt-6 max-w-[70ch]" />
+      <RubricSkeleton />
     </div>
   );
 }
