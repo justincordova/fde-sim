@@ -66,6 +66,17 @@ export function gradeMarkdown(g: Grade): string {
     out.push("");
   }
 
+  if (g.unreliable?.enabled) {
+    out.push("## Assistant errors (unreliable mode)", "");
+    if (g.unreliable.injections.length === 0) out.push("No errors were injected this session.", "");
+    for (const j of g.unreliable.injections) {
+      out.push(
+        `- Answer #${j.answerIndex + 1} ("${j.question}"): showed ${j.naiveValue}, honest ${j.honestValue}${j.factId ? ` (${j.factId})` : ""}. **${j.ruling}**: ${j.explanation}`
+      );
+    }
+    out.push("");
+  }
+
   const p = g.process;
   out.push("## Process", "");
   out.push(

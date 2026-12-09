@@ -97,6 +97,8 @@ export interface AssistantResult {
   error: string | null;
   waitMs: number;
   models: string[];
+  /** Unreliable mode: the naive code's run, when the honest code succeeded and naive code exists. */
+  naive: { envelope: Envelope | null; error: string | null } | null;
 }
 
 function failureText(attempt: AttemptRecord): string | null {
@@ -168,8 +170,24 @@ export async function answerQuestion(input: {
     };
     attempts.push(record);
     const failure = failureText(record);
-    if (!failure)
-      return { answer: data, envelope: outcome.envelope, attempts, error: null, waitMs, models };
+    if (!failure) {
+      // The naive version runs once, with no repairs: if it fails, nothing is injected.
+      let naive: AssistantResult["naive"] = null;
+      if (input.wantNaive && data.naiveCode) {
+        const naiveStarted = Date.now();
+        naive = await run(data.naiveCode);
+        waitMs += Date.now() - naiveStarted;
+      }
+      return {
+        answer: data,
+        envelope: outcome.envelope,
+        attempts,
+        error: null,
+        waitMs,
+        models,
+        naive,
+      };
+    }
     messages.push(
       { role: "assistant", content: `Code:\n${data.code}` },
       {
@@ -186,5 +204,6 @@ export async function answerQuestion(input: {
     error: failureText(last),
     waitMs,
     models,
+    naive: null,
   };
 }

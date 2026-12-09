@@ -8,7 +8,7 @@ import { extractClaims, type ReviewSection, reviewSession } from "@/lib/roles/gr
 import type { AnswerKey, Scenario } from "@/lib/scenarios/schema";
 import type { CoachLogEntry, RunLogEntry } from "@/lib/sessions/part2";
 import type { Session } from "@/lib/sessions/schema";
-import type { AssistantLogEntry, ClientLogEntry } from "@/lib/sessions/service";
+import { type AssistantLogEntry, type ClientLogEntry, scalarOf } from "@/lib/sessions/service";
 import {
   loadAnswerKeySnapshot,
   loadScenarioSnapshot,
@@ -18,6 +18,13 @@ import {
   withSessionLock,
 } from "@/lib/sessions/store";
 import { lineDiff } from "./diff";
+import {
+  collectEvidence,
+  type EvidenceSources,
+  fallbackRuling,
+  type InjectedError,
+  type InjectionReport,
+} from "./injections";
 import { gradeMarkdown } from "./markdown";
 import {
   applyAssistantRulings,
@@ -26,6 +33,7 @@ import {
   checkClaims,
   countedWrongNoteClaims,
   extractNumbers,
+  type NumberClaim,
 } from "./numbers";
 import { compareOutput, failed, type OutputComparison } from "./output-compare";
 import { coachShare, timeWorkedMs } from "./process";
@@ -129,13 +137,75 @@ function claimContext(
   return {
     facts: key.facts,
     clientNumbers: extractNumbers(clientText).map((t) => t.value),
-    assistantResults: logs.assistant.flatMap((e, index) =>
-      e.envelope?.status === "ok" && e.envelope.result.scalar !== null
-        ? [{ index, value: e.envelope.result.scalar }]
-        : []
-    ),
+    // Injected answers are excluded: only honest results the user saw count as a source.
+    assistantResults: logs.assistant.flatMap((e, index) => {
+      const value = scalarOf(e.envelope);
+      return !e.injected && value !== null ? [{ index, value }] : [];
+    }),
     note: session.deliverables.note.text,
     plan: session.deliverables.plan.text,
+  };
+}
+
+// ─── Injected errors ─────────────────────────────────────────────────────────
+
+function injectedErrors(logs: Logs): InjectedError[] {
+  return logs.assistant.flatMap((e, answerIndex) => {
+    const honestValue = scalarOf(e.honestEnvelope);
+    const naiveValue = scalarOf(e.envelope);
+    if (!e.injected || honestValue === null || naiveValue === null) return [];
+    return [
+      {
+        answerIndex,
+        question: e.question,
+        honestValue,
+        naiveValue,
+        naiveExplanation: e.explanation,
+      },
+    ];
+  });
+}
+
+function pendingReport(injection: InjectedError): InjectionReport {
+  return {
+    ...injection,
+    factId: null,
+    acceptedValues: [injection.honestValue],
+    evidence: { correct: [], naive: [] },
+    ruling: "pending",
+    explanation: "Needs the AI review.",
+  };
+}
+
+/** Everything the user wrote, tagged with the last assistant answer they'd seen at the time. */
+function evidenceSources(logs: Logs, session: Session, claims: NumberClaim[]): EvidenceSources {
+  const answeredAt = logs.assistant.map((e) => Date.parse(e.answeredAt));
+  const lastSeen = (at: string) => answeredAt.filter((t) => t <= Date.parse(at)).length - 1;
+  const userTexts: EvidenceSources["userTexts"] = [
+    ...logs.client
+      .filter((e) => e.role === "user")
+      .map((e) => ({ where: "Message to the client", text: e.text, afterAnswer: lastSeen(e.at) })),
+    ...logs.assistant.map((e) => ({
+      where: "Question to the assistant",
+      text: e.question,
+      afterAnswer: lastSeen(e.askedAt),
+    })),
+    ...logs.coach
+      .filter((e) => e.role === "user")
+      .map((e) => ({ where: "Message to the coach", text: e.text, afterAnswer: lastSeen(e.at) })),
+    {
+      where: "Part 2 summary",
+      text: session.deliverables.summary.text,
+      afterAnswer: Number.MAX_SAFE_INTEGER,
+    },
+  ];
+  return {
+    answers: logs.assistant.flatMap((e, index) => {
+      const value = scalarOf(e.envelope);
+      return value === null ? [] : [{ index, value }];
+    }),
+    claims,
+    userTexts,
   };
 }
 
@@ -352,6 +422,11 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       },
     },
     answerKey: key.facts,
+    unreliable: {
+      enabled: session.unreliable.enabled,
+      probability: session.unreliable.probability,
+      injections: injectedErrors(logs).map(pendingReport),
+    },
   };
 
   let grade: Grade;
@@ -359,18 +434,38 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
     const ctx = claimContext(scenario, key, session, logs);
     const plan = session.deliverables.plan.text;
     const note = session.deliverables.note.text;
+    const injected = injectedErrors(logs);
     let claims: CheckedClaim[] = [];
+    let rawClaims: NumberClaim[] = [];
+    let injectionFacts: Array<{ index: number; factId: string | null }> = [];
     let graderModel: string | null = null;
-    if (plan.trim() || note.trim()) {
+    if (plan.trim() || note.trim() || injected.length > 0) {
       const extracted = await extractClaims({
         facts: key.facts,
         plan,
         note,
+        injections: injected.map((j, index) => ({
+          index,
+          question: j.question,
+          explanation: j.naiveExplanation,
+        })),
         assignment: session.roles.grader,
       });
       graderModel = extracted.result.modelUsed;
-      claims = checkClaims(extracted.data.claims, ctx);
+      rawClaims = extracted.data.claims;
+      claims = checkClaims(rawClaims, ctx);
+      injectionFacts = extracted.data.injectionFacts;
     }
+    const sources = evidenceSources(logs, session, rawClaims);
+    let reports: InjectionReport[] = injected.map((j, index) => {
+      const factId = injectionFacts.find((m) => m.index === index)?.factId ?? null;
+      const fact = key.facts.find((f) => f.name === factId) ?? null;
+      return {
+        ...pendingReport(j),
+        factId: fact?.name ?? null,
+        ...collectEvidence(j, fact, sources),
+      };
+    });
     const withClaims = { ...base, numbers: { status: "done" as const, claims } };
     const review = await reviewSession({
       sections: reviewSections({ session, scenario, key, logs, grade: withClaims }),
@@ -379,9 +474,21 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
           ? [{ index, quote: c.quote, factId: c.factId, assistantAnswer: c.assistantAnswer }]
           : []
       ),
+      injections: reports.map((r, index) => ({ index, ...r })),
       assignment: session.roles.grader,
     });
     claims = applyAssistantRulings(claims, review.data.assistantRulings, ctx);
+    reports = reports.map((r, index) => {
+      const ruling = review.data.injectionRulings.find((x) => x.index === index);
+      return ruling
+        ? { ...r, ruling: ruling.ruling, explanation: ruling.explanation }
+        : {
+            ...r,
+            ruling: fallbackRuling(r.evidence),
+            explanation:
+              "The grader didn't rule on this one, so it was decided from the evidence alone.",
+          };
+    });
     const scored = scoreDimensions({
       ai: review.data.dimensions,
       weights: scenario.rubricWeights,
@@ -394,6 +501,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
     grade = {
       ...withClaims,
       numbers: { status: "done", claims },
+      unreliable: { ...(base.unreliable as NonNullable<Grade["unreliable"]>), injections: reports },
       status: "complete",
       error: null,
       graderModel: review.result.modelUsed ?? graderModel,

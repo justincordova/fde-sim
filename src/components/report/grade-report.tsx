@@ -212,6 +212,82 @@ function Examples({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+const RULING_LABELS = {
+  caught: { text: "Caught", className: "bg-ledger-soft text-ledger" },
+  missed: { text: "Missed", className: "bg-stop-soft text-stop" },
+  "not-relied-on": { text: "Not relied on", className: "bg-paper text-ink-muted" },
+  pending: { text: "Pending", className: "bg-paper text-ink-muted" },
+} as const;
+
+function Injections({ grade }: { grade: Grade }) {
+  const injections = grade.unreliable?.injections ?? [];
+  if (injections.length === 0) {
+    return (
+      <p className="text-[14px] text-ink-muted">
+        No errors were injected this session: none of your questions got a single-number answer that
+        a sloppy method would have gotten differently, or the dice didn't land.
+      </p>
+    );
+  }
+  return (
+    <ul className="grid gap-5 text-[14px]">
+      {injections.map((j) => {
+        const label = RULING_LABELS[j.ruling];
+        return (
+          <li key={j.answerIndex} className="grid grid-cols-[110px_1fr] gap-3">
+            <span>
+              <span
+                className={cn(
+                  "inline-block rounded px-1.5 py-0.5 text-[12px] font-medium",
+                  label.className
+                )}
+              >
+                {label.text}
+              </span>
+            </span>
+            <div>
+              <p>
+                <span className="text-ink-faint">Answer #{j.answerIndex + 1}: </span>“{j.question}”
+              </p>
+              <p className="mt-1 font-mono text-[13px]">
+                showed <span className="text-stop">{j.naiveValue.toLocaleString("en-US")}</span>,
+                honest answer{" "}
+                <span className="text-ledger">{j.honestValue.toLocaleString("en-US")}</span>
+                {j.factId && <span className="text-ink-faint"> · {j.factId}</span>}
+              </p>
+              {j.naiveExplanation && (
+                <p className="mt-1 text-[13px] text-ink-muted">
+                  The sloppy method: {j.naiveExplanation}
+                </p>
+              )}
+              <p className="mt-1 text-[13px]">{j.explanation}</p>
+              {(j.evidence.correct.length > 0 || j.evidence.naive.length > 0) && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-[13px] text-ink-muted hover:text-ink">
+                    Evidence
+                  </summary>
+                  <ul className="mt-1 grid gap-0.5 text-[12.5px]">
+                    {j.evidence.correct.map((e) => (
+                      <li key={`c-${e}`} className="text-ledger">
+                        ✓ {e}
+                      </li>
+                    ))}
+                    {j.evidence.naive.map((e) => (
+                      <li key={`n-${e}`} className="text-stop">
+                        ✕ {e}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Process({ grade }: { grade: Grade }) {
   const p = grade.process;
   const disclosed = p.facts.filter((f) => f.disclosed).length;
@@ -458,6 +534,11 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           <Section title="Numbers in your plan and note">
             <Numbers grade={grade} />
           </Section>
+          {grade.unreliable?.enabled && (
+            <Section title="Assistant errors you were given">
+              <Injections grade={grade} />
+            </Section>
+          )}
           <Section title="Process">
             <Process grade={grade} />
           </Section>

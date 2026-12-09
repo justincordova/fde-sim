@@ -92,6 +92,8 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   const [part1, setPart1] = useState(15);
   const [part2, setPart2] = useState(30);
   const [ignoreAiWait, setIgnoreAiWait] = useState(false);
+  const [unreliable, setUnreliable] = useState(false);
+  const [probability, setProbability] = useState(30);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failures, setFailures] = useState<PreflightFailure[]>([]);
@@ -128,7 +130,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           mode,
           timers: { enabled: timersEnabled, part1Minutes: part1, part2Minutes: part2 },
           ignoreAiWait: mode === "practice" && timersEnabled && ignoreAiWait,
-          unreliable: { enabled: false, probability: 0.3 },
+          unreliable: { enabled: unreliable, probability: probability / 100 },
         },
       });
       router.push(`/sessions/${id}`);
@@ -263,6 +265,40 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 records that you used this.
               </span>
             </span>
+          </label>
+        )}
+      </fieldset>
+
+      <fieldset className="mt-8">
+        <legend className="mb-3 text-[15px] font-semibold">Data assistant</legend>
+        <label className="flex items-start gap-2 text-[14px]">
+          <input
+            type="checkbox"
+            checked={unreliable}
+            onChange={(e) => setUnreliable(e.target.checked)}
+            className="mt-1 accent-[var(--color-ledger)]"
+          />
+          <span>
+            Unreliable assistant
+            <span className="block text-[13px] leading-relaxed text-ink-muted">
+              Like a real AI tool, it sometimes returns a subtly wrong count, from a sloppy but
+              plausible method. You won't be told when. The report shows which errors you caught.
+            </span>
+          </span>
+        </label>
+        {unreliable && (
+          <label className="mt-3 ml-6 flex items-center gap-3 text-[14px]">
+            <span className="text-ink-muted">Chance per eligible answer</span>
+            <input
+              type="range"
+              min={10}
+              max={80}
+              step={10}
+              value={probability}
+              onChange={(e) => setProbability(Number(e.target.value))}
+              className="w-40 accent-[var(--color-ledger)]"
+            />
+            <span className="w-10 font-mono">{probability}%</span>
           </label>
         )}
       </fieldset>

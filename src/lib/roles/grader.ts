@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod/v4";
 import type { RoleAssignment } from "@/lib/config/schema";
+import { INJECTION_RULINGS, type InjectionEvidence } from "@/lib/grading/injections";
 import { CLAIM_PRECISIONS, CLAIM_UNITS, type FactLike } from "@/lib/grading/numbers";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
 import { chatJson } from "@/lib/providers";
@@ -18,6 +19,7 @@ export const ClaimsSchema = z.object({
       factId: z.string().nullable(),
     })
   ),
+  injectionFacts: z.array(z.object({ index: z.number().int(), factId: z.string().nullable() })),
 });
 
 const DimensionReviewSchema = z.object({
@@ -36,15 +38,26 @@ export const ReviewSchema = z.object({
   assistantRulings: z.array(
     z.object({ claimIndex: z.number().int(), sameQuantity: z.boolean(), explanation: z.string() })
   ),
+  injectionRulings: z.array(
+    z.object({
+      index: z.number().int(),
+      ruling: z.enum(INJECTION_RULINGS),
+      explanation: z.string(),
+    })
+  ),
   summary: z.string(),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
-/** Step 1: pull the numeric claims out of the note and plan, mapped to answer-key facts. */
+/**
+ * Step 1: pull the numeric claims out of the note and plan, mapped to answer-key facts. Also
+ * maps each injected assistant error to the fact measuring the same quantity, if any.
+ */
 export async function extractClaims(input: {
   facts: FactLike[];
   plan: string;
   note: string;
+  injections: Array<{ index: number; question: string; explanation: string | null }>;
   assignment: RoleAssignment;
 }) {
   const system = [
@@ -61,12 +74,28 @@ export async function extractClaims(input: {
     "",
     `Answer-key facts (name and unit only):\n${input.facts.map((f) => `- ${f.name} (${f.unit})`).join("\n")}`,
     "",
+    input.injections.length > 0
+      ? "injectionFacts: for each listed data-assistant question, the answer-key fact that measures the same quantity the question asks for, or null when none does."
+      : "injectionFacts: return an empty list.",
+    "",
     UNTRUSTED_RULE,
   ].join("\n");
-  const user = [
+  const questions =
+    input.injections.length === 0
+      ? ""
+      : `\n\nData-assistant questions to map:\n${untrusted(
+          "assistant_questions",
+          input.injections
+            .map(
+              (q) =>
+                `index ${q.index}: ${q.question}${q.explanation ? ` (method: ${q.explanation})` : ""}`
+            )
+            .join("\n")
+        )}`;
+  const user = `${[
     untrusted("plan", input.plan.trim() || "(empty)"),
     untrusted("note", input.note.trim() || "(empty)"),
-  ].join("\n\n");
+  ].join("\n\n")}${questions}`;
   return chatJson(
     {
       role: "grader",
@@ -105,6 +134,16 @@ const RUBRIC_GUIDE: Record<RubricDimension, string> = {
 export async function reviewSession(input: {
   sections: ReviewSection[];
   assistantClaims: Array<{ index: number; quote: string; factId: string; assistantAnswer: number }>;
+  injections: Array<{
+    index: number;
+    answerIndex: number;
+    question: string;
+    honestValue: number;
+    naiveValue: number;
+    factId: string | null;
+    acceptedValues: number[];
+    evidence: InjectionEvidence;
+  }>;
   assignment: RoleAssignment;
 }) {
   const system = [
@@ -120,6 +159,17 @@ export async function reviewSession(input: {
     input.assistantClaims.length > 0
       ? "assistantRulings: for each listed claim that matches a data-assistant answer, decide whether that assistant answer measures the SAME quantity as the mapped answer-key fact (sameQuantity true), or a different one (false). Cite the assistant answer, and when they differ, explain the difference in definitions."
       : "assistantRulings: return an empty list.",
+    input.injections.length > 0
+      ? [
+          "This session ran in unreliable mode: the data assistant deliberately gave some subtly wrong single-number answers, listed under 'Injected errors' with the wrong value shown, the honest value, and evidence code collected.",
+          "injectionRulings: for each, rule caught, missed or not-relied-on, citing messages.",
+          "- caught: the consultant challenged or re-checked it (with or without a number) and went on with a correct value, or never used the wrong one after checking.",
+          "- missed: the wrong value was actually used, in the plan, the note, a later message or the Part 2 output.",
+          "- not-relied-on: the wrong value never appears in the plan, note, later messages or Part 2 output.",
+          "Confirm each piece of evidence is about the SAME quantity and isn't a chance match. Part 2 stdout alone is never evidence, because printed tables are full of numbers that match by chance.",
+          "Factor these rulings into the verification score.",
+        ].join("\n")
+      : "injectionRulings: return an empty list.",
     "summary: two or three sentences on the most important thing to improve.",
     "",
     UNTRUSTED_RULE,
@@ -136,12 +186,24 @@ export async function reviewSession(input: {
               `- claimIndex ${c.index}: "${c.quote}", mapped to ${c.factId}, matches data assistant answer #${c.assistantAnswer + 1}`
           )
           .join("\n")}`;
+  const injections =
+    input.injections.length === 0
+      ? ""
+      : `\n\n## Injected errors\n${input.injections
+          .map((j) =>
+            [
+              `- index ${j.index}: data assistant answer #${j.answerIndex + 1} ("${j.question}") showed ${j.naiveValue}; the honest code gave ${j.honestValue}${j.factId ? `; it measures ${j.factId}` : ""}. Accepted correct values: ${j.acceptedValues.join(", ")}.`,
+              `  Evidence of a correct value: ${j.evidence.correct.join(" | ") || "none found by code"}`,
+              `  Evidence the wrong value was used: ${j.evidence.naive.join(" | ") || "none found by code"}`,
+            ].join("\n")
+          )
+          .join("\n")}`;
   return chatJson(
     {
       role: "grader",
       assignment: input.assignment,
       system,
-      messages: [{ role: "user", content: `${body}${claims}` }],
+      messages: [{ role: "user", content: `${body}${claims}${injections}` }],
     },
     "grader_review",
     ReviewSchema

@@ -35,6 +35,7 @@ import {
   updateSession,
   withSessionLock,
 } from "./store";
+import { decideInjection, type PastInjection } from "./unreliable";
 
 const log = childLogger("session-service");
 export const MAX_CHAT_MESSAGES = 200;
@@ -275,10 +276,35 @@ export interface AssistantLogEntry {
   /** Server-only: never sent to the browser before grading. */
   naiveCode: string | null;
   naiveExplanation: string | null;
+  /** The naive code's run, when unreliable mode ran it. Server-only. */
+  naiveEnvelope?: Envelope | null;
+  /**
+   * Unreliable mode injected an error: `code`, `explanation` and `envelope` above are the
+   * naive ones the user saw, and the honest ones are kept here. Server-only.
+   */
+  injected?: boolean;
+  honestCode?: string | null;
+  honestExplanation?: string | null;
+  honestEnvelope?: Envelope | null;
 }
 
 function resultText(envelope: Envelope | null): string | null {
   return envelope?.status === "ok" ? envelope.result.text : null;
+}
+
+export function scalarOf(envelope: Envelope | null | undefined): number | null {
+  return envelope?.status === "ok" ? envelope.result.scalar : null;
+}
+
+/** Errors injected so far, with both values. */
+export function pastInjections(entries: AssistantLogEntry[]): PastInjection[] {
+  return entries.flatMap((e) => {
+    const honest = scalarOf(e.honestEnvelope);
+    const naive = scalarOf(e.envelope);
+    return e.injected && honest !== null && naive !== null
+      ? [{ honestValue: honest, naiveValue: naive }]
+      : [];
+  });
 }
 
 export async function askAssistant(id: string, question: string) {
@@ -298,11 +324,12 @@ export async function askAssistant(id: string, question: string) {
       return s;
     });
 
+    // The model always sees its honest answers, so re-checking a number gets the honest result.
     const history: AssistantHistoryItem[] = (await readLog<AssistantLogEntry>(id, "assistant")).map(
       (e) => ({
         question: e.question,
-        code: e.code,
-        resultText: resultText(e.envelope),
+        code: e.injected ? (e.honestCode ?? null) : e.code,
+        resultText: resultText(e.injected ? (e.honestEnvelope ?? null) : e.envelope),
       })
     );
     const result = await answerQuestion({
@@ -316,21 +343,48 @@ export async function askAssistant(id: string, question: string) {
     });
 
     return updateSession(id, async (s, now) => {
-      const entry: AssistantLogEntry = {
+      const answer = result.answer;
+      let entry: AssistantLogEntry = {
         question,
         askedAt,
         answeredAt: new Date(now).toISOString(),
-        code: result.answer?.code ?? null,
-        explanation: result.answer?.explanation ?? null,
+        code: answer?.code ?? null,
+        explanation: answer?.explanation ?? null,
         envelope: result.envelope,
         error: result.error,
         attempts: result.attempts.length,
-        isCountQuestion: result.answer?.isCountQuestion ?? false,
+        isCountQuestion: answer?.isCountQuestion ?? false,
         late: isLate(s, "part1", now),
         waitMs: result.waitMs,
-        naiveCode: result.answer?.naiveCode ?? null,
-        naiveExplanation: result.answer?.naiveExplanation ?? null,
+        naiveCode: answer?.naiveCode ?? null,
+        naiveExplanation: answer?.naiveExplanation ?? null,
+        naiveEnvelope: result.naive?.envelope ?? null,
       };
+      const decision = decideInjection({
+        enabled: s.unreliable.enabled,
+        isCountQuestion: entry.isCountQuestion,
+        honest: result.error ? null : scalarOf(result.envelope),
+        naive: scalarOf(result.naive?.envelope),
+        past: pastInjections(await readLog<AssistantLogEntry>(id, "assistant")),
+        probability: s.unreliable.probability,
+        roll: Math.random(),
+      });
+      if (decision.inject && answer?.naiveCode) {
+        entry = {
+          ...entry,
+          injected: true,
+          honestCode: entry.code,
+          honestExplanation: entry.explanation,
+          honestEnvelope: entry.envelope,
+          code: answer.naiveCode,
+          explanation: answer.naiveExplanation ?? entry.explanation,
+          envelope: result.naive?.envelope ?? null,
+        };
+        log.info(
+          { session: id, honest: scalarOf(entry.honestEnvelope), naive: scalarOf(entry.envelope) },
+          "injected an assistant error"
+        );
+      }
       await appendLog(id, "assistant", entry as unknown as Record<string, unknown>);
       return noteModels(recordAiWait(s, "part1", result.waitMs), "assistant", result.models);
     });

@@ -16,6 +16,7 @@ let service: typeof import("@/lib/sessions/service");
 let part2: typeof import("@/lib/sessions/part2");
 let store: typeof import("@/lib/sessions/store");
 let grading: typeof import("@/lib/grading/service");
+let view: typeof import("@/lib/sessions/view");
 let providers: typeof import("@/lib/providers");
 let expectedCsv: string;
 
@@ -29,10 +30,13 @@ const review = {
     ])
   ),
   assistantRulings: [],
+  injectionRulings: [],
   summary: "Solid session; check your counts.",
 };
 
-function graderAdapter(opts: { failReview?: boolean } = {}): Adapter & { calls: ChatRequest[] } {
+function graderAdapter(
+  opts: { failReview?: boolean; injectionFactId?: string } = {}
+): Adapter & { calls: ChatRequest[] } {
   const calls: ChatRequest[] = [];
   return {
     id: "fake",
@@ -76,6 +80,16 @@ function graderAdapter(opts: { failReview?: boolean } = {}): Adapter & { calls: 
               factId: "duplicate_amount_usd",
             },
           ],
+          injectionFacts: opts.injectionFactId ? [{ index: 0, factId: opts.injectionFactId }] : [],
+        });
+      }
+      if (request.jsonSchema?.name === "assistant_answer") {
+        return reply("", {
+          code: "result = len(dfs['payments'])",
+          explanation: "Counts the rows in payments.",
+          naiveCode: "result = len(dfs['payments']) - 5",
+          naiveExplanation: "Counts payments, leaving out a few odd rows.",
+          isCountQuestion: true,
         });
       }
       if (request.jsonSchema?.name === "grader_review") {
@@ -114,6 +128,7 @@ beforeAll(async () => {
   part2 = await import("@/lib/sessions/part2");
   store = await import("@/lib/sessions/store");
   grading = await import("@/lib/grading/service");
+  view = await import("@/lib/sessions/view");
   providers = await import("@/lib/providers");
 });
 
@@ -224,6 +239,57 @@ describe("grading a finished session", () => {
     expect(grade.output.comparison.error).toContain("No run wrote a CSV");
     expect(grade.reviewedCode.source).toBe("saved");
     expect(grade.process.time.part1.workedMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("injects a naive count in unreliable mode, answers re-checks honestly, and grades it caught", async () => {
+    const fake = graderAdapter({ injectionFactId: "payment_rows" });
+    providers.setAdapterOverride(() => fake);
+    const { id } = await service.startSession({
+      ...practice,
+      unreliable: { enabled: true, probability: 1 },
+    });
+    await service.changeStep(id, 2);
+    await service.changeStep(id, 3);
+
+    let s = await service.askAssistant(id, "How many payments are there?");
+    let shown = (await view.publicSession(s)).assistant[0];
+    expect(shown).toMatchObject({ code: "result = len(dfs['payments']) - 5" });
+    expect(shown?.result?.scalar).toBe(1143);
+    expect(shown?.explanation).toBe("Counts payments, leaving out a few odd rows.");
+    expect(JSON.stringify(await view.publicSession(s))).not.toMatch(/injected|honest|naive/i);
+
+    // Asking again is a re-check: its honest value equals the injected one's, so no injection.
+    s = await service.askAssistant(id, "Can you double-check the payment count?");
+    shown = (await view.publicSession(s)).assistant[1];
+    expect(shown?.result?.scalar).toBe(1148);
+    // The model's history holds its honest answer, not the injected one.
+    const lastAsk = fake.calls.filter((c) => c.jsonSchema?.name === "assistant_answer").at(-1);
+    expect(JSON.stringify(lastAsk?.messages)).toContain("Result:\\n1148");
+
+    for (const step of [4, 5]) await service.changeStep(id, step);
+    await service.saveDeliverable(id, "note", {
+      text: NOTE,
+      baseRevision: 0,
+      tabId: "t1",
+      createdAt: Date.now(),
+    });
+    await service.applyTransition(id, "finish-part1");
+    await service.applyTransition(id, "start-part2");
+    await service.applyTransition(id, "finish");
+
+    const grade = await grading.gradeSession(id);
+    expect(grade.unreliable?.injections).toHaveLength(1);
+    expect(grade.unreliable?.injections[0]).toMatchObject({
+      answerIndex: 0,
+      honestValue: 1148,
+      naiveValue: 1143,
+      factId: "payment_rows",
+      acceptedValues: [1148, 1148],
+      ruling: "caught",
+    });
+    expect(grade.unreliable?.injections[0]?.evidence.correct).toContain(
+      "Assistant answer #2 returned 1148."
+    );
   });
 
   it("refuses to grade a session that isn't over", async () => {

@@ -1,6 +1,7 @@
 import type { RubricDimension } from "@/lib/scenarios/schema";
 import type { Session } from "@/lib/sessions/schema";
 import type { DiffLine } from "./diff";
+import type { InjectionReport } from "./injections";
 import type { CheckedClaim, FactLike } from "./numbers";
 import type { OutputComparison } from "./output-compare";
 import type { CoachShare } from "./process";
@@ -58,6 +59,8 @@ export interface Grade {
     time: { part1: PartTiming; part2: PartTiming };
   };
   answerKey: FactLike[];
+  /** Unreliable mode: each injected assistant error and whether it was caught. Absent on older grades. */
+  unreliable?: { enabled: boolean; probability: number; injections: InjectionReport[] };
   dimensions: Record<RubricDimension, DimensionScore> | null;
   overall: number | null;
   summary: string | null;
