@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Kbd, useModKey } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
-import { toast } from "@/components/ui/toast";
 import type { TestRunDetail } from "@/lib/sessions/part2";
 import type { PublicSession } from "@/lib/sessions/view";
 import { api } from "@/utils/api-client";
@@ -106,24 +105,6 @@ export function Part2View({
     }
   }, [editable, running, main, session.id]);
 
-  const insert = useCallback(
-    (code: string, mode: "insert" | "replace", at: string) => {
-      const handle = editorRef.current;
-      if (!handle) return;
-      if (mode === "insert") handle.insertAtCursor(code);
-      else handle.replaceAll(code);
-      toast.success(mode === "insert" ? "Inserted at the cursor" : "Editor replaced", {
-        key: "coach-insert",
-        description: `Undo with ${mod}Z in the editor.`,
-      });
-      void api(`/api/sessions/${session.id}/events`, {
-        method: "POST",
-        body: { type: "coach-insert", mode, coachMessageAt: at, lines: code.split("\n").length },
-      }).catch(() => undefined);
-    },
-    [session.id, mod]
-  );
-
   const tabs: Array<{ id: SideTab; label: string }> = [
     { id: "coach", label: "Coach" },
     { id: "plan", label: "Plan" },
@@ -202,12 +183,7 @@ export function Part2View({
         >
           <div className="h-full px-4 pt-3 pb-4">
             {tab === "coach" && (
-              <CoachChat
-                session={session}
-                currentCode={() => codeRef.current}
-                send={sendCoach}
-                onInsert={insert}
-              />
+              <CoachChat session={session} currentCode={() => codeRef.current} send={sendCoach} />
             )}
             {tab === "plan" && (
               <DeliverableEditor

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getExecutor } from "@/lib/executor";
@@ -9,8 +10,14 @@ import {
   scoreToolRun,
   type TestCaseResult,
 } from "@/lib/grading/tool-compare";
-import { coachReply, type LastTestRun } from "@/lib/roles/coach";
-import { describeData } from "@/lib/roles/data-context";
+import { childLogger } from "@/lib/logger";
+import {
+  type CoachTurnResult,
+  type CoachVerdict,
+  coachTurn,
+  describeFilesForCoach,
+  type LastTestRun,
+} from "@/lib/roles/coach";
 import type { JsonValue, ToolTest } from "@/lib/scenarios/schema";
 import { readDataFiles } from "@/lib/scenarios/store";
 import { buildSampleTests, SAMPLE_TESTS_PATH, SERVER_PY } from "@/lib/scenarios/tool";
@@ -361,9 +368,99 @@ export interface CoachLogEntry {
   /** The server.py the user had when asking, used to credit only the lines the coach added. */
   serverPy?: string;
   waitMs?: number;
+  /** Coach replies: the gate's verdict on the message it answered. Absent on older entries. */
+  gate?: CoachVerdict;
+  /** Coach replies: whether the guard rejected the first reply, and whether code was stripped. */
+  guard?: { retried: boolean; fellBack: boolean };
+  /** Coach replies: the coach ran the sample tests itself before answering. */
+  autoRun?: boolean;
+}
+
+/**
+ * A sample test run the coach made before a turn because server.py had changed since the
+ * last run. Logged in coach-runs.jsonl, apart from the candidate's runs, so it never counts as
+ * the candidate checking their work.
+ */
+export interface CoachRunLogEntry {
+  auto: true;
+  startedAt: string;
+  finishedAt: string;
+  /** sha256 of the server.py it ran on. */
+  codeHash: string;
+  lint: LintResult | null;
+  passed: number;
+  total: number;
+  runError: string | null;
+  cases: TestCaseResult[];
 }
 
 const coachPending = globalThis as unknown as { fdeSimCoachPending?: Set<string> };
+const log = childLogger("coach");
+const hash = (code: string) => createHash("sha256").update(code).digest("hex");
+
+function asLastRun(entry: TestRunLogEntry | CoachRunLogEntry, current: boolean): LastTestRun {
+  return {
+    n: "n" in entry ? entry.n : null,
+    auto: !("n" in entry),
+    current,
+    lint: entry.lint,
+    passed: entry.passed,
+    total: entry.total,
+    runError: entry.runError,
+    cases: entry.cases,
+  };
+}
+
+/**
+ * The sample test results the coach sees: the latest run on exactly this server.py, or a
+ * fresh run made now (and logged as the coach's, not the candidate's). If the tests can't run,
+ * the latest older run, marked as such.
+ */
+async function coachTestRun(
+  session: Session,
+  serverPy: string
+): Promise<{ run: LastTestRun | null; ranMs: number }> {
+  const own = (await readLog<TestRunLogEntry>(session.id, "runs")).at(-1);
+  const auto = (await readLog<CoachRunLogEntry>(session.id, "coach-runs")).at(-1);
+  const ownCode = own
+    ? await readFile(path.join(runDir(session.id, own.n), SERVER_PY), "utf8").catch(() => null)
+    : null;
+  const known = [
+    ...(own ? [{ entry: own, current: ownCode === serverPy }] : []),
+    ...(auto ? [{ entry: auto, current: auto.codeHash === hash(serverPy) }] : []),
+  ].sort((a, b) => Date.parse(b.entry.finishedAt) - Date.parse(a.entry.finishedAt));
+  const match = known.find((k) => k.current);
+  if (match) return { run: asLastRun(match.entry, true), ranMs: 0 };
+  const stale = known[0] ? asLastRun(known[0].entry, false) : null;
+  // The candidate's own run is in flight: use what's known rather than run twice.
+  if (running.fdeSimPart2Running?.has(session.id)) return { run: stale, ranMs: 0 };
+
+  const started = Date.now();
+  try {
+    const tests = await sampleTests(session.id);
+    const result = await runTests(session, serverPy, "sample", SAMPLE_TESTS_TIMEOUT_MS);
+    const envelope = parseToolEnvelope(result.stdout);
+    const scored = scoreToolRun(envelope, tests, result);
+    const entry: CoachRunLogEntry = {
+      auto: true,
+      startedAt: new Date(started).toISOString(),
+      finishedAt: new Date().toISOString(),
+      codeHash: hash(serverPy),
+      lint: envelope?.lint ?? null,
+      passed: scored.passed,
+      total: scored.total,
+      runError: scored.runError,
+      cases: scored.cases,
+    };
+    await withSessionLock(session.id, () =>
+      appendLog(session.id, "coach-runs", entry as unknown as Record<string, unknown>)
+    );
+    return { run: asLastRun(entry, true), ranMs: Date.now() - started };
+  } catch (error) {
+    log.warn({ err: error, session: session.id }, "the coach couldn't run the sample tests");
+    return { run: stale, ranMs: Date.now() - started };
+  }
+}
 
 export async function askCoach(sessionId: string, message: string, serverPy: string) {
   coachPending.fdeSimCoachPending ??= new Set();
@@ -391,32 +488,26 @@ export async function askCoach(sessionId: string, message: string, serverPy: str
       return { session: s, callId: await trackAiCall(s, "part2") };
     });
 
-    const last = (await readLog<TestRunLogEntry>(sessionId, "runs")).at(-1);
-    const lastRun: LastTestRun | null = last
-      ? {
-          n: last.n,
-          lint: last.lint,
-          passed: last.passed,
-          total: last.total,
-          runError: last.runError,
-          cases: last.cases,
-        }
-      : null;
-    const conversation = (await readLog<CoachLogEntry>(sessionId, "coach"))
-      .filter((e) => e.role !== "error")
-      .map((e) => ({
-        role: e.role === "user" ? ("user" as const) : ("assistant" as const),
-        content: e.text,
-      }));
-
-    let reply: Awaited<ReturnType<typeof coachReply>>;
+    let turn: CoachTurnResult;
+    let ranMs = 0;
+    let autoRun = false;
     try {
-      reply = await coachReply({
+      const tested = await coachTestRun(session, serverPy);
+      ranMs = tested.ranMs;
+      autoRun = tested.run?.auto === true && tested.run.current && tested.ranMs > 0;
+      const conversation = (await readLog<CoachLogEntry>(sessionId, "coach"))
+        .filter((e) => e.role !== "error")
+        .map((e) => ({
+          role: e.role === "user" ? ("user" as const) : ("assistant" as const),
+          content: e.text,
+        }));
+      turn = await coachTurn({
         scenario: await loadScenarioSnapshot(sessionId),
         plan: session.deliverables.plan.text,
-        dataDescription: await describeData(session.scenarioId),
+        data: describeFilesForCoach(await readDataFiles(session.scenarioId)),
+        sampleTests: `${JSON.stringify(await sampleTestsFile(session), null, 2)}\n`,
         serverPy,
-        lastRun,
+        lastRun: tested.run,
         conversation,
         assignment: session.roles.coach,
       });
@@ -430,16 +521,21 @@ export async function askCoach(sessionId: string, message: string, serverPy: str
       throw error;
     }
 
+    const waitMs = turn.waitMs + ranMs;
     return updateSession(sessionId, async (current, now) => {
-      const s = recordAiWait(endAiCall(current, callId), "part2", reply.latencyMs);
+      let s = recordAiWait(endAiCall(current, callId), "part2", waitMs);
       await appendLog(sessionId, "coach", {
         role: "coach",
-        text: reply.text,
+        text: turn.text,
         at: new Date(now).toISOString(),
         late: isLate(s, "part2", now),
-        waitMs: reply.latencyMs,
+        waitMs,
+        gate: turn.verdict,
+        guard: { retried: turn.guard.retried, fellBack: turn.guard.fellBack },
+        autoRun,
       } satisfies CoachLogEntry);
-      return recordModelUsed(s, "coach", reply.modelUsed);
+      for (const model of turn.models) s = recordModelUsed(s, "coach", model);
+      return s;
     });
   } finally {
     coachPending.fdeSimCoachPending.delete(sessionId);
