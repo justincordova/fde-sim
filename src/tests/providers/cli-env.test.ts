@@ -43,4 +43,17 @@ describe("buildCliEnv", () => {
     expect(codex).toMatchObject({ CODEX_HOME: "/home/fde/.codex" });
     expect(codex).not.toHaveProperty("CLAUDE_CODE_OAUTH_TOKEN");
   });
+
+  it("gives claude the token saved by signing in, unless the environment sets one", () => {
+    const { CLAUDE_CODE_OAUTH_TOKEN: _, ...withoutToken } = source;
+    expect(buildCliEnv("claude", withoutToken, "saved")).toMatchObject({
+      CLAUDE_CODE_OAUTH_TOKEN: "saved",
+    });
+    expect(buildCliEnv("claude", source, "saved")).toMatchObject({
+      CLAUDE_CODE_OAUTH_TOKEN: "oat",
+    });
+    expect(buildCliEnv("codex", withoutToken, "saved")).not.toHaveProperty(
+      "CLAUDE_CODE_OAUTH_TOKEN"
+    );
+  });
 });

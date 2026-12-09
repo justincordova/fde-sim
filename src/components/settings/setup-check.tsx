@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusMark } from "@/components/ui/status-mark";
 import type { CheckItem, SetupReport } from "@/lib/setup/check";
+import type { LoginProvider } from "@/lib/setup/login";
+import { SignInDialog } from "./sign-in";
 
 const GROUPS: Array<{ id: CheckItem["group"]; title: string; placeholder: string[] }> = [
   {
@@ -19,16 +22,33 @@ const GROUPS: Array<{ id: CheckItem["group"]; title: string; placeholder: string
   },
 ];
 
-function Row({ item }: { item: CheckItem }) {
+const SIGN_IN: Partial<Record<string, LoginProvider>> = { claude: "claude", codex: "codex" };
+
+function Row({ item, onSignIn }: { item: CheckItem; onSignIn: (p: LoginProvider) => void }) {
+  const provider = SIGN_IN[item.id];
+  const signedIn = item.status !== "fail";
   return (
     <li className="grid animate-fade-in grid-cols-[20px_150px_1fr] items-start gap-x-4 py-3.5">
       <StatusMark status={item.status} className="mt-px" />
       <span className="text-[14px] font-medium">{item.label}</span>
       <div className="min-w-0">
-        <p className="text-[14px] leading-relaxed break-words text-ink-muted">{item.detail}</p>
+        <div className="flex items-start gap-3">
+          <p className="flex-1 text-[14px] leading-relaxed break-words text-ink-muted">
+            {item.detail}
+          </p>
+          {provider && !item.detail.startsWith("Not installed") && (
+            <Button
+              variant={signedIn ? "quiet" : "primary"}
+              className="-mt-0.5 h-7 px-2.5 text-[12.5px]"
+              onClick={() => onSignIn(provider)}
+            >
+              {signedIn ? "Sign in again" : "Sign in"}
+            </Button>
+          )}
+        </div>
         {item.fix && (
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-muted">
-            Fix:
+            {provider ? "Or in a terminal:" : "Fix:"}
             <code className="rounded bg-paper px-1.5 py-0.5 font-mono text-[12.5px] break-all text-ink select-all">
               {item.fix}
             </code>
@@ -61,6 +81,7 @@ export function SetupCheck({
   checking: boolean;
   onRecheck: () => void;
 }) {
+  const [signingIn, setSigningIn] = useState<LoginProvider | null>(null);
   return (
     <section
       aria-labelledby="setup-heading"
@@ -96,13 +117,11 @@ export function SetupCheck({
           const items = report?.items.filter((i) => i.group === group.id) ?? [];
           return (
             <div key={group.id}>
-              <h3 className="pt-4 pb-1 font-mono text-[10.5px] tracking-[0.06em] text-ink-faint uppercase">
-                {group.title}
-              </h3>
+              <h3 className="pt-4 pb-1 text-[12px] font-medium text-ink-faint">{group.title}</h3>
               <ul className="divide-y divide-rule" aria-busy={checking}>
                 {checking && !report
                   ? group.placeholder.map((label) => <PendingRow key={label} label={label} />)
-                  : items.map((item) => <Row key={item.id} item={item} />)}
+                  : items.map((item) => <Row key={item.id} item={item} onSignIn={setSigningIn} />)}
               </ul>
             </div>
           );
@@ -113,6 +132,11 @@ export function SetupCheck({
         After editing <code className="font-mono">.env.local</code>, run{" "}
         <code className="font-mono">docker compose up -d</code>. A plain restart doesn't reload it.
       </p>
+      <SignInDialog
+        provider={signingIn}
+        onClose={() => setSigningIn(null)}
+        onSignedIn={onRecheck}
+      />
     </section>
   );
 }

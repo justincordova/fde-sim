@@ -25,8 +25,8 @@ Open <http://127.0.0.1:3000>.
 
 Pick at least one. The Settings page shows what's detected.
 
-- **Claude Pro/Max:** run `docker compose exec -it app fde-sim-login claude`, approve in the browser, and add the printed token to `.env.local` as `CLAUDE_CODE_OAUTH_TOKEN=...`. The token lasts one year.
-- **ChatGPT:** run `docker compose exec -it app fde-sim-login codex`. The login is kept in a Docker volume.
+- **Claude Pro/Max:** in Settings, use **Sign in** next to Claude Code CLI. Approve on Anthropic's page and paste the code it shows back into fde-sim. The Claude CLI creates a one-year token, stored in `data/state/claude-oauth-token` (owner-only, git-ignored) and passed only to the CLI. From a terminal instead: `docker compose exec -it app fde-sim-login claude`, then put the printed token in `.env.local` as `CLAUDE_CODE_OAUTH_TOKEN=...` (an `.env.local` token takes precedence).
+- **ChatGPT:** in Settings, use **Sign in** next to Codex CLI, open OpenAI's page and enter the code shown. The login is kept in a Docker volume. From a terminal instead: `docker compose exec -it app fde-sim-login codex`.
 - **API keys:** add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to `.env.local`.
 
 After editing `.env.local`, run `docker compose up -d` (a plain `restart` doesn't reload it).
