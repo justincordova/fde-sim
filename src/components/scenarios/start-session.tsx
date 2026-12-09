@@ -426,7 +426,8 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               <span>
                 <span className="font-medium">Understand the problem</span>
                 <span className="block text-ink-muted">
-                  Read, ask the client, count with the assistant, write a plan and a note.
+                  Read the data, ask the client, profile it with the assistant, then write a plan
+                  and a note.
                   {timersEnabled && <span className="font-mono"> {part1} min.</span>}
                 </span>
               </span>
@@ -438,7 +439,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               <span>
                 <span className="font-medium">Build the tool</span>
                 <span className="block text-ink-muted">
-                  Python with a coach, graded against the answer key.
+                  Fill in one FastMCP tool with a coach, scored on hidden tests.
                   {timersEnabled && <span className="font-mono"> {part2} min.</span>}
                 </span>
               </span>
