@@ -57,3 +57,51 @@ export function timeWorkedMs(session: Session, part: "part1" | "part2"): number 
     .reduce((sum, p) => sum + (Date.parse(p.endedAt) - Date.parse(p.startedAt)), 0);
   return Math.max(0, Date.parse(endedAt) - Date.parse(startedAt) - paused);
 }
+
+interface GateVerdictLike {
+  step: number | null;
+  understood: boolean;
+}
+
+export interface CoachGateStats {
+  /** Coach replies that carry a gate verdict (older sessions have none). */
+  judged: number;
+  /** Messages about a step that explained it, so code was allowed. */
+  explained: number;
+  /** Messages about a step that asked without explaining it. */
+  unexplained: number;
+  /** Messages that weren't about writing a step. */
+  general: number;
+  /** Steps asked about, in the order first asked. */
+  steps: number[];
+  /** Steps whose first request already came with an explanation. */
+  explainedFirstTime: number[];
+}
+
+/** How the consultant asked the coach, from the gate verdict stored on each coach reply. */
+export function coachGateStats(entries: Array<{ role: string; gate?: GateVerdictLike }>) {
+  const stats: CoachGateStats = {
+    judged: 0,
+    explained: 0,
+    unexplained: 0,
+    general: 0,
+    steps: [],
+    explainedFirstTime: [],
+  };
+  for (const e of entries) {
+    if (e.role !== "coach" || !e.gate) continue;
+    stats.judged++;
+    const { step, understood } = e.gate;
+    if (step === null) {
+      stats.general++;
+      continue;
+    }
+    if (understood) stats.explained++;
+    else stats.unexplained++;
+    if (!stats.steps.includes(step)) {
+      stats.steps.push(step);
+      if (understood) stats.explainedFirstTime.push(step);
+    }
+  }
+  return stats;
+}

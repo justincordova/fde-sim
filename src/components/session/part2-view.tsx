@@ -174,20 +174,6 @@ export function Part2View({
     }
   }, [editable, running, main, session.id]);
 
-  const insert = useCallback(
-    (code: string, mode: "insert" | "replace", at: string) => {
-      const handle = editorRef.current;
-      if (!handle) return;
-      if (mode === "insert") handle.insertAtCursor(code);
-      else handle.replaceAll(code);
-      void api(`/api/sessions/${session.id}/events`, {
-        method: "POST",
-        body: { type: "coach-insert", mode, coachMessageAt: at, lines: code.split("\n").length },
-      }).catch(() => undefined);
-    },
-    [session.id]
-  );
-
   const runButton = (
     <Button
       variant="primary"
@@ -304,12 +290,7 @@ export function Part2View({
       label: "Coach",
       render: () => (
         <div className="flex h-full min-h-0 flex-col p-4">
-          <CoachChat
-            session={session}
-            currentCode={() => codeRef.current}
-            send={sendCoach}
-            onInsert={insert}
-          />
+          <CoachChat session={session} currentCode={() => codeRef.current} send={sendCoach} />
         </div>
       ),
     },

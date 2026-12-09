@@ -2,7 +2,7 @@ import "server-only";
 import type { RenderedResult } from "@/lib/roles/assistant";
 import { type PublicScenario, toPublicScenario } from "@/lib/scenarios/store";
 import { type Access, access, type Checkpoint, checkpoints } from "./engine";
-import type { TestRunLogEntry } from "./part2";
+import type { CoachLogEntry, TestRunLogEntry } from "./part2";
 import type { DeliverableName, Session } from "./schema";
 import type { AssistantLogEntry, ClientLogEntry } from "./service";
 import { loadScenarioSnapshot, readLog } from "./store";
@@ -34,6 +34,11 @@ export interface PublicCoachMessage {
   text: string;
   at: string;
   late: boolean;
+  /**
+   * Coach replies: the step the coach judged the question to be about, and whether the
+   * explanation earned code for it. Null on other messages and older replies.
+   */
+  step: { n: number; explained: boolean } | null;
 }
 
 /** One sample test run. Full results (expected and actual values) come from /runs/<n>. */
@@ -89,7 +94,7 @@ export async function publicSession(session: Session): Promise<PublicSession> {
   const scenario = await loadScenarioSnapshot(session.id);
   const clientLog = await readLog<ClientLogEntry>(session.id, "client");
   const assistantLog = await readLog<AssistantLogEntry>(session.id, "assistant");
-  const coachLog = await readLog<PublicCoachMessage>(session.id, "coach");
+  const coachLog = await readLog<CoachLogEntry>(session.id, "coach");
   const runsLog = await readLog<TestRunLogEntry>(session.id, "runs");
   const over = session.state === "finished" || session.state === "abandoned";
   const d = session.deliverables;
@@ -131,7 +136,16 @@ export async function publicSession(session: Session): Promise<PublicSession> {
       attempts: e.attempts,
       late: e.late,
     })),
-    coach: coachLog.map((e) => ({ role: e.role, text: e.text, at: e.at, late: e.late ?? false })),
+    coach: coachLog.map((e) => ({
+      role: e.role,
+      text: e.text,
+      at: e.at,
+      late: e.late ?? false,
+      step:
+        e.role === "coach" && e.gate?.step != null
+          ? { n: e.gate.step, explained: e.gate.understood }
+          : null,
+    })),
     runs: runsLog.map((r) => ({
       n: r.n,
       startedAt: r.startedAt,

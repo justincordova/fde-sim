@@ -1,5 +1,4 @@
-import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
-import { DIMENSION_LABELS } from "./score";
+import { dimensionKeys, dimensionLabel } from "./score";
 import type { Grade } from "./types";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -15,28 +14,26 @@ export function gradeMarkdown(g: Grade): string {
   );
   out.push(`- Graded: ${g.createdAt} by ${g.graderModel ?? "no model"}`);
   out.push(`- Status: ${g.status}${g.error ? ` (${g.error})` : ""}`);
+  if (g.hiddenTests)
+    out.push(`- Hidden tests: ${g.hiddenTests.passed} of ${g.hiddenTests.total} passed`);
   out.push(`- Overall: ${g.overall === null ? "none" : `${g.overall.toFixed(2)} / 5`}`, "");
   if (g.summary) out.push(g.summary, "");
 
   if (g.dimensions) {
     out.push("## Rubric", "", "| Dimension | Score | AI | Notes |", "|---|---|---|---|");
-    for (const id of RUBRIC_DIMENSIONS) {
+    const ids = dimensionKeys(g.dimensions);
+    for (const id of ids) {
       const d = g.dimensions[id];
+      if (!d) continue;
       out.push(
-        `| ${DIMENSION_LABELS[id]} | ${d.final === null ? "N/A" : d.final.toFixed(1)} | ${d.ai ?? "—"} | ${cell(d.adjustments.join(" "))} |`
+        `| ${dimensionLabel(id)} | ${d.final === null ? "N/A" : d.final.toFixed(1)} | ${d.ai ?? "—"} | ${cell(d.adjustments.join(" "))} |`
       );
     }
     out.push("");
-    for (const id of RUBRIC_DIMENSIONS) {
+    for (const id of ids) {
       const d = g.dimensions[id];
-      out.push(
-        `### ${DIMENSION_LABELS[id]}`,
-        "",
-        d.evidence,
-        "",
-        `Suggestion: ${d.suggestion}`,
-        ""
-      );
+      if (!d) continue;
+      out.push(`### ${dimensionLabel(id)}`, "", d.evidence, "", `Suggestion: ${d.suggestion}`, "");
     }
   }
 
@@ -80,7 +77,13 @@ export function gradeMarkdown(g: Grade): string {
   out.push(
     `- Hidden facts disclosed: ${p.facts.filter((f) => f.disclosed).length} of ${p.facts.length}`
   );
-  out.push(`- Sample test runs: ${p.runs.total} (${p.runs.allPassed} with every sample passing)`);
+  out.push(
+    `- Sample test runs: ${p.runs.total} (${p.runs.allPassed} with every sample passing)${p.coachRuns ? `; ${p.coachRuns} more by the coach` : ""}`
+  );
+  if (p.coachGate && p.coachGate.judged > 0)
+    out.push(
+      `- Coach asks: ${p.coachGate.explained} explained the step first, ${p.coachGate.unexplained} didn't, ${p.coachGate.general} general`
+    );
   out.push(
     `- Code from the coach: ${p.coach.coachLines} of ${p.coach.totalLines} lines (${pct(p.coach.share)})`
   );

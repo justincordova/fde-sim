@@ -22,7 +22,7 @@ import type { ClientLogEntry } from "./service";
 
 const log = childLogger("sessions");
 
-export const LOGS = ["client", "assistant", "coach", "runs", "events"] as const;
+export const LOGS = ["client", "assistant", "coach", "runs", "coach-runs", "events"] as const;
 export type LogName = (typeof LOGS)[number];
 
 export class SessionNotFound extends Error {}

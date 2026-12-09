@@ -60,8 +60,10 @@ function scriptedAdapter(
           isCountQuestion: true,
         });
       }
+      if (request.jsonSchema?.name === "coach_gate")
+        return reply("", { step: 1, understood: false, missing: "which rows count" });
       if (request.role === "coach")
-        return reply("Try this:\n```python\nprint('hello from coach')\n```");
+        return reply("Which rows should step 1 keep?\n\nNext piece: step 1.");
       throw new Error(`unexpected call: ${request.role} ${request.jsonSchema?.name}`);
     },
   };
@@ -213,13 +215,34 @@ describe("a full practice session", () => {
     expect(await part2.lintServerPy(id, code)).toMatchObject({ ok: true });
 
     s = await part2.askCoach(id, "Help me print something", code);
-    const coachLog = await store.readLog<{ role: string; serverPy?: string }>(id, "coach");
+    const coachLog = await store.readLog<{
+      role: string;
+      serverPy?: string;
+      gate?: unknown;
+      autoRun?: boolean;
+    }>(id, "coach");
     expect(coachLog[0]?.serverPy).toBe(code);
+    expect(coachLog[1]).toMatchObject({
+      gate: { step: 1, understood: false, missing: "which rows count" },
+      autoRun: false,
+    });
+    expect(await store.readLog(id, "coach-runs")).toEqual([]);
     const coachCall = fake.calls.filter((c) => c.role === "coach").at(-1);
     expect(coachCall?.system).toContain("Plan v1");
     expect(coachCall?.system).not.toContain("What does VOID mean");
     expect(coachCall?.system).toContain("Run 3: 2 of 2 sample tests passed.");
     expect(coachCall?.system).not.toContain("hidden_");
+
+    // Changed code since the last run: the coach runs the sample tests itself, apart from the
+    // candidate's runs.
+    const changed = `${code}\n# tweak\n`;
+    s = await part2.askCoach(id, "What fails now?", changed);
+    const coachRuns = await store.readLog<{ auto: boolean; passed: number }>(id, "coach-runs");
+    expect(coachRuns).toMatchObject([{ auto: true, passed: 2 }]);
+    expect(s.runCount).toBe(3);
+    expect(fake.calls.filter((c) => c.role === "coach").at(-1)?.system).toContain(
+      "You ran the sample tests yourself"
+    );
 
     s = await service.applyTransition(id, "finish");
     expect(s.state).toBe("finished");

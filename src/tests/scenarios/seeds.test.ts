@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { AnswerKeySchema, ScenarioSchema } from "@/lib/scenarios/schema";
+import {
+  AnswerKeySchema,
+  DEFAULT_RUBRIC_WEIGHTS,
+  RUBRIC_DIMENSIONS,
+  ScenarioSchema,
+} from "@/lib/scenarios/schema";
 import { toPublicScenario } from "@/lib/scenarios/store";
 
 const root = path.resolve(__dirname, "../../../scenarios");
@@ -49,5 +54,24 @@ describe.each(ids)("seed scenario %s", (id) => {
     for (const line of scenario.dontKnow) expect(publicJson).not.toContain(line);
     expect(publicJson).not.toContain("rubricWeights");
     expect(publicJson).not.toContain(scenario.persona.style);
+  });
+});
+
+describe("rubric weights", () => {
+  const raw = JSON.parse(readFileSync(path.join(root, ids[0] as string, "scenario.json"), "utf8"));
+
+  it("seeds weight every current rubric dimension explicitly", () => {
+    for (const id of ids) {
+      const json = JSON.parse(readFileSync(path.join(root, id, "scenario.json"), "utf8"));
+      expect(Object.keys(json.rubricWeights).sort()).toEqual([...RUBRIC_DIMENSIONS].sort());
+    }
+  });
+
+  it("loads a scenario written for the older rubric with the default weights", () => {
+    const older = {
+      ...raw,
+      rubricWeights: { client_questioning: 1, code_correctness: 1.5, time_management: 0.5 },
+    };
+    expect(ScenarioSchema.parse(older).rubricWeights).toEqual(DEFAULT_RUBRIC_WEIGHTS);
   });
 });

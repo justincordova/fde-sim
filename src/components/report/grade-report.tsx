@@ -8,9 +8,9 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { StatusMark } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import type { ClaimStatus } from "@/lib/grading/numbers";
-import { type DimensionScore, DIMENSION_LABELS as LABELS } from "@/lib/grading/score";
+import { type DimensionScore, dimensionKeys, dimensionLabel } from "@/lib/grading/score";
 import type { Grade } from "@/lib/grading/types";
-import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
+import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 
@@ -158,6 +158,68 @@ function isFirstView(sessionId: string, version: number | null): boolean {
   return first;
 }
 
+/** The lead figure: hidden tests passed, which is what the real assessment scores on. */
+function HiddenTestsFigure({
+  grade,
+  dim,
+  reveal,
+}: {
+  grade: Grade | null;
+  dim: boolean;
+  reveal: boolean;
+}) {
+  const h = grade?.hiddenTests;
+  const tone = !h
+    ? "text-ink-faint"
+    : h.total > 0 && h.passed === h.total
+      ? "text-ledger"
+      : h.passed * 2 >= h.total
+        ? "text-ink"
+        : "text-stop";
+  return (
+    <div
+      className={cn(
+        "flex w-[132px] shrink-0 flex-col items-center text-center transition-opacity duration-300",
+        dim && "opacity-40",
+        reveal && "animate-rise-in"
+      )}
+    >
+      <span
+        className={cn(
+          "font-mono text-[34px] leading-none font-medium tracking-[-0.04em] tabular-nums",
+          tone
+        )}
+      >
+        {h ? `${h.passed} of ${h.total}` : "—"}
+      </span>
+      <span className="mt-1.5 text-[12.5px] text-ink-muted">
+        {h
+          ? "hidden tests passed"
+          : h === null
+            ? "hidden tests couldn't run"
+            : grade
+              ? "no hidden tests on this grade"
+              : "hidden tests"}
+      </span>
+    </div>
+  );
+}
+
+const SHOW_SCORE_KEY = "fde-sim:show-score";
+
+/** Whether the overall score is shown. Hidden by default; the choice is remembered. */
+function useShowScore(): [boolean, (show: boolean) => void] {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    setShow(localStorage.getItem(SHOW_SCORE_KEY) === "1");
+  }, []);
+  const update = useCallback((next: boolean) => {
+    setShow(next);
+    localStorage.setItem(SHOW_SCORE_KEY, next ? "1" : "0");
+  }, []);
+  return [show, update];
+}
+
 function ScoreBar({
   value,
   reveal,
@@ -195,7 +257,7 @@ function DimensionRow({
   reveal,
   order,
 }: {
-  id: RubricDimension;
+  id: string;
   d: DimensionScore;
   reveal: boolean;
   order: number;
@@ -206,7 +268,7 @@ function DimensionRow({
       style={reveal ? { animationDelay: `${200 + order * 70}ms` } : undefined}
     >
       <div className="flex items-baseline gap-4">
-        <span className="flex-1 text-[15px] font-medium">{LABELS[id]}</span>
+        <span className="flex-1 text-[15px] font-medium">{dimensionLabel(id)}</span>
         <ScoreBar value={d.final} reveal={reveal} order={order} />
         <span
           className={cn("w-12 text-right font-mono text-[18px] tabular-nums", scoreTone(d.final))}
@@ -426,12 +488,12 @@ function Process({ grade }: { grade: Grade }) {
         <Stat
           label="Sample test runs"
           value={`${p.runs.total}`}
-          detail={`${p.runs.allPassed} with every sample passing`}
+          detail={`${p.runs.allPassed} with every sample passing${p.coachRuns ? ` · ${p.coachRuns} more by the coach, not counted` : ""}`}
         />
         <Stat
           label="Code from the coach"
           value={pct(p.coach.share)}
-          detail={`${p.coach.coachLines} of ${p.coach.totalLines} lines · ${p.coach.inserts} inserts, ${p.coach.pastes} pastes`}
+          detail={`${p.coach.coachLines} of ${p.coach.totalLines} lines${p.coachGate && p.coachGate.judged > 0 ? ` · ${p.coachGate.explained} of ${p.coachGate.explained + p.coachGate.unexplained} step asks explained first` : ""} · ${p.coach.pastes} pastes`}
         />
         <Stat
           label="Part 1"
@@ -513,6 +575,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
 
   // Re-grading shows a toast that turns into the result when the new grade lands.
   const regrading = useRef(false);
+  const [showScore, setShowScore] = useShowScore();
   useEffect(() => {
     if (!regrading.current || !data || data.state === "grading") return;
     regrading.current = false;
@@ -525,12 +588,18 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
       });
     } else {
       const overall = data.grade?.overall;
+      const h = data.grade?.hiddenTests;
       toast.success("Re-graded", {
         key: "regrade",
-        description: overall != null ? `New overall score: ${overall.toFixed(1)} / 5.` : undefined,
+        description:
+          overall != null && showScore
+            ? `New overall score: ${overall.toFixed(1)} / 5.`
+            : h
+              ? `${h.passed} of ${h.total} hidden tests passed.`
+              : undefined,
       });
     }
-  }, [data]);
+  }, [data, showScore]);
 
   const regrade = async () => {
     const mine = ++seq.current;
@@ -564,9 +633,12 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
   return (
     <div>
       <section className="flex flex-wrap items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6 shadow-card">
-        <ScoreRing value={overall} final={grade?.overall ?? null} dim={grading} reveal={reveal} />
+        <HiddenTestsFigure grade={grade} dim={grading} reveal={reveal} />
+        {showScore && grade?.overall != null && (
+          <ScoreRing value={overall} final={grade.overall} dim={grading} reveal={reveal} />
+        )}
         <div className="min-w-[280px] flex-1">
-          <p className="text-[12px] text-ink-faint">Overall score</p>
+          <p className="text-[12px] text-ink-faint">Feedback</p>
           {grade?.summary ? (
             <p
               className={cn(
@@ -582,7 +654,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               {grading
                 ? "Grading in progress."
                 : grade?.status === "incomplete"
-                  ? "Incomplete grade: no overall score."
+                  ? "Incomplete grade: no written feedback yet."
                   : "No grade yet."}
             </p>
           )}
@@ -608,6 +680,11 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               />
             )}
             <span className="flex-1" />
+            {grade?.overall != null && (
+              <Button variant="quiet" onClick={() => setShowScore(!showScore)}>
+                {showScore ? "Hide score" : "Show score"}
+              </Button>
+            )}
             <Button
               onClick={() => void regrade()}
               busy={grading}
@@ -653,15 +730,12 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           {grade.dimensions && (
             <Section title="Rubric">
               <ul className="-my-4">
-                {RUBRIC_DIMENSIONS.map((id, order) => (
-                  <DimensionRow
-                    key={id}
-                    id={id}
-                    d={(grade.dimensions as Record<RubricDimension, DimensionScore>)[id]}
-                    reveal={reveal}
-                    order={order}
-                  />
-                ))}
+                {dimensionKeys(grade.dimensions).map((id, order) => {
+                  const d = grade.dimensions?.[id];
+                  return d ? (
+                    <DimensionRow key={id} id={id} d={d} reveal={reveal} order={order} />
+                  ) : null;
+                })}
               </ul>
             </Section>
           )}

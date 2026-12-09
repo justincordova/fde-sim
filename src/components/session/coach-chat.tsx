@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Prose } from "@/components/ui/prose";
 import type { PublicCoachMessage, PublicSession } from "@/lib/sessions/view";
@@ -37,17 +36,7 @@ function UserMessage({ text, sending = false }: { text: string; sending?: boolea
   );
 }
 
-function CoachMessage({
-  message,
-  canInsert,
-  onInsert,
-  animate,
-}: {
-  message: PublicCoachMessage;
-  canInsert: boolean;
-  onInsert: (code: string, mode: "insert" | "replace", at: string) => void;
-  animate: boolean;
-}) {
+function CoachMessage({ message, animate }: { message: PublicCoachMessage; animate: boolean }) {
   if (message.role === "user") return <UserMessage text={message.text} />;
   if (message.role === "error") {
     return (
@@ -65,6 +54,13 @@ function CoachMessage({
     <div className={cn("mb-5", animate && "animate-rise-in")}>
       <span className="mb-1 block text-[12px] text-ink-faint">
         Coach
+        {message.step && (
+          <span>
+            {" "}
+            · Step {message.step.n}
+            {!message.step.explained && ", explain it to get code"}
+          </span>
+        )}
         {message.late && <LateTag />}
       </span>
       <div className="grid gap-2 text-[14px] leading-relaxed">
@@ -78,20 +74,9 @@ function CoachMessage({
               <pre className="max-h-80 overflow-auto bg-code px-3 py-2 font-mono text-[12.5px] leading-snug text-code-ink">
                 {part.code}
               </pre>
-              {canInsert && (
-                <div className="flex items-center gap-1 border-t border-rule bg-sheet px-2 py-1.5">
-                  <Button variant="quiet" onClick={() => onInsert(part.code, "insert", message.at)}>
-                    Insert at cursor
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    onClick={() => onInsert(part.code, "replace", message.at)}
-                  >
-                    Replace editor
-                  </Button>
-                  <CopyButton text={part.code} what="Code copied" className="ml-auto" />
-                </div>
-              )}
+              <div className="flex items-center border-t border-rule bg-sheet px-2 py-1.5">
+                <CopyButton text={part.code} what="Code copied" className="ml-auto" />
+              </div>
             </div>
           )
         )}
@@ -104,12 +89,10 @@ export function CoachChat({
   session,
   currentCode,
   send,
-  onInsert,
 }: {
   session: PublicSession;
   currentCode: () => string;
   send: (message: string, serverPy: string) => Promise<void>;
-  onInsert: (code: string, mode: "insert" | "replace", at: string) => void;
 }) {
   const { pending, error, onSend } = usePendingSend((text) => send(text, currentCode()));
   const canUse = session.access.coach === "use";
@@ -118,7 +101,7 @@ export function CoachChat({
       <MessageList
         count={session.coach.length}
         pending={pending !== null}
-        empty="The coach sees the brief, your plan, the file schemas, the tool spec, your current server.py and your last sample test run. It doesn't see your Part 1 chats."
+        empty="Explain your approach for a step (what it does, the rule, where it goes) and the coach gives you that piece, with one line left for you. It reads your server.py, the data and the sample tests, but won't write the whole function."
       >
         {(isNew) => (
           <>
@@ -126,8 +109,6 @@ export function CoachChat({
               <CoachMessage
                 key={`${m.at}-${m.role}`}
                 message={m}
-                canInsert={session.access.editor === "use"}
-                onInsert={onInsert}
                 animate={m.role !== "user" && isNew(i)}
               />
             ))}

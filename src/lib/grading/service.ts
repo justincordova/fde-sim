@@ -7,7 +7,12 @@ import { extractCodeBlocks } from "@/lib/roles/coach";
 import { extractClaims, type ReviewSection, reviewSession } from "@/lib/roles/grader";
 import type { AnswerKey, Scenario } from "@/lib/scenarios/schema";
 import { describeDeliverableChecks } from "@/lib/sessions/deliverable-checks";
-import { type CoachLogEntry, ensureHiddenTests, type TestRunLogEntry } from "@/lib/sessions/part2";
+import {
+  type CoachLogEntry,
+  type CoachRunLogEntry,
+  ensureHiddenTests,
+  type TestRunLogEntry,
+} from "@/lib/sessions/part2";
 import type { HiddenTests, Session } from "@/lib/sessions/schema";
 import { type AssistantLogEntry, type ClientLogEntry, scalarOf } from "@/lib/sessions/service";
 import {
@@ -35,7 +40,7 @@ import {
   extractNumbers,
   type NumberClaim,
 } from "./numbers";
-import { coachShare, timeWorkedMs } from "./process";
+import { coachGateStats, coachShare, timeWorkedMs } from "./process";
 import { scoreDimensions } from "./score";
 import { GRADE_SCHEMA_VERSION, type Grade, type GradeHiddenTests } from "./types";
 
@@ -94,6 +99,7 @@ interface Logs {
   assistant: AssistantLogEntry[];
   coach: CoachLogEntry[];
   runs: TestRunLogEntry[];
+  coachRuns: CoachRunLogEntry[];
   events: Array<{ type?: string; target?: string }>;
 }
 
@@ -185,6 +191,13 @@ function evidenceSources(logs: Logs, claims: NumberClaim[]): EvidenceSources {
 const fmtMin = (ms: number | null) =>
   ms === null ? "not reached" : `${(ms / 60_000).toFixed(1)} min`;
 
+function gateLine(gate: NonNullable<CoachLogEntry["gate"]>): string {
+  if (gate.step === null) return "not about a step";
+  return gate.understood
+    ? `step ${gate.step}, explained`
+    : `step ${gate.step}, not explained${gate.missing ? ` (missing: ${gate.missing})` : ""}`;
+}
+
 function reviewSections(input: {
   session: Session;
   scenario: Scenario;
@@ -211,8 +224,18 @@ function reviewSections(input: {
     .join("\n\n");
   const coach = logs.coach
     .filter((e) => e.role !== "error")
-    .map((e) => `${e.role === "user" ? "Consultant" : "Coach"}: ${e.text.slice(0, 3000)}`)
+    .map((e) =>
+      e.role === "user"
+        ? `Consultant: ${e.text.slice(0, 3000)}`
+        : `${e.gate ? `[gate: ${gateLine(e.gate)}]\n` : ""}Coach: ${e.text.slice(0, 3000)}`
+    )
     .join("\n\n");
+  const part2Start = Date.parse(session.part2.startedAt ?? "");
+  const runTimeline = logs.runs.map((r) => {
+    const at = Date.parse(r.finishedAt) - part2Start;
+    return `- Run ${r.n}${Number.isFinite(at) ? ` at ${fmtMin(at)}` : ""}${r.late ? " (late)" : ""}: ${r.passed} of ${r.total} sample tests passed${r.lint && !r.lint.ok ? `; lint: ${r.lint.message}` : ""}${r.runError ? `; error: ${r.runError}` : ""}`;
+  });
+  const gate = grade.process.coachGate;
   return [
     {
       title: "Session",
@@ -265,13 +288,34 @@ function reviewSections(input: {
     },
     {
       title: "Plan and note format checks (computed by code, advisory)",
-      body: `${describeDeliverableChecks(session.deliverables.plan.text, session.deliverables.note.text)}\nThe plan should use the six headings and the note should stay within 60 words. Weigh these in plan_concreteness and note_clarity; don't score on length alone.`,
+      body: `${describeDeliverableChecks(session.deliverables.plan.text, session.deliverables.note.text)}\nThe plan should use the six headings and the note should stay within 60 words. Weigh these in problem_breakdown and client_note; don't score on length alone.`,
     },
     {
       title: "Part 2 tool",
       body: `${scenario.tool.name}: ${scenario.tool.docstring}\nSteps:\n${scenario.tool.todos.map((x, i) => `${i + 1}. ${x}`).join("\n")}`,
     },
-    { title: "Coach conversation", body: coach || "(none)", untrustedLabel: "coach_conversation" },
+    {
+      title: "Coach conversation",
+      body: `Each coach reply is preceded by the gate's verdict on the message it answered, computed before the reply: which step it was about and whether the consultant had explained that step (only then was code allowed).\n\n${coach || "(none)"}`,
+      untrustedLabel: "coach_conversation",
+    },
+    {
+      title: "How they asked the coach (computed by code from the gate verdicts)",
+      body:
+        gate && gate.judged > 0
+          ? [
+              `${gate.explained} asks explained the step first, ${gate.unexplained} asked for a step without explaining it, ${gate.general} weren't about a step.`,
+              `Steps asked about, in order: ${gate.steps.join(", ") || "none"}. Explained on the first ask: ${gate.explainedFirstTime.join(", ") || "none"}.`,
+            ].join("\n")
+          : "No gate verdicts (the coach wasn't used).",
+    },
+    {
+      title: "The consultant's own sample test runs (computed by code)",
+      body: [
+        ...(runTimeline.length > 0 ? runTimeline : ["None."]),
+        `The coach also ran the sample tests ${grade.process.coachRuns ?? 0} times on its own before replying; those aren't the consultant's and don't count as checking work.`,
+      ].join("\n"),
+    },
     {
       title: "server.py at hand-in",
       body: grade.reviewedCode.code.slice(0, MAX_CODE_CHARS),
@@ -286,7 +330,7 @@ function reviewSections(input: {
         ...(h?.cases ?? []).map(
           (x) => `- ${x.name}: ${x.pass ? "pass" : `fail (${x.reason ?? "no reason"})`}`
         ),
-        `Sample test runs: ${grade.process.runs.total}, ${grade.process.runs.allPassed} with every sample passing.`,
+        `Sample test runs by the consultant: ${grade.process.runs.total}, ${grade.process.runs.allPassed} with every sample passing.`,
         `Coach-written lines in the reviewed code: ${grade.process.coach.coachLines} of ${grade.process.coach.totalLines}.`,
         "Number checks:",
         ...grade.numbers.claims.map(
@@ -312,6 +356,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
     assistant: await readLog<AssistantLogEntry>(sessionId, "assistant"),
     coach: await readLog<CoachLogEntry>(sessionId, "coach"),
     runs: await readLog<TestRunLogEntry>(sessionId, "runs"),
+    coachRuns: await readLog<CoachRunLogEntry>(sessionId, "coach-runs"),
     events: await readLog(sessionId, "events"),
   };
 
@@ -378,6 +423,8 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
         onTime: onTimeRuns.length,
         allPassed: onTimeRuns.filter((r) => r.total > 0 && r.passed === r.total).length,
       },
+      coachRuns: logs.coachRuns.length,
+      coachGate: coachGateStats(logs.coach),
       coach: {
         ...coachShare(code, exchanges),
         inserts: logs.events.filter((e) => e.type === "coach-insert").length,
@@ -469,7 +516,8 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       ai: review.data.dimensions,
       weights: scenario.rubricWeights,
       testPassRate: hidden.passRate,
-      timersEnabled: session.timers.enabled,
+      hiddenTests: { passed: hidden.passed, total: hidden.total },
+      coachUsed: logs.coach.some((e) => e.role === "user"),
       planEmpty: plan.trim() === "",
       noteEmpty: note.trim() === "",
       wrongNoteClaims: countedWrongNoteClaims(claims),
