@@ -13,8 +13,16 @@ export interface ProcessResult {
 }
 
 const MAX_CAPTURE = 20 * 1024 * 1024;
+/** After a timeout kill, how long to wait for the pipes to close before giving up on them. */
+const KILL_GRACE_MS = 2_000;
 
-/** Runs a command without a shell, feeding `stdin`, killing it after `timeoutMs`. */
+/**
+ * Runs a command without a shell, feeding `stdin`, killing it after `timeoutMs`.
+ *
+ * The child gets its own process group, and a timeout kills the whole group: npm-installed
+ * CLIs (like `codex`) are Node wrappers that spawn the real binary with inherited stdio, so
+ * killing only the wrapper would leave the binary running and the pipes open.
+ */
 export function runProcess(
   command: string,
   args: string[],
@@ -25,6 +33,7 @@ export function runProcess(
       cwd: options.cwd,
       env: options.env as NodeJS.ProcessEnv,
       stdio: ["pipe", "pipe", "pipe"],
+      detached: true,
     });
     let stdout = "";
     let stderr = "";
@@ -38,7 +47,17 @@ export function runProcess(
     };
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      try {
+        if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+      // If something still holds the pipes open, stop waiting for "close".
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish({ exitCode: null, stdout, stderr, timedOut, notFound: false });
+      }, KILL_GRACE_MS).unref();
     }, options.timeoutMs);
 
     child.stdout.on("data", (chunk: Buffer) => {
