@@ -16,8 +16,9 @@ import { childLogger } from "@/lib/logger";
 import { AnswerKeySchema, type Scenario, ScenarioSchema } from "@/lib/scenarios/schema";
 import { scenarioDir } from "@/lib/scenarios/store";
 import { SESSION_ID_RE } from "../../../shared/runner.ts";
-import { advance } from "./engine";
+import { advance, lateMessageDue, markLateMessageDelivered } from "./engine";
 import { type Session, SessionSchema } from "./schema";
+import type { ClientLogEntry } from "./service";
 
 const log = childLogger("sessions");
 
@@ -96,15 +97,17 @@ export async function saveSession(session: Session): Promise<void> {
  */
 export async function loadSession(id: string, now = Date.now()): Promise<Session> {
   const stored = await readSessionFile(id);
-  const { session, changed, part2Ended } = advance(stored, now);
+  const advanced = advance(stored, now);
+  const { changed, part2Ended } = advanced;
   if (changed) {
-    await saveSession(session);
+    await saveSession(advanced.session);
     await appendLog(id, "events", {
       type: "state",
-      state: session.state,
+      state: advanced.session.state,
       at: new Date(now).toISOString(),
     });
   }
+  const session = await deliverLateMessage(advanced.session, now);
   if (part2Ended) {
     getExecutor()
       .kill(id, "part2")
@@ -113,6 +116,46 @@ export async function loadSession(id: string, now = Date.now()): Promise<Session
       );
   }
   return session;
+}
+
+/**
+ * Adds the scenario's late client message to the client chat once Part 1 reaches its time.
+ * Idempotent: the session records the delivery and the log is checked first, so a crash between
+ * the two writes never sends it twice. Call inside withSessionLock.
+ */
+async function deliverLateMessage(session: Session, now: number): Promise<Session> {
+  if (session.state !== "part1" || session.pausedAt || session.lateMessageDeliveredAt) {
+    return session;
+  }
+  let scenario: Scenario;
+  try {
+    scenario = await loadScenarioSnapshot(session.id);
+  } catch (error) {
+    log.warn(
+      { err: error, session: session.id },
+      "couldn't read the scenario for the late message"
+    );
+    return session;
+  }
+  const late = scenario.lateMessage;
+  if (!late || !lateMessageDue(session, late.atMinute, scenario.timers.part1Minutes, now)) {
+    return session;
+  }
+  const at = new Date(now).toISOString();
+  const entries = await readLog<ClientLogEntry>(session.id, "client");
+  if (!entries.some((e) => e.unprompted)) {
+    await appendLog(session.id, "client", {
+      role: "client",
+      text: late.content,
+      at,
+      late: false,
+      unprompted: true,
+    } satisfies ClientLogEntry);
+  }
+  const next = markLateMessageDelivered(session, now);
+  await saveSession(next);
+  await appendLog(session.id, "events", { type: "late_message", at });
+  return next;
 }
 
 export async function updateSession(

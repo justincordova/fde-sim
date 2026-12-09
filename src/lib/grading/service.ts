@@ -6,6 +6,7 @@ import { childLogger } from "@/lib/logger";
 import { extractCodeBlocks } from "@/lib/roles/coach";
 import { extractClaims, type ReviewSection, reviewSession } from "@/lib/roles/grader";
 import type { AnswerKey, Scenario } from "@/lib/scenarios/schema";
+import { describeDeliverableChecks } from "@/lib/sessions/deliverable-checks";
 import type { CoachLogEntry, RunLogEntry } from "@/lib/sessions/part2";
 import type { Session } from "@/lib/sessions/schema";
 import { type AssistantLogEntry, type ClientLogEntry, scalarOf } from "@/lib/sessions/service";
@@ -229,7 +230,7 @@ function reviewSections(input: {
     .filter((e) => e.role !== "error")
     .map(
       (e) =>
-        `${e.role === "user" ? "Consultant" : scenario.persona.name}${e.late ? " (late)" : ""}: ${e.text}`
+        `${e.role === "user" ? "Consultant" : scenario.persona.name}${e.unprompted ? " (unprompted)" : ""}${e.late ? " (late)" : ""}: ${e.text}`
     )
     .join("\n\n");
   const assistant = logs.assistant
@@ -272,6 +273,16 @@ function reviewSections(input: {
       body: transcript || "(none)",
       untrustedLabel: "client_conversation",
     },
+    ...(scenario.lateMessage
+      ? [
+          {
+            title: "Message the client sent unprompted (a fact the client stated)",
+            body: session.lateMessageDeliveredAt
+              ? `Sent during Part 1, marked (unprompted) in the conversation: ${scenario.lateMessage.content}\nCredit a plan and note that take it into account.`
+              : "Part 1 ended before the client sent it, so the consultant never saw it.",
+          },
+        ]
+      : []),
     {
       title: "Data assistant answers",
       body: assistant || "(none)",
@@ -282,6 +293,10 @@ function reviewSections(input: {
       title: "Note to the client",
       body: session.deliverables.note.text || "(empty)",
       untrustedLabel: "note",
+    },
+    {
+      title: "Plan and note format checks (computed by code, advisory)",
+      body: `${describeDeliverableChecks(session.deliverables.plan.text, session.deliverables.note.text)}\nThe plan should use the six headings and the note should stay within 60 words. Weigh these in plan_concreteness and note_clarity; don't score on length alone.`,
     },
     {
       title: "Part 2 summary",

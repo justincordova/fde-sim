@@ -108,7 +108,27 @@ const FLUSH_BEFORE_DEADLINE_MS = 5_000;
  */
 const lastSaved = new Map<string, { text: string; revision: number }>();
 
-/** Every mounted deliverable's flush, so a step change or transition can save first. */
+/**
+ * The newest text this browser has for a deliverable: unsaved edits, then this tab's last save,
+ * then the server's copy.
+ */
+export function latestDeliverableText(
+  sessionId: string,
+  name: SaverOptions["name"],
+  server: { text: string; revision: number }
+): string {
+  const storageKey = `fde-sim:${sessionId}:${name}`;
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) return (JSON.parse(raw) as { text: string }).text;
+  } catch {
+    // An unreadable backup is ignored here; the editor discards it when it mounts.
+  }
+  const cached = lastSaved.get(storageKey);
+  return cached && cached.revision > server.revision ? cached.text : server.text;
+}
+
+/** Every mounted deliverable's flush, so a transition can save first. */
 const flushers = new Map<string, Set<() => Promise<void>>>();
 
 export async function flushDeliverables(sessionId: string): Promise<void> {

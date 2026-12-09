@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
@@ -75,6 +75,7 @@ export function DeliverableEditor({
   serverNow,
   deadline,
   onConflict,
+  checks,
 }: {
   sessionId: string;
   name: "plan" | "note" | "summary";
@@ -88,6 +89,8 @@ export function DeliverableEditor({
   serverNow: () => number;
   deadline: string | null;
   onConflict: () => void;
+  /** Live checks shown under the editor; they replace the plain word count. */
+  checks?: (text: string) => ReactNode;
 }) {
   const { text, change, state, message } = useDeliverable({
     sessionId,
@@ -111,9 +114,11 @@ export function DeliverableEditor({
           <p className="text-[13px] text-ink-muted">{hint}</p>
         </div>
         <span className="flex items-baseline gap-3">
-          <span className="font-mono text-[11.5px] text-ink-faint tabular-nums">
-            {words} {words === 1 ? "word" : "words"}
-          </span>
+          {!checks && (
+            <span className="font-mono text-[11.5px] text-ink-faint tabular-nums">
+              {words} {words === 1 ? "word" : "words"}
+            </span>
+          )}
           {editable ? (
             <SaveIndicator state={state} />
           ) : (
@@ -140,6 +145,7 @@ export function DeliverableEditor({
           !editable && "border-rule"
         )}
       />
+      {checks && <div className="mt-2">{checks(text)}</div>}
     </div>
   );
 }

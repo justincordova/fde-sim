@@ -50,6 +50,8 @@ Follow the example's structure exactly (schemaVersion 1, every field present):
   - revealCondition (what a consultant must specifically ask about to earn it; generic questions must not qualify),
   - affects: the answer-key fact names this rule changes. Each listed fact MUST really change when the rule is ignored.
 - dontKnow: 3 to 6 things the client doesn't know.
+- lateMessage (optional): { atMinute, content }, a short message the client sends unprompted partway through Part 1 (e.g. minute 8 of 15) that changes or adds a rule.
+- exampleOutput (optional): a few lines showing the result the client expects, which they share when asked for an example.
 - timers: { part1Minutes: 15, part2Minutes: 30 } unless the scenario clearly needs different.
 - outputContract: mode "row-set" (one key per flagged row) or "group" (rows that belong together share a groupColumn label), keyColumns (name, meaning, type string|number), groupColumn (null for row-set), valueColumns ([] or columns with type and tolerance), description.
 - rubricWeights: client_questioning, verification, plan_concreteness, note_clarity, code_correctness, time_management (numbers; the example's weights are a good default).

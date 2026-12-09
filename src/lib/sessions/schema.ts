@@ -6,9 +6,6 @@ export const SESSION_SCHEMA_VERSION = 1;
 export const DELIVERABLES = ["plan", "note", "summary", "mainPy"] as const;
 export type DeliverableName = (typeof DELIVERABLES)[number];
 
-export const STEPS = [1, 2, 3, 4, 5] as const;
-export type Step = (typeof STEPS)[number];
-
 const Iso = z.string();
 
 const DeliverableSchema = z.object({
@@ -49,8 +46,6 @@ export const SessionSchema = z.object({
   ),
   modelsUsed: z.record(z.string(), z.array(z.string())),
   state: z.enum(["part1", "between", "part2", "finished", "abandoned"]),
-  step: z.number().int().min(1).max(5),
-  maxStep: z.number().int().min(1).max(5),
   part1: PartSchema,
   part2: PartSchema,
   /** Exam mode: Part 2 starts by itself at this time if the user hasn't started it. */
@@ -72,6 +67,10 @@ export const SessionSchema = z.object({
     mainPy: DeliverableSchema,
   }),
   disclosedFactIds: z.array(z.string()),
+  /** When the scenario's late client message was added to the client chat. */
+  lateMessageDeliveredAt: Iso.nullable().default(null),
+  /** A client message arrived without being asked for and hasn't been seen yet. */
+  clientUnread: z.boolean().default(false),
   runCount: z.number().int().min(0),
   finishedAt: Iso.nullable(),
 });

@@ -18,11 +18,11 @@ import {
   createSession,
   endAiCall,
   isLate,
+  markClientRead,
   recordAiWait,
   recordModelUsed,
   requireActive,
   SessionRuleError,
-  setStep,
   type Transition,
   transition,
 } from "./engine";
@@ -199,15 +199,28 @@ export interface ClientLogEntry {
   qualified?: string[];
   disclosed?: string[];
   waitMs?: number;
+  /** The client sent this without being asked (the scenario's late message). */
+  unprompted?: boolean;
 }
 
+/**
+ * The client chat as model messages. Back-to-back client messages (an unprompted one next to
+ * a reply) are joined, and a chat that opens with the client gets a short user turn first, so
+ * the roles always alternate and start with the user.
+ */
 export function toConversation(entries: ClientLogEntry[]): ChatMessage[] {
-  return entries
-    .filter((e) => e.role !== "error")
-    .map((e) => ({
-      role: e.role === "user" ? ("user" as const) : ("assistant" as const),
-      content: e.text,
-    }));
+  const messages: ChatMessage[] = [];
+  for (const e of entries) {
+    if (e.role === "error") continue;
+    const role = e.role === "user" ? ("user" as const) : ("assistant" as const);
+    const last = messages.at(-1);
+    if (last?.role === role) last.content = `${last.content}\n\n${e.text}`;
+    else messages.push({ role, content: e.text });
+  }
+  if (messages[0]?.role === "assistant") {
+    messages.unshift({ role: "user", content: "(The consultant opened the chat.)" });
+  }
+  return messages;
 }
 
 function noteModels(session: Session, role: Role, models: string[]): Session {
@@ -248,7 +261,10 @@ export async function sendClientMessage(id: string, text: string) {
         );
       }
       await appendLog(id, "client", { role: "user", text, at: sentAt } satisfies ClientLogEntry);
-      return { session: s, callId: await trackAiCall(s, "part1") };
+      // Replying means the chat was read.
+      const read = markClientRead(s);
+      if (read !== s) await saveSession(read);
+      return { session: read, callId: await trackAiCall(read, "part1") };
     });
 
     let turn: Awaited<ReturnType<typeof clientTurn>>;
@@ -259,6 +275,7 @@ export async function sendClientMessage(id: string, text: string) {
         scenario,
         conversation,
         disclosedIds: session.disclosedFactIds,
+        lateMessageSent: session.lateMessageDeliveredAt !== null,
         assignment: session.roles.client,
       });
     } catch (error) {
@@ -456,7 +473,7 @@ export async function askAssistant(id: string, question: string) {
   });
 }
 
-// ─── Deliverables, steps, transitions, events ────────────────────────────────
+// ─── Deliverables, transitions, events ────────────────────────────────
 
 export async function saveDeliverable(
   id: string,
@@ -470,10 +487,9 @@ export async function saveDeliverable(
   });
 }
 
-export async function changeStep(id: string, step: number) {
-  const session = await updateSession(id, (s, now) => setStep(s, step, now));
-  await appendLog(id, "events", { type: "step", step, at: new Date().toISOString() });
-  return session;
+/** Clears the unread flag once the user has seen the client's unprompted message. */
+export async function markClientMessagesRead(id: string) {
+  return updateSession(id, (s) => markClientRead(s));
 }
 
 export async function applyTransition(id: string, action: Transition) {

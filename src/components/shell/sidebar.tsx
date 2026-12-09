@@ -38,7 +38,6 @@ interface Current {
   id: string;
   title: string;
   state: "part1" | "between" | "part2";
-  step: number;
   deadline: string | null;
   pausedAt: string | null;
   serverNow: string;
