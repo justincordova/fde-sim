@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DEFAULT_MODELS,
@@ -66,6 +66,8 @@ export function RoleModels({
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [tests, setTests] = useState<Partial<Record<Role, TestResult>>>({});
+  // Bumped whenever a role's assignment changes, so a Test that finishes late is ignored.
+  const assignmentVersion = useRef<Partial<Record<Role, number>>>({});
 
   useEffect(() => {
     if (response?.config && !dirty) setDraft(response.config);
@@ -76,6 +78,7 @@ export function RoleModels({
     setDraft({ ...draft, roles: { ...draft.roles, [role]: next } });
     setDirty(true);
     setSaveMessage(null);
+    assignmentVersion.current[role] = (assignmentVersion.current[role] ?? 0) + 1;
     setTests((t) => ({ ...t, [role]: undefined }));
   };
 
@@ -104,12 +107,15 @@ export function RoleModels({
 
   const test = async (role: Role) => {
     if (!draft) return;
+    const version = assignmentVersion.current[role] ?? 0;
+    const current = () => (assignmentVersion.current[role] ?? 0) === version;
     setTests((t) => ({ ...t, [role]: { state: "running" } }));
     try {
       const result = await api<TestResponse>("/api/setup/test", {
         method: "POST",
         body: { role, assignment: draft.roles[role] },
       });
+      if (!current()) return;
       setTests((t) => ({
         ...t,
         [role]: result.ok
@@ -117,6 +123,7 @@ export function RoleModels({
           : { state: "error", message: result.error ?? "Failed" },
       }));
     } catch (err) {
+      if (!current()) return;
       setTests((t) => ({ ...t, [role]: { state: "error", message: (err as Error).message } }));
     }
   };
@@ -191,13 +198,13 @@ export function RoleModels({
         <table className="mt-2 w-full border-collapse text-left text-[14px]">
           <thead>
             <tr className="text-[13px] text-ink-muted">
-              <th scope="col" className="w-[30%] py-3 font-medium">
+              <th scope="col" className="w-[26%] py-3 font-medium">
                 Role
               </th>
-              <th scope="col" className="w-[24%] py-3 font-medium">
+              <th scope="col" className="w-[31%] py-3 font-medium">
                 Provider
               </th>
-              <th scope="col" className="w-[18%] py-3 font-medium">
+              <th scope="col" className="w-[16%] py-3 font-medium">
                 Model
               </th>
               <th scope="col" className="py-3 font-medium">
