@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "title": "Daily meal limit overages in Q3 expense reports",
+  "domain": "Expense reports",
+  "difficulty": "medium",
+  "summary": "A field services company caps travel meals at $75 a day. The T&E manager wants to know which employee-days went over the cap in Q3 and by how much, plus a check her team can run before approving reports each month.",
+  "persona": {
+    "name": "Renata Okafor",
+    "title": "Travel & Expense Manager",
+    "company": "Corvane Field Services",
+    "style": "Friendly but stretched thin. She knows the travel policy by heart and has run the expense desk for years, but she isn't technical. She talks in policy terms like 'per diem', 'cap', 'team meal' and 'policy rate', and gives examples from real reports."
+  },
+  "brief": "Hi there,\n\nOur travel policy caps meals at $75 a day when you're on the road. Honestly, nobody checks it. Approvers glance at the total and click approve. Our CFO saw a few big dinner receipts and now wants to know how often people go over the cap and how much it costs us.\n\nI've exported every expense line from Q3 (July to September) and our employee list. Can you tell me which days somebody went over the meal cap and by how much? I'd also like something my team can run every month before we approve reports.\n\nHeads up: people pick categories however they like, so 'Meals' shows up a dozen different ways (Meals & Entertainment is a meal too). The dates and amounts are messy too, because the export came from two different expense apps.\n\nThanks so much,\nRenata",
+  "steps": {
+    "read": "Read Renata's message and skim expense_lines.csv and employees.csv. Note how meal categories, dates, amounts and the attendee column are written, and which employee details might matter.",
+    "ask": "Ask Renata how the meal cap is applied in practice. What would make a day that looks over the cap actually fine, or one that looks fine actually over?",
+    "count": "Use the data assistant to count expense lines, meal lines, employees and blank amounts, then count the employee-days over the cap under the rules Renata gave you and total the overage. Check how it grouped meals by day.",
+    "plan": "Write a short plan for the tool: inputs, how you'll spot meal lines, the currency, shared-meal and seniority rules, the daily grouping, the output columns and how you'll check the result.",
+    "note": "Write Renata a short, plain-language note: how many days went over the cap, the total overage in dollars, which rules you applied, what you'll build and what's still open.",
+    "part2": "Build the meal-cap check in Python. Read both CSVs from data/, apply the cap rules you agreed with Renata, and write output/result.csv with one row per employee-day over the cap and its overage in USD."
+  },
+  "files": [
+    {
+      "name": "expense_lines",
+      "description": "Every expense line submitted for July to September 2026: employee, date, category, merchant, amount and an optional attendee count."
+    },
+    {
+      "name": "employees",
+      "description": "The employee list: one row per employee, with department, home office and job level."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "exec_limit",
+      "content": "Oh, the $75 is for most people. Anyone at job level 8 or above, so directors and VPs and up, gets $150 a day because they're usually taking clients out. The levels are in the employee list, though HR types them a few different ways.",
+      "revealCondition": "The user asks whether the meal cap is the same for every employee, or whether it depends on seniority, job level, title, role or executives.",
+      "affects": [
+        "flagged_day_count",
+        "total_excess_usd"
+      ]
+    },
+    {
+      "id": "cad_office",
+      "content": "Our Toronto office files in Canadian dollars. The app doesn't convert anything, so their numbers are CAD even though nothing says so. Finance reimburses them at a flat policy rate of 0.73 USD per CAD for the whole quarter, so convert before you compare to the cap.",
+      "revealCondition": "The user asks whether all amounts are in US dollars, about currencies or exchange rates, about foreign or Canadian employees, or specifically about the Toronto office.",
+      "affects": [
+        "flagged_day_count",
+        "total_excess_usd"
+      ]
+    },
+    {
+      "id": "team_meals",
+      "content": "The cap is per person. If someone picks up a team dinner, they put how many people were there in the attendee column, and we divide the bill by that number. Only their own share counts toward their $75. If the attendee column is blank, it was just them.",
+      "revealCondition": "The user asks how shared, group, team or client meals are handled, whether one person paying for others counts against their cap, or what the attendee_count column means.",
+      "affects": [
+        "flagged_day_count",
+        "total_excess_usd"
+      ]
+    }
+  ],
+  "dontKnow": [
+    "Exact counts or dollar totals of overages. That's what Renata needs you to find.",
+    "Whether any over-cap amounts were already paid back by the employees.",
+    "Who actually attended team meals, beyond the headcount in the report.",
+    "How either expense app stores or validates data internally.",
+    "Expenses from before July or after September 2026.",
+    "The market exchange rate on any given day. Finance only uses the flat policy rate.",
+    "Why a few expense lines have no amount. Renata would have to ask the employees."
+  ],
+  "timers": {
+    "part1Minutes": 15,
+    "part2Minutes": 30
+  },
+  "outputContract": {
+    "mode": "row-set",
+    "description": "One row per employee per day whose meal spend in USD (after the agreed rules) is over that employee's daily cap. Days at or under the cap are left out.",
+    "keyColumns": [
+      {
+        "name": "employee_id",
+        "meaning": "The employee ID, trimmed and upper-case (for example E2043).",
+        "type": "string"
+      },
+      {
+        "name": "expense_date",
+        "meaning": "The day of the meals, written as YYYY-MM-DD.",
+        "type": "string"
+      }
+    ],
+    "groupColumn": null,
+    "valueColumns": [
+      {
+        "name": "excess_usd",
+        "meaning": "How far the day's meal spend went over the cap, in USD, rounded to cents.",
+        "type": "number",
+        "tolerance": 0.01
+      }
+    ]
+  },
+  "rubricWeights": {
+    "client_questioning": 1,
+    "verification": 1,
+    "plan_concreteness": 1,
+    "note_clarity": 1,
+    "code_correctness": 1.5,
+    "time_management": 0.5
+  }
+}
