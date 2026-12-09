@@ -37,7 +37,7 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 | Validation | Zod v4, imported from `zod/v4` |
 | Python runner | Python 3.12, pandas 3 and numpy pinned in `docker/runner/uv.lock` |
 | Lint/format | Biome (excludes `scenarios/` and Markdown) |
-| UI | Tailwind v4 tokens in `src/app/globals.css`; IBM Plex Sans and Plex Mono |
+| UI | Tailwind v4 tokens in `src/app/globals.css` (light and dark); IBM Plex Sans and Plex Mono; `lucide-react` icons; `motion` for layout animations |
 
 ## Key architectural patterns
 
@@ -51,12 +51,14 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 
 ## UI conventions
 
+- Light and dark themes: token values are CSS variables on `:root` and `[data-theme="dark"]`, mapped into Tailwind with `@theme inline` (`bg-sheet`, `text-ink`, `border-rule`…). In hand-written CSS or arbitrary values use `var(--ledger)`, never `var(--color-ledger)`: `@theme inline` doesn't emit the `--color-*` variables. Code blocks use `bg-code text-code-ink` so they stay dark in both themes. An inline script in the root layout sets `data-theme` before paint; `useResolvedTheme()` follows it (Monaco uses it).
+- App shell: `src/components/shell/sidebar.tsx`. Brand mark and wordmark: `src/components/brand/logo.tsx`, assets in `public/brand/` (the source PNG is `logo-source.png`).
 - Tokens, motion curves, keyframes, the `.field` input style and the focus ring live in `src/app/globals.css`. Use `--ease-out` and the `animate-rise-in`/`animate-fade-in` utilities; animate only `transform` and `opacity`; never animate keyboard-driven actions or tab switches.
-- Primitives in `src/components/ui/`: `Button` (`busy` keeps the label and adds a spinner), `Skeleton`, `Shimmer` (AI and long waits), `Tabs`, `Kbd`, `CopyButton`, `Prose` (light Markdown for AI text) and `toast()`. The toast queue rules are pure in `src/lib/ui/toast-queue.ts`.
+- Primitives in `src/components/ui/`: `Button` (`busy` keeps the label and adds a spinner), `Pill`, `Avatar`, `PageHeader` and `Card`, `Skeleton`, `Shimmer` (AI and long waits), `Tabs`, `Kbd`, `CopyButton`, `Prose` (light Markdown for AI text) and `toast()`. The toast queue rules are pure in `src/lib/ui/toast-queue.ts`.
 - Toast only the outcome of something the user did. Give related toasts one `key` so they replace each other. Field errors stay inline and lasting problems are banners.
 - Loading states are skeletons shaped like the content, never "Loading…" text.
 - Font variables must stay on `<html>`: Tailwind's `--font-sans` is defined on `:root` and can't see variables set lower down.
-- The live session workspace marks itself `data-wide-page`, which widens the app header (and lifts toasts above the chat box) via CSS.
+- The live session workspace marks itself `data-wide-page`, which collapses the sidebar to an icon rail (and lifts toasts above the chat box) via CSS. Narrow screens get the rail too.
 
 ## Known gotchas
 
