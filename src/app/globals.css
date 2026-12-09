@@ -19,11 +19,68 @@
   --color-flag-soft: #f5eadb;
   --color-stop: #a5302b;
   --color-stop-soft: #f6e2df;
+
+  /* Motion: one strong ease-out for nearly everything; exits run faster than entrances. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: var(--ease-out);
+
+  --shadow-float:
+    0 0 0 1px rgb(23 32 46 / 0.08), 0 4px 12px -2px rgb(23 32 46 / 0.12),
+    0 12px 32px -8px rgb(23 32 46 / 0.14);
+
+  --animate-rise-in: rise-in 240ms var(--ease-out) both;
+  --animate-fade-in: fade-in 200ms var(--ease-out) both;
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  --animate-shimmer: shimmer 2s linear infinite;
+  --animate-spin-fast: spin 0.6s linear infinite;
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Skeletons fade in after a short delay, so fast loads never flash a placeholder. */
+  @keyframes skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+  @keyframes bar-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
 }
 
 @layer base {
   html {
     color-scheme: light;
+    scrollbar-color: var(--color-rule-strong) transparent;
   }
 
   body {
@@ -31,8 +88,130 @@
     font-feature-settings: "tnum" 1;
   }
 
+  * {
+    scrollbar-width: thin;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-ledger) 22%, transparent);
+  }
+
+  /* A gap in the page color, then the accent: reads cleanly on paper, sheet and dark code. */
   :focus-visible {
-    outline: 2px solid var(--color-ledger);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--color-sheet),
+      0 0 0 4px var(--color-ledger);
+  }
+
+  button:not(:disabled),
+  summary,
+  [role="tab"] {
+    cursor: pointer;
+  }
+
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* Text inputs, selects and textareas share one look and one focus treatment. */
+  .field {
+    border: 1px solid var(--color-rule-strong);
+    background: var(--color-sheet);
+    border-radius: 6px;
+    transition-property: border-color, box-shadow, background-color;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+  }
+  .field:hover:where(:not(:disabled, :focus)) {
+    border-color: var(--color-ink-faint);
+  }
+  .field:focus,
+  .field:focus-visible {
+    outline: none;
+    border-color: var(--color-ledger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ledger) 16%, transparent);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-stop);
+  }
+  .field[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-stop) 16%, transparent);
+  }
+  .field:disabled,
+  .field[readonly] {
+    background: var(--color-paper);
+    color: var(--color-ink-muted);
+  }
+
+  /* A <details> chevron that turns when open. */
+  .disclosure > summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin: 0 0.55em 0.15em 0.1em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 150ms var(--ease-out);
+  }
+  .disclosure[open] > summary::before {
+    transform: rotate(45deg);
+  }
+
+  /* Muted text with a light band sweeping across it: "the AI is working on it". */
+  .shimmer-text {
+    background:
+      linear-gradient(
+        90deg,
+        var(--color-ink-faint) 0%,
+        var(--color-ink-faint) 40%,
+        var(--color-ink) 50%,
+        var(--color-ink-faint) 60%,
+        var(--color-ink-faint) 100%
+      )
+      0 0 / 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-shimmer);
+  }
+}
+
+/* The live session workspace is wider than other pages; the app header follows it. Unlayered, so
+   it wins over the header's own width utilities. */
+body:has([data-wide-page]) .app-header-inner {
+  max-width: 1600px;
+  padding-inline: 24px;
+}
+
+/* In the workspace, toasts sit above the chat box instead of covering its Send button. */
+body:has([data-wide-page]) .toaster {
+  bottom: 104px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+    transition-duration: 1ms;
+    scroll-behavior: auto;
+  }
+  /* Keep a gentle fade for things that appear; drop the movement. */
+  .animate-rise-in {
+    animation: fade-in 160ms ease-out both;
+  }
+  .shimmer-text {
+    animation: none;
+    background: none;
+    color: var(--color-ink-muted);
   }
 }

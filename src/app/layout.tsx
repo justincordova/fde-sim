@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { AppHeader } from "@/components/app-header";
 import { ServerRestartBanner } from "@/components/server-restart-banner";
+import { Toaster } from "@/components/ui/toast";
 import { cn } from "@/utils/cn";
 import "./globals.css";
 
@@ -30,13 +31,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={cn(plexSans.variable, plexMono.variable, "min-h-screen font-sans antialiased")}
-      >
+    // The font variables sit on <html>, where the theme's --font-sans is defined; on <body> the
+    // theme variable couldn't see them and fell back to the system font.
+    <html lang="en" className={cn(plexSans.variable, plexMono.variable)}>
+      <body className="min-h-screen font-sans antialiased">
         <ServerRestartBanner />
         <AppHeader />
         {children}
+        <Toaster />
       </body>
     </html>
   );

@@ -20,7 +20,8 @@ export function AppHeader() {
   const pathname = usePathname();
   return (
     <header className="border-b border-rule bg-sheet">
-      <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-10 px-8">
+      {/* Wider when a live session is on the page, to line up with its workspace (globals.css). */}
+      <div className="app-header-inner mx-auto flex h-14 max-w-[1180px] items-center gap-10 px-8">
         <Link href="/" className="font-mono text-[15px] font-medium tracking-tight text-ink">
           fde-sim
         </Link>
@@ -33,7 +34,7 @@ export function AppHeader() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center border-b-2 pt-0.5 text-[14px] transition-colors",
+                  "flex items-center border-b-2 pt-0.5 text-[14px] transition-colors duration-100",
                   active
                     ? "border-ledger font-medium text-ink"
                     : "border-transparent text-ink-muted hover:text-ink"
