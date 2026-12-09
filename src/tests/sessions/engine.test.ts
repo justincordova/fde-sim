@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  AI_PENDING_MAX_MS,
   access,
   advance,
   applySave,
   BETWEEN_PARTS_MS,
+  beginAiCall,
   checkDeliverableSave,
   createSession,
+  endAiCall,
   isLate,
   type NewSessionInput,
   recordAiWait,
@@ -201,5 +204,51 @@ describe("AI wait", () => {
     expect(moved.aiWaitMs.part1).toBe(8000);
     const examWait = recordAiWait(exam(), "part1", 8000);
     expect(examWait.part1.deadline).toBe(exam().part1.deadline);
+  });
+});
+
+describe("review fixes", () => {
+  it("records an open pause when a paused session is abandoned", () => {
+    const paused = transition(practice(), "pause", T0 + 5 * MIN);
+    const abandoned = transition(paused, "abandon", T0 + 9 * MIN);
+    expect(abandoned.state).toBe("abandoned");
+    expect(abandoned.pauses).toEqual([
+      {
+        part: "part1",
+        startedAt: new Date(T0 + 5 * MIN).toISOString(),
+        endedAt: new Date(T0 + 9 * MIN).toISOString(),
+      },
+    ]);
+  });
+
+  it("doesn't move the deadline for AI wait while paused (resume already does)", () => {
+    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+    const paused = transition(on, "pause", T0 + MIN);
+    expect(recordAiWait(paused, "part1", 30_000).part1.deadline).toBe(on.part1.deadline);
+    expect(recordAiWait(on, "part1", 30_000).part1.deadline).toBe(
+      new Date(T0 + 15 * MIN + 27_000).toISOString()
+    );
+  });
+
+  it("holds a deadline for a pending AI call with Don't count AI waits, so the reply can still count", () => {
+    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+    const deadline = T0 + 15 * MIN;
+    const asking = beginAiCall(on, "part1", "c1", deadline - 10_000);
+    // The deadline passes while waiting: the part stays open.
+    expect(advance(asking, deadline + 20_000).session.state).toBe("part1");
+    // The reply lands after 30 s: the wait moves the deadline, and the reply isn't late.
+    const replied = recordAiWait(endAiCall(asking, "c1"), "part1", 30_000);
+    expect(isLate(replied, "part1", deadline + 20_000)).toBe(false);
+    expect(advance(replied, deadline + 20_000).session.state).toBe("part1");
+    expect(advance(replied, deadline + 28_000).session.state).toBe("between");
+  });
+
+  it("ignores pending calls without the setting, and stale ones", () => {
+    const off = beginAiCall(practice(), "part1", "c1", T0);
+    expect(off.aiPending).toEqual([]);
+    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+    // Started long enough before the deadline that it's stale by the time the deadline passes.
+    const stale = beginAiCall(on, "part1", "c1", T0 + 15 * MIN - AI_PENDING_MAX_MS - 1);
+    expect(advance(stale, T0 + 15 * MIN).session.state).toBe("between");
   });
 });

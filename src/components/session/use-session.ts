@@ -5,16 +5,8 @@ import type { PublicSession } from "@/lib/sessions/view";
 import { type ApiClientError, api } from "@/utils/api-client";
 
 const POLL_MS = 10_000;
-
-function tabIdFor(): string {
-  const key = "fde-sim:tab-id";
-  let id = sessionStorage.getItem(key);
-  if (!id) {
-    id = crypto.randomUUID().slice(0, 12);
-    sessionStorage.setItem(key, id);
-  }
-  return id;
-}
+/** Only quick round trips measure the clock offset well: half of a 40 s AI call is a 20 s error. */
+const MAX_OFFSET_RTT_MS = 1_000;
 
 /** Loads a session, keeps it fresh, and tracks the offset between this browser's clock and the server's. */
 export function useSession(id: string) {
@@ -22,35 +14,50 @@ export function useSession(id: string) {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const offsetRef = useRef(0);
+  const offsetMeasured = useRef(false);
+  const requestSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  // Per page load, never from sessionStorage: duplicated tabs copy sessionStorage, and two tabs
+  // sharing an id would defeat conflict detection.
   const [tabId, setTabId] = useState("");
 
-  useEffect(() => setTabId(tabIdFor()), []);
+  useEffect(() => setTabId(crypto.randomUUID().slice(0, 12)), []);
 
-  const accept = useCallback((next: PublicSession, sentAt: number) => {
+  /** Applies a response unless a newer request's response was already applied. */
+  const accept = useCallback((next: PublicSession, seq: number, sentAt: number) => {
+    if (seq < appliedSeq.current) return;
+    appliedSeq.current = seq;
     const receivedAt = Date.now();
-    offsetRef.current = Date.parse(next.serverNow) - (sentAt + receivedAt) / 2;
+    const rtt = receivedAt - sentAt;
+    if (rtt <= MAX_OFFSET_RTT_MS || !offsetMeasured.current) {
+      offsetRef.current = Date.parse(next.serverNow) - (sentAt + receivedAt) / 2;
+      offsetMeasured.current = true;
+    }
     setSession(next);
   }, []);
 
   const refresh = useCallback(async () => {
+    const seq = ++requestSeq.current;
     const sentAt = Date.now();
     try {
-      accept(await api<PublicSession>(`/api/sessions/${id}`), sentAt);
+      accept(await api<PublicSession>(`/api/sessions/${id}`), seq, sentAt);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
   }, [id, accept]);
 
-  /** Runs a mutating call that returns the updated session. */
+  /** Runs a mutating call that returns the updated session. Pending edits are saved first. */
   const mutate = useCallback(
     async (path: string, body: unknown) => {
+      await flushDeliverables(id);
+      const seq = ++requestSeq.current;
       const sentAt = Date.now();
       const next = await api<PublicSession>(path, { method: "POST", body });
-      accept(next, sentAt);
+      accept(next, seq, sentAt);
       return next;
     },
-    [accept]
+    [id, accept]
   );
 
   useEffect(() => {
@@ -96,39 +103,56 @@ const DEBOUNCE_MS = 800;
 const FLUSH_BEFORE_DEADLINE_MS = 5_000;
 
 /**
- * Local editing state for one deliverable: debounced saves, one in flight at a time,
- * a localStorage backup of unsaved edits, and an immediate save 5 s before the deadline.
+ * What this tab last saved for each deliverable. Editors unmount when their tab is hidden, and
+ * the session they remount with may predate the save, so they start from whichever is newer.
+ */
+const lastSaved = new Map<string, { text: string; revision: number }>();
+
+/** Every mounted deliverable's flush, so a step change or transition can save first. */
+const flushers = new Map<string, Set<() => Promise<void>>>();
+
+export async function flushDeliverables(sessionId: string): Promise<void> {
+  await Promise.all([...(flushers.get(sessionId) ?? [])].map((flush) => flush()));
+}
+
+/**
+ * Local editing state for one deliverable: debounced saves sent one at a time, a localStorage
+ * backup of unsaved edits, and an immediate save 5 s before the deadline.
  */
 export function useDeliverable(options: SaverOptions) {
   const { sessionId, name, editable, tabId, serverNow, onConflict } = options;
   const storageKey = `fde-sim:${sessionId}:${name}`;
-  const [text, setText] = useState(options.serverText);
+  const initial = (() => {
+    const cached = lastSaved.get(storageKey);
+    return cached && cached.revision > options.serverRevision
+      ? cached
+      : { text: options.serverText, revision: options.serverRevision };
+  })();
+  const [text, setText] = useState(initial.text);
   const [state, setState] = useState<SaveState>("saved");
   const [message, setMessage] = useState<string | null>(null);
-  const revisionRef = useRef(options.serverRevision);
-  const textRef = useRef(options.serverText);
+  const revisionRef = useRef(initial.revision);
+  const textRef = useRef(initial.text);
   const editedAtRef = useRef(0);
-  const inFlight = useRef(false);
-  const again = useRef(false);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const deadlineRef = useRef(options.deadline);
+  useEffect(() => {
+    deadlineRef.current = options.deadline;
+  }, [options.deadline]);
 
   // Take newer text from the server when there are no local edits (another device, or first load).
   useEffect(() => {
-    if (!dirty.current && options.serverRevision >= revisionRef.current) {
+    if (!dirty.current && options.serverRevision > revisionRef.current) {
       revisionRef.current = options.serverRevision;
       textRef.current = options.serverText;
       setText(options.serverText);
     }
   }, [options.serverText, options.serverRevision]);
 
-  const save = useCallback(async () => {
+  const send = useCallback(async () => {
     if (!dirty.current || !tabId) return;
-    if (inFlight.current) {
-      again.current = true;
-      return;
-    }
-    inFlight.current = true;
     dirty.current = false;
     const sending = textRef.current;
     setState("saving");
@@ -146,6 +170,7 @@ export function useDeliverable(options: SaverOptions) {
         }
       );
       revisionRef.current = result.revision;
+      lastSaved.set(storageKey, { text: sending, revision: result.revision });
       if (textRef.current === sending) localStorage.removeItem(storageKey);
       setState(dirty.current ? "unsaved" : "saved");
       setMessage(null);
@@ -162,18 +187,31 @@ export function useDeliverable(options: SaverOptions) {
         setState("error");
       }
       setMessage(error.message);
-    } finally {
-      inFlight.current = false;
-      if (again.current) {
-        again.current = false;
-        void save();
-      }
     }
   }, [sessionId, name, tabId, serverNow, storageKey, onConflict]);
+
+  /** Saves now. Saves are queued, so only one is ever in flight and each uses the latest revision. */
+  const save = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    chain.current = chain.current.then(send);
+    return chain.current;
+  }, [send]);
+
+  useEffect(() => {
+    const set = flushers.get(sessionId) ?? new Set();
+    set.add(save);
+    flushers.set(sessionId, set);
+    return () => {
+      set.delete(save);
+    };
+  }, [sessionId, save]);
 
   const change = useCallback(
     (next: string) => {
       if (!editable) return;
+      // Edits after the deadline would make the whole save late and lose the edits before it.
+      const deadline = deadlineRef.current;
+      if (deadline && serverNow() >= Date.parse(deadline)) return;
       textRef.current = next;
       editedAtRef.current = serverNow();
       dirty.current = true;
@@ -195,7 +233,7 @@ export function useDeliverable(options: SaverOptions) {
     if (!raw) return;
     try {
       const backup = JSON.parse(raw) as { text: string };
-      if (backup.text !== options.serverText) {
+      if (backup.text !== textRef.current) {
         change(backup.text);
         setMessage("Restored edits that hadn't been saved yet.");
       } else {

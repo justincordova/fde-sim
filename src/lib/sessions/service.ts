@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { ROLE_LABELS, type Role } from "@/constants/roles";
 import { ConfigError, loadRoleConfig } from "@/lib/config/store";
 import { getExecutor } from "@/lib/executor";
@@ -12,8 +13,10 @@ import { scenarioDir, scenarioStatus } from "@/lib/scenarios/store";
 import { RUNNER_VERSION } from "../../../shared/runner.ts";
 import {
   applySave,
+  beginAiCall,
   checkDeliverableSave,
   createSession,
+  endAiCall,
   isLate,
   recordAiWait,
   recordModelUsed,
@@ -32,6 +35,7 @@ import {
   loadScenarioSnapshot,
   loadSession,
   readLog,
+  saveSession,
   updateSession,
   withSessionLock,
 } from "./store";
@@ -40,6 +44,8 @@ import { decideInjection, type PastInjection } from "./unreliable";
 const log = childLogger("session-service");
 export const MAX_CHAT_MESSAGES = 200;
 const PREFLIGHT_ROLES: Role[] = ["client", "assistant", "coach", "grader"];
+/** Lock key for creating sessions; never a valid session id. */
+const START_LOCK = "__start__";
 
 export class PreflightError extends Error {
   readonly failures: Array<{ check: string; message: string }>;
@@ -115,18 +121,32 @@ export async function startSession(input: StartInput): Promise<Session> {
 
   await preflight(config.roles);
 
+  // Pre-flight takes seconds, so check again under one global lock right before creating:
+  // two starts from two tabs must not both succeed.
+  return withSessionLock(START_LOCK, async () => {
+    const raced = await findUnfinishedSession();
+    if (raced) throw new UnfinishedSessionError(raced.id);
+    return createNewSession(input, status.hash, config.roles);
+  });
+}
+
+async function createNewSession(
+  input: StartInput,
+  scenarioHash: string,
+  roles: Session["roles"]
+): Promise<Session> {
   const now = Date.now();
   const session = createSession(
     {
       id: await allocateSessionId(input.scenarioId, now),
       scenarioId: input.scenarioId,
-      scenarioHash: status.hash,
+      scenarioHash,
       runnerVersion: RUNNER_VERSION,
       mode: input.mode,
       timers: input.timers,
       ignoreAiWait: input.ignoreAiWait,
       unreliable: input.unreliable,
-      roles: config.roles,
+      roles,
     },
     now
   );
@@ -194,10 +214,30 @@ function noteModels(session: Session, role: Role, models: string[]): Session {
   return models.reduce((s, m) => recordModelUsed(s, role, m), session);
 }
 
+/** Starts tracking an AI call on the session (only with "Don't count AI waits"). Call inside the lock. */
+export async function trackAiCall(session: Session, part: "part1" | "part2"): Promise<string> {
+  const callId = randomUUID();
+  if (session.ignoreAiWait) await saveSession(beginAiCall(session, part, callId, Date.now()));
+  return callId;
+}
+
+/** Stops tracking an AI call that failed. */
+export async function untrackAiCall(id: string, callId: string) {
+  await updateSession(id, (s) => endAiCall(s, callId)).catch((error: Error) =>
+    log.warn({ err: error, session: id }, "couldn't clear a pending AI call")
+  );
+}
+
+export function failureMessage(error: unknown): string {
+  return error instanceof ProviderError
+    ? error.message
+    : `Something went wrong: ${(error as Error).message}`;
+}
+
 export async function sendClientMessage(id: string, text: string) {
   return exclusive(`${id}:client`, async () => {
     const sentAt = new Date().toISOString();
-    const session = await withSessionLock(id, async () => {
+    const { session, callId } = await withSessionLock(id, async () => {
       const s = await loadSession(id);
       requireActive(s, "part1", "client");
       const entries = await readLog<ClientLogEntry>(id, "client");
@@ -208,13 +248,13 @@ export async function sendClientMessage(id: string, text: string) {
         );
       }
       await appendLog(id, "client", { role: "user", text, at: sentAt } satisfies ClientLogEntry);
-      return s;
+      return { session: s, callId: await trackAiCall(s, "part1") };
     });
 
-    const scenario = await loadScenarioSnapshot(id);
-    const conversation = toConversation(await readLog<ClientLogEntry>(id, "client"));
     let turn: Awaited<ReturnType<typeof clientTurn>>;
     try {
+      const scenario = await loadScenarioSnapshot(id);
+      const conversation = toConversation(await readLog<ClientLogEntry>(id, "client"));
       turn = await clientTurn({
         scenario,
         conversation,
@@ -222,18 +262,20 @@ export async function sendClientMessage(id: string, text: string) {
         assignment: session.roles.client,
       });
     } catch (error) {
-      if (error instanceof ProviderError) {
-        await appendLog(id, "client", {
-          role: "error",
-          text: error.message,
-          at: new Date().toISOString(),
-        });
-      }
+      await appendLog(id, "client", {
+        role: "error",
+        text: failureMessage(error),
+        at: new Date().toISOString(),
+      });
+      await untrackAiCall(id, callId);
       throw error;
     }
 
     return updateSession(id, async (s, now) => {
-      const late = isLate(s, "part1", now);
+      // The wait is applied first, so with "Don't count AI waits" a reply that arrives after
+      // the original deadline can still count.
+      let next = recordAiWait(endAiCall(s, callId), "part1", turn.waitMs);
+      const late = isLate(next, "part1", now);
       await appendLog(id, "client", {
         role: "client",
         text: turn.reply,
@@ -243,8 +285,8 @@ export async function sendClientMessage(id: string, text: string) {
         disclosed: turn.disclosed,
         waitMs: turn.waitMs,
       } satisfies ClientLogEntry);
-      let next = noteModels(
-        recordAiWait(s, "part1", turn.waitMs),
+      next = noteModels(
+        next,
         "client",
         turn.models.map((m) => m.model)
       );
@@ -310,7 +352,7 @@ export function pastInjections(entries: AssistantLogEntry[]): PastInjection[] {
 export async function askAssistant(id: string, question: string) {
   return exclusive(`${id}:assistant`, async () => {
     const askedAt = new Date().toISOString();
-    const session = await withSessionLock(id, async () => {
+    const { session, callId } = await withSessionLock(id, async () => {
       const s = await loadSession(id);
       requireActive(s, "part1", "assistant");
       const entries = await readLog<AssistantLogEntry>(id, "assistant");
@@ -321,7 +363,7 @@ export async function askAssistant(id: string, question: string) {
         );
       }
       await assertScenarioUnchanged(s);
-      return s;
+      return { session: s, callId: await trackAiCall(s, "part1") };
     });
 
     // The model always sees its honest answers, so re-checking a number gets the honest result.
@@ -332,17 +374,40 @@ export async function askAssistant(id: string, question: string) {
         resultText: resultText(e.injected ? (e.honestEnvelope ?? null) : e.envelope),
       })
     );
-    const result = await answerQuestion({
-      sessionId: id,
-      scenarioId: session.scenarioId,
-      question,
-      history,
-      dataDescription: await describeData(session.scenarioId),
-      assignment: session.roles.assistant,
-      wantNaive: session.unreliable.enabled,
-    });
+    let result: Awaited<ReturnType<typeof answerQuestion>>;
+    try {
+      result = await answerQuestion({
+        sessionId: id,
+        scenarioId: session.scenarioId,
+        question,
+        history,
+        dataDescription: await describeData(session.scenarioId),
+        assignment: session.roles.assistant,
+        wantNaive: session.unreliable.enabled,
+      });
+    } catch (error) {
+      // Logged as an answer with an error, so the question isn't left without a reply.
+      await appendLog(id, "assistant", {
+        question,
+        askedAt,
+        answeredAt: new Date().toISOString(),
+        code: null,
+        explanation: null,
+        envelope: null,
+        error: failureMessage(error),
+        attempts: 0,
+        isCountQuestion: false,
+        late: false,
+        waitMs: 0,
+        naiveCode: null,
+        naiveExplanation: null,
+      } satisfies AssistantLogEntry);
+      await untrackAiCall(id, callId);
+      throw error;
+    }
 
-    return updateSession(id, async (s, now) => {
+    return updateSession(id, async (current, now) => {
+      const s = recordAiWait(endAiCall(current, callId), "part1", result.waitMs);
       const answer = result.answer;
       let entry: AssistantLogEntry = {
         question,
@@ -386,7 +451,7 @@ export async function askAssistant(id: string, question: string) {
         );
       }
       await appendLog(id, "assistant", entry as unknown as Record<string, unknown>);
-      return noteModels(recordAiWait(s, "part1", result.waitMs), "assistant", result.models);
+      return noteModels(s, "assistant", result.models);
     });
   });
 }
@@ -429,7 +494,11 @@ export async function applyTransition(id: string, action: Transition) {
 
 export async function recordEvent(id: string, event: Record<string, unknown>) {
   await withSessionLock(id, async () => {
-    await loadSession(id);
+    const s = await loadSession(id);
+    if (s.pausedAt) throw new SessionRuleError("paused", "The session is paused.");
+    if (s.state === "finished" || s.state === "abandoned") {
+      throw new SessionRuleError("time", "The session is over.");
+    }
     await appendLog(id, "events", { ...event, at: new Date().toISOString() });
   });
 }

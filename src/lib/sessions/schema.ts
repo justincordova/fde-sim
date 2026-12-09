@@ -58,6 +58,13 @@ export const SessionSchema = z.object({
   pausedAt: Iso.nullable(),
   pauses: z.array(z.object({ part: z.enum(["part1", "part2"]), startedAt: Iso, endedAt: Iso })),
   aiWaitMs: z.object({ part1: z.number(), part2: z.number() }),
+  /**
+   * AI calls in progress, tracked only with "Don't count AI waits": a part isn't ended at its
+   * deadline while one is pending, so the reply can still move the deadline later.
+   */
+  aiPending: z
+    .array(z.object({ id: z.string(), part: z.enum(["part1", "part2"]), startedAt: Iso }))
+    .default([]),
   deliverables: z.object({
     plan: DeliverableSchema,
     note: DeliverableSchema,

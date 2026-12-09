@@ -4,12 +4,24 @@ import path from "node:path";
 import { parseCsv } from "@/lib/csv";
 import { getExecutor } from "@/lib/executor";
 import { childLogger } from "@/lib/logger";
-import { ProviderError } from "@/lib/providers";
 import { coachReply, type LastRun } from "@/lib/roles/coach";
 import { describeData } from "@/lib/roles/data-context";
 import { TIMEOUT_BOUNDS } from "../../../shared/runner.ts";
-import { isLate, recordAiWait, recordModelUsed, requireActive, SessionRuleError } from "./engine";
-import { assertScenarioUnchanged, MAX_CHAT_MESSAGES } from "./service";
+import {
+  endAiCall,
+  isLate,
+  recordAiWait,
+  recordModelUsed,
+  requireActive,
+  SessionRuleError,
+} from "./engine";
+import {
+  assertScenarioUnchanged,
+  failureMessage,
+  MAX_CHAT_MESSAGES,
+  trackAiCall,
+  untrackAiCall,
+} from "./service";
 import {
   appendLog,
   loadScenarioSnapshot,
@@ -93,19 +105,41 @@ export async function runMainPy(sessionId: string, code: string): Promise<RunDet
     await updateSession(sessionId, (s) => ({ ...s, runCount: Math.max(s.runCount, n) }));
     const startedAt = new Date().toISOString();
 
+    // Kill the run at the Part 2 deadline. The deadline can move while the run is going (a
+    // pause, or "Don't count AI waits"), so it's re-read when the timer fires.
     let deadlineKill: ReturnType<typeof setTimeout> | null = null;
-    if (session.part2.deadline) {
-      const untilDeadline = Date.parse(session.part2.deadline) - Date.now();
-      if (untilDeadline < PART2_RUN_TIMEOUT_MS + 5_000) {
-        deadlineKill = setTimeout(
-          () =>
-            void getExecutor()
+    let runDone = false;
+    const scheduleKill = (deadline: string | null) => {
+      if (!deadline || runDone) return;
+      const untilDeadline = Date.parse(deadline) - Date.now();
+      if (untilDeadline > PART2_RUN_TIMEOUT_MS + 5_000) return;
+      deadlineKill = setTimeout(
+        async () => {
+          const current = await withSessionLock(sessionId, () => loadSession(sessionId)).catch(
+            () => null
+          );
+          if (runDone) return;
+          const stillDue =
+            current === null ||
+            current.state !== "part2" ||
+            (!current.pausedAt &&
+              current.part2.deadline !== null &&
+              Date.parse(current.part2.deadline) <= Date.now());
+          if (stillDue) {
+            await getExecutor()
               .kill(sessionId, "part2")
-              .catch(() => undefined),
-          Math.max(0, untilDeadline)
-        );
-      }
-    }
+              .catch(() => undefined);
+          } else if (!current.pausedAt) {
+            scheduleKill(current.part2.deadline);
+          } else {
+            // Paused: check again shortly; resuming moves the deadline later.
+            setTimeout(() => scheduleKill(current.part2.deadline), 1_000).unref?.();
+          }
+        },
+        Math.max(0, untilDeadline)
+      );
+    };
+    scheduleKill(session.part2.deadline);
     let result: Awaited<ReturnType<ReturnType<typeof getExecutor>["run"]>>;
     try {
       result = await getExecutor().run({
@@ -116,6 +150,7 @@ export async function runMainPy(sessionId: string, code: string): Promise<RunDet
         timeoutMs: PART2_RUN_TIMEOUT_MS,
       });
     } finally {
+      runDone = true;
       if (deadlineKill) clearTimeout(deadlineKill);
     }
 
@@ -210,7 +245,7 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
   }
   coachPending.fdeSimCoachPending.add(sessionId);
   try {
-    const session = await withSessionLock(sessionId, async () => {
+    const { session, callId } = await withSessionLock(sessionId, async () => {
       const s = await loadSession(sessionId);
       requireActive(s, "part2", "coach");
       const entries = await readLog<CoachLogEntry>(sessionId, "coach");
@@ -226,7 +261,7 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
         at: new Date().toISOString(),
         mainPy,
       } satisfies CoachLogEntry);
-      return s;
+      return { session: s, callId: await trackAiCall(s, "part2") };
     });
 
     const runs = await readLog<RunLogEntry>(sessionId, "runs");
@@ -262,17 +297,17 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
         assignment: session.roles.coach,
       });
     } catch (error) {
-      if (error instanceof ProviderError) {
-        await appendLog(sessionId, "coach", {
-          role: "error",
-          text: error.message,
-          at: new Date().toISOString(),
-        });
-      }
+      await appendLog(sessionId, "coach", {
+        role: "error",
+        text: failureMessage(error),
+        at: new Date().toISOString(),
+      });
+      await untrackAiCall(sessionId, callId);
       throw error;
     }
 
-    return updateSession(sessionId, async (s, now) => {
+    return updateSession(sessionId, async (current, now) => {
+      const s = recordAiWait(endAiCall(current, callId), "part2", reply.latencyMs);
       await appendLog(sessionId, "coach", {
         role: "coach",
         text: reply.text,
@@ -280,7 +315,7 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
         late: isLate(s, "part2", now),
         waitMs: reply.latencyMs,
       } satisfies CoachLogEntry);
-      return recordModelUsed(recordAiWait(s, "part2", reply.latencyMs), "coach", reply.modelUsed);
+      return recordModelUsed(s, "coach", reply.modelUsed);
     });
   } finally {
     coachPending.fdeSimCoachPending.delete(sessionId);

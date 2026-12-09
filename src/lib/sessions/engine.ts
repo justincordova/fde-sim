@@ -17,6 +17,8 @@ export const DELIVERABLE_GRACE_MS = 3_000;
 /** Allowed disagreement between the browser's adjusted timestamp and the server clock. */
 export const CLOCK_TOLERANCE_MS = 1_000;
 export const AI_WAIT_ALLOWANCE_MS = 3_000;
+/** A pending AI call older than this is treated as lost (e.g. the server restarted mid-call). */
+export const AI_PENDING_MAX_MS = 10 * 60_000;
 const WRITER_HISTORY = 100;
 
 export class SessionRuleError extends Error {
@@ -76,6 +78,7 @@ export function createSession(input: NewSessionInput, now: number): Session {
     pausedAt: null,
     pauses: [],
     aiWaitMs: { part1: 0, part2: 0 },
+    aiPending: [],
     deliverables: {
       plan: emptyDeliverable(),
       note: emptyDeliverable(),
@@ -142,6 +145,9 @@ export function advance(session: Session, now: number): AdvanceResult {
   let part2Ended = false;
   if (s.pausedAt) return { session: s, changed: false, part2Ended };
   for (let guard = 0; guard < 4; guard++) {
+    if ((s.state === "part1" || s.state === "part2") && aiCallPending(s, s.state, now)) {
+      break;
+    }
     if (s.state === "part1" && s.part1.deadline && now >= ms(s.part1.deadline)) {
       s = endPart1(s, ms(s.part1.deadline));
     } else if (s.state === "between" && s.part2AutoStartAt && now >= ms(s.part2AutoStartAt)) {
@@ -154,6 +160,42 @@ export function advance(session: Session, now: number): AdvanceResult {
     }
   }
   return { session: s, changed: s !== session, part2Ended };
+}
+
+/** With "Don't count AI waits", a part's deadline waits for AI calls still in progress. */
+function aiCallPending(session: Session, part: Part, now: number): boolean {
+  return (
+    session.ignoreAiWait &&
+    session.aiPending.some((p) => p.part === part && now - ms(p.startedAt) < AI_PENDING_MAX_MS)
+  );
+}
+
+export function beginAiCall(session: Session, part: Part, id: string, now: number): Session {
+  if (!session.ignoreAiWait) return session;
+  const fresh = session.aiPending.filter((p) => now - ms(p.startedAt) < AI_PENDING_MAX_MS);
+  return { ...session, aiPending: [...fresh, { id, part, startedAt: iso(now) }] };
+}
+
+export function endAiCall(session: Session, id: string): Session {
+  if (!session.aiPending.some((p) => p.id === id)) return session;
+  return { ...session, aiPending: session.aiPending.filter((p) => p.id !== id) };
+}
+
+/** Ends a pause: records it and moves the current part's deadline later by its length. */
+function resumeAt(s: Session, now: number): Session {
+  if (!s.pausedAt) return s;
+  const part: Part = s.state === "part2" ? "part2" : "part1";
+  const pausedMs = now - ms(s.pausedAt);
+  const current = s[part];
+  return {
+    ...s,
+    pausedAt: null,
+    pauses: [...s.pauses, { part, startedAt: s.pausedAt, endedAt: iso(now) }],
+    [part]: {
+      ...current,
+      deadline: current.deadline ? iso(ms(current.deadline) + pausedMs) : null,
+    },
+  };
 }
 
 export type Transition = "finish-part1" | "start-part2" | "finish" | "pause" | "resume" | "abandon";
@@ -179,7 +221,8 @@ export function transition(session: Session, action: Transition, now: number): S
       if (s.state === "finished" || s.state === "abandoned") {
         throw new SessionRuleError("state", "The session is already over.");
       }
-      return finishAt({ ...s, pausedAt: null }, now, "abandoned");
+      // A pause still open is recorded, so it isn't counted as time worked.
+      return finishAt(resumeAt(s, now), now, "abandoned");
     case "pause": {
       if (s.mode !== "practice" || !s.timers.enabled) {
         throw new SessionRuleError(
@@ -193,18 +236,7 @@ export function transition(session: Session, action: Transition, now: number): S
     }
     case "resume": {
       if (!s.pausedAt) throw new SessionRuleError("state", "The session isn't paused.");
-      const part: Part = s.state === "part2" ? "part2" : "part1";
-      const pausedMs = now - ms(s.pausedAt);
-      const current = s[part];
-      return {
-        ...s,
-        pausedAt: null,
-        pauses: [...s.pauses, { part, startedAt: s.pausedAt, endedAt: iso(now) }],
-        [part]: {
-          ...current,
-          deadline: current.deadline ? iso(ms(current.deadline) + pausedMs) : null,
-        },
-      };
+      return resumeAt(s, now);
     }
   }
 }
@@ -395,7 +427,8 @@ export function recordAiWait(session: Session, part: Part, waitMs: number): Sess
     aiWaitMs: { ...session.aiWaitMs, [part]: session.aiWaitMs[part] + waitMs },
   };
   const deadline = s[part].deadline;
-  if (!s.ignoreAiWait || !deadline || s.state !== part) return s;
+  // While paused, resuming already moves the deadline for that time, so don't count it twice.
+  if (!s.ignoreAiWait || !deadline || s.state !== part || s.pausedAt) return s;
   const extra = Math.max(0, waitMs - AI_WAIT_ALLOWANCE_MS);
   return extra === 0 ? s : { ...s, [part]: { ...s[part], deadline: iso(ms(deadline) + extra) } };
 }

@@ -133,6 +133,8 @@ export function SessionWorkspace({ id }: { id: string }) {
     );
   }
 
+  const over = session.state === "finished" || session.state === "abandoned";
+
   const act = async (action: string) => {
     try {
       await mutate(`/api/sessions/${id}/transition`, { action });
@@ -154,14 +156,16 @@ export function SessionWorkspace({ id }: { id: string }) {
           </div>
         </div>
       )}
-      <SessionHeader
-        session={session}
-        serverNow={serverNow}
-        onStep={async (step) => {
-          await mutate(`/api/sessions/${id}/step`, { step }).catch(() => refresh());
-        }}
-        onTransition={act}
-      />
+      {!over && (
+        <SessionHeader
+          session={session}
+          serverNow={serverNow}
+          onStep={async (step) => {
+            await mutate(`/api/sessions/${id}/step`, { step }).catch(() => refresh());
+          }}
+          onTransition={act}
+        />
+      )}
       {session.pausedAt ? (
         <Paused onResume={() => act("resume")} />
       ) : session.state === "part1" ? (
