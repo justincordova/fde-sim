@@ -6,12 +6,12 @@ type Variant = "primary" | "secondary" | "quiet" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "bg-ledger text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] hover:bg-ledger-strong disabled:bg-rule-strong disabled:shadow-none",
+    "bg-ledger text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(var(--shadow-tint)/0.12)] hover:bg-ledger-strong disabled:bg-rule-strong disabled:shadow-none",
   secondary:
     "border border-rule-strong bg-sheet text-ink hover:border-ink-faint hover:bg-paper/60 disabled:text-ink-faint disabled:hover:border-rule-strong disabled:hover:bg-sheet",
   quiet:
     "text-ink-muted hover:bg-ink/[0.05] hover:text-ink disabled:text-ink-faint disabled:hover:bg-transparent",
-  danger: "bg-stop text-white hover:bg-[#8b2824] disabled:bg-rule-strong",
+  danger: "bg-stop text-on-accent hover:bg-stop/90 disabled:bg-rule-strong",
 };
 
 export const buttonClass = (variant: Variant = "secondary", className?: string) =>

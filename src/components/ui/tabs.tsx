@@ -95,7 +95,7 @@ export function Tabs<T extends string>({
               tabIndex={selected || (value === null && t === items[0]) ? 0 : -1}
               onClick={() => onChange(t.id)}
               className={cn(
-                "relative flex shrink-0 items-center gap-1.5 rounded-t-md px-3 py-2 text-[13px] whitespace-nowrap transition-colors duration-100 focus-visible:shadow-[inset_0_0_0_2px_var(--color-ledger)]",
+                "relative flex shrink-0 items-center gap-1.5 rounded-t-md px-3 py-2 text-[13px] whitespace-nowrap transition-colors duration-100 focus-visible:shadow-[inset_0_0_0_2px_var(--ledger)]",
                 t.mono && "font-mono text-[12.5px]",
                 selected ? "font-medium text-ink" : "text-ink-muted hover:text-ink"
               )}

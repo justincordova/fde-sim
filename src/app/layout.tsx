@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import { AppHeader } from "@/components/app-header";
 import { ServerRestartBanner } from "@/components/server-restart-banner";
+import { MotionProvider } from "@/components/shell/motion-provider";
+import { Sidebar } from "@/components/shell/sidebar";
+import { THEME_SCRIPT } from "@/components/shell/theme";
 import { Toaster } from "@/components/ui/toast";
 import { cn } from "@/utils/cn";
 import "./globals.css";
@@ -33,12 +35,23 @@ export default function RootLayout({
   return (
     // The font variables sit on <html>, where the theme's --font-sans is defined; on <body> the
     // theme variable couldn't see them and fell back to the system font.
-    <html lang="en" className={cn(plexSans.variable, plexMono.variable)}>
-      <body className="min-h-screen font-sans antialiased">
-        <ServerRestartBanner />
-        <AppHeader />
-        {children}
-        <Toaster />
+    // suppressHydrationWarning: the theme script sets data-theme before React hydrates.
+    <html lang="en" className={cn(plexSans.variable, plexMono.variable)} suppressHydrationWarning>
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed string, sets the theme before paint */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-paper font-sans text-ink antialiased">
+        <MotionProvider>
+          <div className="flex min-h-screen">
+            <Sidebar />
+            <div className="min-w-0 flex-1">
+              <ServerRestartBanner />
+              {children}
+            </div>
+          </div>
+          <Toaster />
+        </MotionProvider>
       </body>
     </html>
   );

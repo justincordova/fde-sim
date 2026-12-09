@@ -1,7 +1,7 @@
 import { z } from "zod/v4";
 import { jsonRoute, readJsonBody } from "@/lib/api/route";
 import { startSession } from "@/lib/sessions/service";
-import { findUnfinishedSession } from "@/lib/sessions/store";
+import { findUnfinishedSession, loadScenarioSnapshot } from "@/lib/sessions/store";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +20,25 @@ const StartSchema = z.object({
 /** The unfinished session, if any. Only one can exist at a time. */
 export const GET = jsonRoute(async () => {
   const session = await findUnfinishedSession();
+  if (!session) return { current: null };
+  const scenario = await loadScenarioSnapshot(session.id).catch(() => null);
+  const deadline =
+    session.state === "part1"
+      ? session.part1.deadline
+      : session.state === "part2"
+        ? session.part2.deadline
+        : session.part2AutoStartAt;
   return {
-    current: session
-      ? { id: session.id, scenarioId: session.scenarioId, state: session.state }
-      : null,
+    current: {
+      id: session.id,
+      scenarioId: session.scenarioId,
+      title: scenario?.title ?? session.scenarioId,
+      state: session.state,
+      step: session.step,
+      deadline,
+      pausedAt: session.pausedAt,
+      serverNow: new Date().toISOString(),
+    },
   };
 });
 

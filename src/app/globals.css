@@ -1,25 +1,93 @@
 @import "tailwindcss";
 
-/* Working-papers palette: paper, ink, hairline rules, ledger green for verified, amber and red flags. */
-@theme {
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Brand palette, taken from the mark: ledger green and notebook navy. Token names are semantic
+ * (canvas, surface, ink, rules, status), and their values switch with [data-theme="dark"], so every
+ * component themes itself. `code` stays dark in both themes.
+ */
+:root {
+  --paper: #f5f6f3;
+  --sheet: #ffffff;
+  --sheet-2: #eff1ec;
+  --ink: #121b27;
+  --ink-muted: #4f5a69;
+  --ink-faint: #7c8592;
+  --rule: #e2e5df;
+  --rule-strong: #cdd2c9;
+  --ledger: #1b744b;
+  --ledger-strong: #145a3a;
+  --ledger-soft: #e2f0e8;
+  --flag: #a35a0c;
+  --flag-soft: #f7ecdc;
+  --stop: #b3312b;
+  --stop-soft: #f8e4e1;
+  --navy: #172334;
+  --code: #141c27;
+  --code-ink: #e4e9ef;
+  --on-accent: #ffffff;
+  --shadow-tint: 18 27 39;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0b1016;
+  --sheet: #111821;
+  --sheet-2: #17202b;
+  --ink: #e6ebf1;
+  --ink-muted: #9ba6b3;
+  --ink-faint: #6f7b89;
+  --rule: #1f2935;
+  --rule-strong: #2c3846;
+  --ledger: #3fbf7f;
+  --ledger-strong: #62d39a;
+  --ledger-soft: rgb(63 191 127 / 0.13);
+  --flag: #f0a94b;
+  --flag-soft: rgb(240 169 75 / 0.12);
+  --stop: #f2766d;
+  --stop-soft: rgb(242 118 109 / 0.12);
+  --navy: #e6ebf1;
+  --code: #0a0f15;
+  --code-ink: #dfe5ec;
+  --on-accent: #06120c;
+  --shadow-tint: 0 0 0;
+  color-scheme: dark;
+}
+
+@theme inline {
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-paper: #f4f5f2;
-  --color-sheet: #ffffff;
-  --color-ink: #17202e;
-  --color-ink-muted: #586171;
-  --color-ink-faint: #8a919c;
-  --color-rule: #d9dcd5;
-  --color-rule-strong: #b9beb4;
-  --color-ledger: #1f6b4e;
-  --color-ledger-strong: #165039;
-  --color-ledger-soft: #e2eee7;
-  --color-flag: #9a5711;
-  --color-flag-soft: #f5eadb;
-  --color-stop: #a5302b;
-  --color-stop-soft: #f6e2df;
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sheet-2: var(--sheet-2);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ledger: var(--ledger);
+  --color-ledger-strong: var(--ledger-strong);
+  --color-ledger-soft: var(--ledger-soft);
+  --color-flag: var(--flag);
+  --color-flag-soft: var(--flag-soft);
+  --color-stop: var(--stop);
+  --color-stop-soft: var(--stop-soft);
+  --color-navy: var(--navy);
+  --color-code: var(--code);
+  --color-code-ink: var(--code-ink);
+  --color-on-accent: var(--on-accent);
 
+  --shadow-card: 0 1px 2px rgb(var(--shadow-tint) / 0.04), 0 1px 1px rgb(var(--shadow-tint) / 0.03);
+  --shadow-lift:
+    0 6px 16px -6px rgb(var(--shadow-tint) / 0.14), 0 2px 4px -2px rgb(var(--shadow-tint) / 0.06);
+  --shadow-float:
+    0 0 0 1px rgb(var(--shadow-tint) / 0.08), 0 4px 12px -2px rgb(var(--shadow-tint) / 0.14),
+    0 12px 32px -8px rgb(var(--shadow-tint) / 0.18);
+}
+
+@theme {
   /* Motion: one strong ease-out for nearly everything; exits run faster than entrances. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -62,9 +130,9 @@
       transform: scaleX(0);
     }
   }
-  @keyframes bar-grow {
+  @keyframes line-draw {
     from {
-      transform: scaleY(0);
+      stroke-dashoffset: 1;
     }
   }
   @keyframes shimmer {
@@ -79,8 +147,7 @@
 
 @layer base {
   html {
-    color-scheme: light;
-    scrollbar-color: var(--color-rule-strong) transparent;
+    scrollbar-color: var(--rule-strong) transparent;
   }
 
   body {
@@ -93,15 +160,15 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-ledger) 22%, transparent);
+    background: color-mix(in srgb, var(--ledger) 22%, transparent);
   }
 
   /* A gap in the page color, then the accent: reads cleanly on paper, sheet and dark code. */
   :focus-visible {
     outline: none;
     box-shadow:
-      0 0 0 2px var(--color-sheet),
-      0 0 0 4px var(--color-ledger);
+      0 0 0 2px var(--sheet),
+      0 0 0 4px var(--ledger);
   }
 
   button:not(:disabled),
@@ -121,32 +188,32 @@
 @layer components {
   /* Text inputs, selects and textareas share one look and one focus treatment. */
   .field {
-    border: 1px solid var(--color-rule-strong);
-    background: var(--color-sheet);
+    border: 1px solid var(--rule-strong);
+    background: var(--sheet);
     border-radius: 6px;
     transition-property: border-color, box-shadow, background-color;
     transition-duration: 150ms;
     transition-timing-function: var(--ease-out);
   }
   .field:hover:where(:not(:disabled, :focus)) {
-    border-color: var(--color-ink-faint);
+    border-color: var(--ink-faint);
   }
   .field:focus,
   .field:focus-visible {
     outline: none;
-    border-color: var(--color-ledger);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ledger) 16%, transparent);
+    border-color: var(--ledger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ledger) 16%, transparent);
   }
   .field[aria-invalid="true"] {
-    border-color: var(--color-stop);
+    border-color: var(--stop);
   }
   .field[aria-invalid="true"]:focus {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-stop) 16%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 16%, transparent);
   }
   .field:disabled,
   .field[readonly] {
-    background: var(--color-paper);
-    color: var(--color-ink-muted);
+    background: var(--paper);
+    color: var(--ink-muted);
   }
 
   /* A <details> chevron that turns when open. */
@@ -170,11 +237,11 @@
     background:
       linear-gradient(
         90deg,
-        var(--color-ink-faint) 0%,
-        var(--color-ink-faint) 40%,
-        var(--color-ink) 50%,
-        var(--color-ink-faint) 60%,
-        var(--color-ink-faint) 100%
+        var(--ink-faint) 0%,
+        var(--ink-faint) 40%,
+        var(--ink) 50%,
+        var(--ink-faint) 60%,
+        var(--ink-faint) 100%
       )
       0 0 / 200% 100%;
     -webkit-background-clip: text;
@@ -184,11 +251,35 @@
   }
 }
 
-/* The live session workspace is wider than other pages; the app header follows it. Unlayered, so
-   it wins over the header's own width utilities. */
-body:has([data-wide-page]) .app-header-inner {
-  max-width: 1600px;
-  padding-inline: 24px;
+/* Inside a live session, and on narrow screens, the sidebar narrows to an icon rail. Unlayered,
+   so it beats utilities. */
+body:has([data-wide-page]) .sidebar {
+  width: 64px;
+}
+body:has([data-wide-page]) .sidebar .sidebar-label {
+  display: none;
+}
+body:has([data-wide-page]) .sidebar .sidebar-compact {
+  display: block;
+}
+body:has([data-wide-page]) .sidebar :is(.sidebar-link, .sidebar-brand, .sidebar-footer) {
+  justify-content: center;
+  padding-inline: 0;
+}
+@media (max-width: 900px) {
+  .sidebar {
+    width: 64px;
+  }
+  .sidebar .sidebar-label {
+    display: none;
+  }
+  .sidebar .sidebar-compact {
+    display: block;
+  }
+  .sidebar :is(.sidebar-link, .sidebar-brand, .sidebar-footer) {
+    justify-content: center;
+    padding-inline: 0;
+  }
 }
 
 /* In the workspace, toasts sit above the chat box instead of covering its Send button. */
@@ -212,6 +303,37 @@ body:has([data-wide-page]) .toaster {
   .shimmer-text {
     animation: none;
     background: none;
-    color: var(--color-ink-muted);
+    color: var(--ink-muted);
   }
+}
+
+/* Faint dot grid with a green wash: identity surfaces only (dashboard hero, report score). */
+.brand-texture {
+  background-image:
+    radial-gradient(
+      ellipse 70% 90% at 0% 0%,
+      color-mix(in srgb, var(--ledger) 10%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px);
+  background-size:
+    100% 100%,
+    18px 18px;
+}
+
+/* Theme switches cross-fade instead of every transition firing at once. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+[data-avatar] {
+  color: hsl(var(--avatar-hue) 45% 32%);
+  background: hsl(var(--avatar-hue) 38% 92%);
+  --tw-ring-color: hsl(var(--avatar-hue) 35% 80%);
+}
+[data-theme="dark"] [data-avatar] {
+  color: hsl(var(--avatar-hue) 55% 74%);
+  background: hsl(var(--avatar-hue) 30% 17%);
+  --tw-ring-color: hsl(var(--avatar-hue) 30% 26%);
 }

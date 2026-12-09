@@ -32,7 +32,7 @@ export function CopyButton({
       className={cn(
         "rounded px-1.5 py-0.5 text-[11.5px] font-medium transition-[color,background-color,opacity] duration-100",
         tone === "dark"
-          ? "text-paper/60 hover:bg-paper/10 hover:text-paper"
+          ? "text-code-ink/60 hover:bg-code-ink/10 hover:text-code-ink"
           : "text-ink-faint hover:bg-ink/[0.05] hover:text-ink",
         className
       )}

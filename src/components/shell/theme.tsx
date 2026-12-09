@@ -1,0 +1,115 @@
+"use client";
+
+import { Monitor, Moon, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
+import { cn } from "@/utils/cn";
+
+export type ThemeChoice = "light" | "dark" | "system";
+const KEY = "fde-sim:theme";
+
+/**
+ * Runs in <head> before paint, so the page never flashes the wrong theme. Kept tiny and
+ * dependency-free because it's inlined as a string.
+ */
+export const THEME_SCRIPT = `(function(){try{var c=localStorage.getItem("${KEY}")||"system";var d=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})();`;
+
+function apply(choice: ThemeChoice) {
+  const dark =
+    choice === "dark" ||
+    (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const set = () => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  };
+  // Cross-fade the whole page rather than letting every element's own transition fire.
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    doc.startViewTransition(set);
+  } else {
+    set();
+  }
+}
+
+/** The theme actually showing ("light" or "dark"), kept current as it changes. */
+export function useResolvedTheme(): "light" | "dark" {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setTheme(root.dataset.theme === "dark" ? "dark" : "light");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
+}
+
+const OPTIONS: Array<{ id: ThemeChoice; label: string; Icon: typeof Sun }> = [
+  { id: "light", label: "Light", Icon: Sun },
+  { id: "dark", label: "Dark", Icon: Moon },
+  { id: "system", label: "System", Icon: Monitor },
+];
+
+/** A three-way segmented control. `compact` shows only the active option's icon, as a cycle button. */
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
+  const [choice, setChoice] = useState<ThemeChoice>("system");
+
+  useEffect(() => {
+    setChoice((localStorage.getItem(KEY) as ThemeChoice | null) ?? "system");
+  }, []);
+
+  useEffect(() => {
+    if (choice !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => apply("system");
+    media.addEventListener("change", follow);
+    return () => media.removeEventListener("change", follow);
+  }, [choice]);
+
+  const pick = (next: ThemeChoice) => {
+    setChoice(next);
+    localStorage.setItem(KEY, next);
+    apply(next);
+  };
+
+  if (compact) {
+    const index = OPTIONS.findIndex((o) => o.id === choice);
+    const current = OPTIONS[index] ?? OPTIONS[2];
+    const next = OPTIONS[(index + 1) % OPTIONS.length] ?? OPTIONS[0];
+    if (!current || !next) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => pick(next.id)}
+        title={`Theme: ${current.label}. Switch to ${next.label.toLowerCase()}.`}
+        aria-label={`Theme: ${current.label}. Switch to ${next.label.toLowerCase()}.`}
+        className="flex size-9 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,transform] hover:bg-ink/[0.06] hover:text-ink active:scale-[0.94]"
+      >
+        <current.Icon className="size-4" strokeWidth={1.8} />
+      </button>
+    );
+  }
+
+  return (
+    <fieldset className="flex rounded-lg border border-rule bg-sheet-2/60 p-0.5">
+      <legend className="sr-only">Theme</legend>
+      {OPTIONS.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={choice === id}
+          title={label}
+          onClick={() => pick(id)}
+          className={cn(
+            "flex h-7 flex-1 items-center justify-center rounded-md transition-[background-color,color,box-shadow] duration-150",
+            choice === id
+              ? "bg-sheet text-ink shadow-card ring-1 ring-rule"
+              : "text-ink-faint hover:text-ink"
+          )}
+        >
+          <Icon className="size-3.5" strokeWidth={1.9} />
+          <span className="sr-only">{label}</span>
+        </button>
+      ))}
+    </fieldset>
+  );
+}
