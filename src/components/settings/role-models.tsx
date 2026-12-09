@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { toast } from "@/components/ui/toast";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/lib/config/schema";
 import type { ProviderAvailability } from "@/lib/setup/check";
 import { api } from "@/utils/api-client";
+import { ModelPicker } from "./model-picker";
 
 type TestResult =
   | { state: "running" }
@@ -193,14 +195,14 @@ export function RoleModels({
       {draft && (
         <table className="w-full border-collapse text-left text-[14px] [&_td:last-child]:pr-5 [&_th:first-child]:pl-5">
           <thead>
-            <tr className="font-mono text-[10.5px] tracking-[0.06em] text-ink-faint uppercase">
-              <th scope="col" className="w-[26%] py-3 font-medium">
+            <tr className="text-[12px] text-ink-faint">
+              <th scope="col" className="w-[24%] py-3 font-medium">
                 Role
               </th>
-              <th scope="col" className="w-[31%] py-3 font-medium">
+              <th scope="col" className="w-[28%] py-3 font-medium">
                 Provider
               </th>
-              <th scope="col" className="w-[16%] py-3 font-medium">
+              <th scope="col" className="w-[24%] py-3 font-medium">
                 Model
               </th>
               <th scope="col" className="py-3 font-medium">
@@ -222,22 +224,18 @@ export function RoleModels({
                     </span>
                   </th>
                   <td className="py-4 pr-4">
-                    <select
-                      aria-label={`${ROLE_LABELS[role].name} provider`}
+                    <Select
+                      label={`${ROLE_LABELS[role].name} provider`}
                       value={assignment.provider}
-                      onChange={(e) => {
-                        const provider = e.target.value as ProviderId;
-                        update(role, { provider, model: DEFAULT_MODELS[provider][role] });
-                      }}
-                      className="field w-full px-2.5 py-1.5 text-[14px]"
-                    >
-                      {PROVIDERS.map((p) => (
-                        <option key={p} value={p}>
-                          {PROVIDER_LABELS[p]}
-                          {providers && !providers[p].available ? " (not ready)" : ""}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(provider) =>
+                        update(role, { provider, model: DEFAULT_MODELS[provider][role] })
+                      }
+                      options={PROVIDERS.map((p) => ({
+                        value: p,
+                        label: PROVIDER_LABELS[p],
+                        hint: providers && !providers[p].available ? "not ready" : undefined,
+                      }))}
+                    />
                     {providers && available === false && (
                       <span className="mt-1 block text-[13px] text-flag">
                         Not ready. See the setup check.
@@ -245,13 +243,12 @@ export function RoleModels({
                     )}
                   </td>
                   <td className="py-4 pr-4">
-                    <input
-                      aria-label={`${ROLE_LABELS[role].name} model`}
-                      aria-invalid={modelInvalid}
+                    <ModelPicker
+                      provider={assignment.provider}
                       value={assignment.model}
-                      onChange={(e) => update(role, { ...assignment, model: e.target.value })}
-                      spellCheck={false}
-                      className="field w-full px-2.5 py-1.5 font-mono text-[13px]"
+                      onChange={(model) => update(role, { ...assignment, model })}
+                      label={`${ROLE_LABELS[role].name} model`}
+                      invalid={modelInvalid}
                     />
                   </td>
                   <td className="py-4">

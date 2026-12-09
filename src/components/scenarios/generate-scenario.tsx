@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { type Status, StatusMark } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
@@ -200,20 +201,22 @@ export function GenerateScenario({
                   className="field px-2.5 py-1.5 text-[14px]"
                 />
               </label>
-              <label className="grid gap-1 text-[13px]">
+              <div className="grid gap-1 text-[13px]">
                 <span className="text-ink-muted">Difficulty</span>
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
+                <Select
+                  label="Difficulty"
+                  value={difficulty || "default"}
+                  onChange={(v) => setDifficulty(v === "default" ? "" : v)}
                   disabled={isRunning}
-                  className="field px-2 py-1.5 text-[14px]"
-                >
-                  <option value="">Medium (default)</option>
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
-              </label>
+                  className="[&>button]:h-[34px]"
+                  options={[
+                    { value: "default", label: "Medium (default)" },
+                    { value: "easy", label: "Easy" },
+                    { value: "medium", label: "Medium" },
+                    { value: "hard", label: "Hard" },
+                  ]}
+                />
+              </div>
             </div>
             <label className="mt-4 grid gap-1 text-[13px]">
               <span className="text-ink-muted">Theme or situation (optional)</span>

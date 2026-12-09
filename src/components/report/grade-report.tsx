@@ -1,9 +1,8 @@
 "use client";
 
-import { Bot, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/ui/pill";
+import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -626,12 +625,10 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
 
   return (
     <div>
-      <section className="brand-texture flex flex-wrap items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6 shadow-card">
+      <section className="flex flex-wrap items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6 shadow-card">
         <ScoreRing value={overall} final={grade?.overall ?? null} dim={grading} reveal={reveal} />
         <div className="min-w-[280px] flex-1">
-          <p className="font-mono text-[10.5px] tracking-[0.08em] text-ink-faint uppercase">
-            Overall score
-          </p>
+          <p className="text-[12px] text-ink-faint">Overall score</p>
           {grade?.summary ? (
             <p
               className={cn(
@@ -653,27 +650,24 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[12.5px] text-ink-muted">
             {grade && (
-              <Pill>
-                <Bot className="size-3" strokeWidth={2} />
-                <span className="font-mono">{grade.graderModel ?? "no model"}</span>
-              </Pill>
+              <span>
+                Graded by{" "}
+                <span className="font-mono text-ink">{grade.graderModel ?? "no model"}</span>
+              </span>
             )}
             {data && data.versions.length > 1 && (
-              <label className="flex items-center gap-1.5">
-                Version
-                <select
-                  value={version ?? latest ?? ""}
-                  onChange={(e) => setVersion(Number(e.target.value))}
-                  className="field h-[26px] px-1.5 font-mono text-[12px]"
-                >
-                  {data.versions.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                      {n === latest ? " (latest)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                label="Grade version"
+                value={String(version ?? latest ?? "")}
+                onChange={(v) => setVersion(Number(v))}
+                className="w-[150px] [&>button]:h-[26px] [&>button]:text-[12px]"
+                renderValue={(o) => <span className="font-mono">Version {o.value}</span>}
+                options={[...data.versions].reverse().map((n) => ({
+                  value: String(n),
+                  label: <span className="font-mono">Version {n}</span>,
+                  hint: n === latest ? "latest" : undefined,
+                }))}
+              />
             )}
             <span className="flex-1" />
             <Button
@@ -681,7 +675,6 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               busy={grading}
               disabled={!data || data.state === "not-finished"}
             >
-              {!grading && <RotateCw className="size-3.5" strokeWidth={2} />}
               Re-grade
             </Button>
           </div>
