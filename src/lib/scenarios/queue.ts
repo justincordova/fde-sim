@@ -90,6 +90,7 @@ async function work() {
 }
 
 export function enqueueValidation(id: string) {
+  if (isGenerating(id)) return;
   const s = state();
   if (s.current !== id && !s.pending.includes(id)) s.pending.push(id);
   void work();

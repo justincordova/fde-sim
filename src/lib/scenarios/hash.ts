@@ -36,3 +36,20 @@ export async function contentHash(scenarioDir: string): Promise<string> {
   }
   return hash.digest("hex");
 }
+
+/** A hash of just the authored inputs, which rebuild mode never rewrites. */
+export async function inputsHash(scenarioDir: string): Promise<string> {
+  const hash = createHash("sha256");
+  for (const rel of ["generate_data.py", "scenario.json", "solution.py"]) {
+    let content: string;
+    try {
+      content = (
+        await readFile(path.join(/*turbopackIgnore: true*/ scenarioDir, rel), "utf8")
+      ).replace(/\r\n?/g, "\n");
+    } catch {
+      content = "\u0000missing";
+    }
+    hash.update(rel).update("\u0000").update(content).update("\u0000");
+  }
+  return hash.digest("hex");
+}

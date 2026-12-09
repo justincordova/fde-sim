@@ -2,6 +2,7 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RUNNER_VERSION } from "../../../shared/runner.ts";
 
 const repo = path.resolve(__dirname, "../../..");
 let root: string;
@@ -39,7 +40,7 @@ afterAll(async () => rm(root, { recursive: true, force: true }));
 
 const passed = (hash: string) => ({
   hash,
-  runnerVersion: "1",
+  runnerVersion: RUNNER_VERSION,
   result: "passed" as const,
   mode: "strict" as const,
   errors: [],
@@ -144,5 +145,21 @@ describe("solution output parsing", () => {
 
   it("rejects output without facts", () => {
     expect(() => validate.parseSolutionFacts("hello")).toThrow(/last line/);
+  });
+});
+
+describe("seed manifest", () => {
+  it("treats a malformed manifest as no seeds in the app, but fails strict readers", async () => {
+    const manifest = path.join(root, "scenarios", "seeds.lock.json");
+    await writeFile(manifest, '{"seeds": "oops"}');
+    try {
+      expect((await store.loadSeedManifest()).size).toBe(0);
+      expect((await store.scenarioStatus("duplicate-invoice-payments")).seed).toBe("not-seed");
+      await expect(store.loadSeedManifest({ strict: true })).rejects.toBeInstanceOf(
+        store.ManifestError
+      );
+    } finally {
+      await cp(path.join(repo, "scenarios", "seeds.lock.json"), manifest);
+    }
   });
 });

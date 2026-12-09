@@ -5,11 +5,13 @@ import { z } from "zod/v4";
 import { parseCsv } from "@/lib/csv";
 import { env } from "@/lib/env";
 import { readJsonIfExists, writeJsonAtomic } from "@/lib/fs/atomic";
+import { childLogger } from "@/lib/logger";
 import { RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
 import { contentHash } from "./hash";
 import { type AnswerKey, AnswerKeySchema, type Scenario, ScenarioSchema } from "./schema";
 
 export const SEED_MANIFEST = "seeds.lock.json";
+const log = childLogger("scenarios");
 
 export function scenariosRoot(): string {
   return env.FDE_SIM_SCENARIOS_DIR;
@@ -94,11 +96,33 @@ const ManifestSchema = z.object({
   seeds: z.array(z.object({ id: z.string(), hash: z.string() })),
 });
 
-export async function loadSeedManifest(): Promise<Map<string, string>> {
-  const raw = await readJsonIfExists(path.join(scenariosRoot(), SEED_MANIFEST));
-  if (raw === null) return new Map();
-  const parsed = ManifestSchema.parse(raw);
-  return new Map(parsed.seeds.map((s) => [s.id, s.hash]));
+export class ManifestError extends Error {}
+
+/**
+ * The seed manifest. A malformed manifest throws in strict mode (the CLI and CI); the app
+ * logs it and treats every scenario as a non-seed, so the Scenarios page still loads.
+ */
+export async function loadSeedManifest(
+  options: { strict?: boolean } = {}
+): Promise<Map<string, string>> {
+  try {
+    const raw = await readJsonIfExists(path.join(scenariosRoot(), SEED_MANIFEST));
+    if (raw === null) return new Map();
+    const parsed = ManifestSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ManifestError(
+        `${SEED_MANIFEST} is invalid: ${parsed.error.issues[0]?.message ?? ""}`
+      );
+    }
+    return new Map(parsed.data.seeds.map((s) => [s.id, s.hash]));
+  } catch (error) {
+    if (options.strict) throw error;
+    log.error(
+      { err: error },
+      "couldn't read the seed manifest; treating every scenario as a non-seed"
+    );
+    return new Map();
+  }
 }
 
 // ─── App-recorded trust state ─────────────────────────────────────────────────

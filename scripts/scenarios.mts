@@ -4,7 +4,9 @@
 //       Validates scenarios (all by default). Without a flag, seeds and verified scenarios
 //       run strict mode and the rest run rebuild mode. CI passes --strict.
 //   pnpm scenarios:lock [id ...]
-//       Writes scenarios/seeds.lock.json with the current content hash of each seed.
+//       Records the current content hash of each seed in scenarios/seeds.lock.json. With no
+//       ids it re-locks only the seeds already listed; name an id to add a new seed. Every
+//       scenario locked must have passed validation for its current content.
 //   pnpm scenarios:check-lock
 //       Fails if seeds.lock.json doesn't match the seed folders.
 import { existsSync } from "node:fs";
@@ -14,8 +16,14 @@ const envFile = path.resolve(".env.local");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const { contentHash } = await import("@/lib/scenarios/hash");
-const { listScenarioIds, loadSeedManifest, scenarioDir, scenariosRoot, SEED_MANIFEST } =
-  await import("@/lib/scenarios/store");
+const {
+  listScenarioIds,
+  loadSeedManifest,
+  scenarioDir,
+  scenarioStatus,
+  scenariosRoot,
+  SEED_MANIFEST,
+} = await import("@/lib/scenarios/store");
 const { InfraUnavailable, validateScenario } = await import("@/lib/scenarios/validate");
 const { writeJsonAtomic } = await import("@/lib/fs/atomic");
 
@@ -52,8 +60,31 @@ async function validate() {
 }
 
 async function lock() {
-  const existing = await loadSeedManifest();
-  for (const id of ids) existing.set(id, await contentHash(scenarioDir(id)));
+  const existing = await loadSeedManifest({ strict: true });
+  const toLock = named.length > 0 ? named : [...existing.keys()];
+  const all = await listScenarioIds();
+  let refused = 0;
+  for (const id of toLock) {
+    if (!all.includes(id)) {
+      out(`REFUSED  ${id}: no such scenario folder`);
+      refused++;
+      continue;
+    }
+    // Validation state is keyed by content hash, so this only passes for the content being locked.
+    const status = await scenarioStatus(id, new Map());
+    if (status.validation?.result !== "passed") {
+      out(
+        `REFUSED  ${id}: its current content hasn't passed validation (run pnpm scenarios:validate ${id})`
+      );
+      refused++;
+      continue;
+    }
+    existing.set(id, status.hash);
+  }
+  if (refused > 0) {
+    process.exitCode = 1;
+    return;
+  }
   const seeds = [...existing.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, hash]) => ({ id, hash }));
@@ -62,7 +93,7 @@ async function lock() {
 }
 
 async function checkLock() {
-  const manifest = await loadSeedManifest();
+  const manifest = await loadSeedManifest({ strict: true });
   const all = await listScenarioIds();
   let bad = 0;
   for (const [id, hash] of manifest) {

@@ -4,7 +4,7 @@ import { type ExecutorClient, ExecutorError, getExecutor } from "@/lib/executor"
 import { compareOutput } from "@/lib/grading/output-compare";
 import { childLogger } from "@/lib/logger";
 import { RUNNER_VERSION, type RunOutputFile, type RunResult } from "../../../shared/runner.ts";
-import { contentHash } from "./hash";
+import { contentHash, inputsHash } from "./hash";
 import { ANSWER_KEY_VERSION, type AnswerFact, type Scenario, SolutionOutputSchema } from "./schema";
 import {
   loadAnswerKey,
@@ -24,6 +24,9 @@ export type ValidationMode = "strict" | "rebuild";
 
 /** Docker, the runner or the executor isn't available. Nothing is recorded; validation is retried later. */
 export class InfraUnavailable extends Error {}
+
+/** The scenario's files changed while it was being validated. Nothing is recorded. */
+export class ChangedDuringValidation extends Error {}
 
 /** A failure caused by the scenario itself. Collected and recorded as `failed`. */
 class ScenarioProblem extends Error {}
@@ -220,10 +223,9 @@ async function runChecks(
     for (const name of hidden.affects) {
       const honestFact = facts.find((f) => f.name === name) as AnswerFact;
       const naiveFact = naiveFacts.find((f) => f.name === name);
-      if (
-        naiveFact &&
-        Math.abs(naiveFact.value - honestFact.value) <= honestFact.tolerance + 1e-9
-      ) {
+      if (!naiveFact) {
+        errors.push(`solution.py with NAIVE=${hidden.id} didn't report ${name}`);
+      } else if (Math.abs(naiveFact.value - honestFact.value) <= honestFact.tolerance + 1e-9) {
         errors.push(`hidden fact ${hidden.id} doesn't change ${name} (both ${honestFact.value})`);
       }
     }
@@ -254,6 +256,10 @@ export async function validateScenario(
     );
   }
 
+  // Hashed before any run, so a record never covers content that wasn't the content checked.
+  const dir = scenarioDir(id);
+  const hashBefore = await contentHash(dir);
+  const inputsBefore = await inputsHash(dir);
   const errors: string[] = [];
   const runner = makeRunner(options.executor ?? getExecutor(), id);
   try {
@@ -264,8 +270,19 @@ export async function validateScenario(
     errors.push((error as Error).message);
   }
 
+  // Strict mode writes nothing, so the whole hash must be unchanged. Rebuild mode rewrites
+  // data/ and answer_key.json, so only the authored inputs must be unchanged, and the record
+  // uses the hash taken after the rebuild.
+  const hashAfter = await contentHash(dir);
+  const changed =
+    mode === "strict" ? hashAfter !== hashBefore : (await inputsHash(dir)) !== inputsBefore;
+  if (changed) {
+    throw new ChangedDuringValidation(
+      `${id} changed while it was being validated, so nothing was recorded. Validate it again.`
+    );
+  }
   const record: ValidationRecord = {
-    hash: await contentHash(scenarioDir(id)),
+    hash: hashAfter,
     runnerVersion: RUNNER_VERSION,
     result: errors.length === 0 ? "passed" : "failed",
     mode,

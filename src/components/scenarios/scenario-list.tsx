@@ -18,6 +18,7 @@ interface ScenarioItem {
   status: {
     seed: "seed" | "modified-seed" | "not-seed";
     review: "verified" | "unverified";
+    hash: string;
     playable: boolean;
     generating: boolean;
     loadError: string | null;
@@ -231,9 +232,9 @@ export function ScenarioList() {
     return () => clearInterval(timer);
   }, [busy, load]);
 
-  const act = async (path: string) => {
+  const act = async (path: string, body?: unknown) => {
     try {
-      await api(path, { method: "POST" });
+      await api(path, { method: "POST", body });
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -281,7 +282,7 @@ export function ScenarioList() {
               item={item}
               validating={validating.has(item.id)}
               onRevalidate={() => act(`/api/scenarios/${item.id}/validate`)}
-              onVerify={() => act(`/api/scenarios/${item.id}/verify`)}
+              onVerify={() => act(`/api/scenarios/${item.id}/verify`, { hash: item.status.hash })}
             />
           ))}
         </ul>

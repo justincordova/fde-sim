@@ -28,6 +28,7 @@ export const GET = jsonRoute(async () => {
         status: {
           seed: status.seed,
           review: status.review,
+          hash: status.hash,
           playable: status.playable && !isGenerating(id),
           generating: isGenerating(id),
           loadError: status.loadError,
