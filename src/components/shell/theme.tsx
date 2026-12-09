@@ -8,10 +8,10 @@ export type ThemeChoice = "light" | "dark" | "system";
 const KEY = "fde-sim:theme";
 
 /**
- * Runs in <head> before paint, so the page never flashes the wrong theme. Kept tiny and
+ * Runs in <head> before paint, so the page never flashes the wrong theme or sidebar width. Kept tiny and
  * dependency-free because it's inlined as a string.
  */
-export const THEME_SCRIPT = `(function(){try{var c=localStorage.getItem("${KEY}")||"system";var d=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var r=document.documentElement;var c=localStorage.getItem("${KEY}")||"system";var d=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);r.dataset.theme=d?"dark":"light";var s=JSON.parse(localStorage.getItem("fde-sim:sidebar")||"{}");if(s.width)r.style.setProperty("--sidebar-w",s.width+"px");if(s.collapsed)r.dataset.sidebar="collapsed";if(s.sessionExpanded)r.dataset.sidebarSession="expanded"}catch(e){}})();`;
 
 function apply(choice: ThemeChoice) {
   const dark =

@@ -251,34 +251,79 @@
   }
 }
 
-/* Inside a live session, and on narrow screens, the sidebar narrows to an icon rail. Unlayered,
-   so it beats utilities. */
-body:has([data-wide-page]) .sidebar {
+/*
+ * Sidebar width and folding. The width is a variable set by dragging; folding turns it into an
+ * icon rail. Outside a session it follows the user's choice (data-sidebar); inside a live session
+ * it folds unless the user opened it there (data-sidebar-session). Narrow screens always fold.
+ * Unlayered, so these beat utilities.
+ */
+.sidebar {
+  width: var(--sidebar-w, 240px);
+  transition: width 220ms var(--ease-out);
+}
+html[data-resizing] .sidebar {
+  transition: none;
+}
+:is(
+    html[data-sidebar="collapsed"] body:not(:has([data-wide-page])),
+    html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
+  )
+  .sidebar {
   width: 64px;
-}
-body:has([data-wide-page]) .sidebar .sidebar-label {
-  display: none;
-}
-body:has([data-wide-page]) .sidebar .sidebar-compact {
-  display: block;
-}
-body:has([data-wide-page]) .sidebar :is(.sidebar-link, .sidebar-brand, .sidebar-footer) {
-  justify-content: center;
-  padding-inline: 0;
 }
 @media (max-width: 900px) {
   .sidebar {
     width: 64px;
   }
+}
+/* What shows in each state. */
+:is(
+    html[data-sidebar="collapsed"] body:not(:has([data-wide-page])),
+    html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
+  )
+  .sidebar
+  :is(.sidebar-label),
+.sidebar-rail-only {
+  display: none;
+}
+:is(
+    html[data-sidebar="collapsed"] body:not(:has([data-wide-page])),
+    html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
+  )
+  .sidebar
+  .sidebar-rail-only {
+  display: flex;
+}
+:is(
+    html[data-sidebar="collapsed"] body:not(:has([data-wide-page])),
+    html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
+  )
+  .sidebar
+  :is(.sidebar-link, .sidebar-brand, .sidebar-footer) {
+  justify-content: center;
+  padding-inline: 0;
+}
+:is(
+    html[data-sidebar="collapsed"] body:not(:has([data-wide-page])),
+    html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
+  )
+  .sidebar
+  .sidebar-footer {
+  flex-direction: column;
+}
+@media (max-width: 900px) {
   .sidebar .sidebar-label {
     display: none;
   }
-  .sidebar .sidebar-compact {
-    display: block;
+  .sidebar .sidebar-rail-only {
+    display: flex;
   }
   .sidebar :is(.sidebar-link, .sidebar-brand, .sidebar-footer) {
     justify-content: center;
     padding-inline: 0;
+  }
+  .sidebar .sidebar-footer {
+    flex-direction: column;
   }
 }
 
@@ -305,20 +350,6 @@ body:has([data-wide-page]) .toaster {
     background: none;
     color: var(--ink-muted);
   }
-}
-
-/* Faint dot grid with a green wash: identity surfaces only (dashboard hero, report score). */
-.brand-texture {
-  background-image:
-    radial-gradient(
-      ellipse 70% 90% at 0% 0%,
-      color-mix(in srgb, var(--ledger) 10%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px);
-  background-size:
-    100% 100%,
-    18px 18px;
 }
 
 /* Theme switches cross-fade instead of every transition firing at once. */
