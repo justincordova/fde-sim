@@ -64,11 +64,17 @@ export interface ClaimContext {
   plan: string;
 }
 
-const APPROX_WORDS =
-  /(?:\b(?:about|around|roughly|nearly|approximately|approx\.?|almost|close to)\b|~|≈)/i;
-const MAGNITUDE = /\d(?:\.\d+)?\s*(?:k|m|mm|bn|b|thousand|million|billion)\b/i;
+/** An approximation word or sign right before a number ("about 4,800", "~$4.2M"). */
+const APPROX_BEFORE =
+  /(?:\b(?:about|around|roughly|nearly|approximately|approx\.?|almost|close to)|~|≈)\s*$/i;
+/** Dates are removed before numbers are read, so "2026-07-01" isn't 2026, 7 and 1. */
+const DATE = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+/**
+ * A number standing on its own: not glued to letters, digits or joiners, so IDs ("L8", "Q3",
+ * "E2043"), ordinals ("3rd") and the second half of ranges ("10-15") aren't read as numbers.
+ */
 const NUMBER_TOKEN =
-  /[-−]?\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:k|mm|m|bn|b|thousand|million|billion)\b)?/gi;
+  /(?<![\p{L}\p{N}_.:/-])[-−]?\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:k|mm|m|bn|b|thousand|million|billion)\b)?(?![\p{L}\p{N}_:])/giu;
 const MULTIPLIERS: Record<string, number> = {
   k: 1e3,
   thousand: 1e3,
@@ -84,12 +90,15 @@ export interface NumberToken {
   value: number;
   decimals: number;
   magnitude: boolean;
+  /** Where the token starts in the text. */
+  index: number;
 }
 
 /** Every number written in a text, with magnitude suffixes applied ("$4.2M" is 4,200,000). */
 export function extractNumbers(text: string): NumberToken[] {
   const tokens: NumberToken[] = [];
-  for (const match of text.matchAll(NUMBER_TOKEN)) {
+  const withoutDates = text.replace(DATE, (d) => " ".repeat(d.length));
+  for (const match of withoutDates.matchAll(NUMBER_TOKEN)) {
     const raw = match[0];
     const suffix = raw.match(/[a-z]+$/i)?.[0]?.toLowerCase() ?? "";
     const numeric = raw
@@ -99,7 +108,12 @@ export function extractNumbers(text: string): NumberToken[] {
     const n = Number(numeric);
     if (!Number.isFinite(n) || numeric === "" || numeric === "-") continue;
     const decimals = numeric.includes(".") ? (numeric.split(".")[1]?.length ?? 0) : 0;
-    tokens.push({ value: n * (MULTIPLIERS[suffix] ?? 1), decimals, magnitude: suffix !== "" });
+    tokens.push({
+      value: n * (MULTIPLIERS[suffix] ?? 1),
+      decimals,
+      magnitude: suffix !== "",
+      index: match.index ?? 0,
+    });
   }
   return tokens;
 }
@@ -123,22 +137,29 @@ function roundToPlace(value: number, place: number): number {
   return Math.round(value / place) * place;
 }
 
-/** How the claim was written: decimal places, and whether it signals an estimate. */
-export function claimForm(claim: NumberClaim): { decimals: number; estimate: boolean } {
-  const tokens = extractNumbers(claim.quote);
-  const closest = tokens.sort(
-    (a, b) =>
-      Math.abs(Math.abs(a.value) - Math.abs(claim.value)) -
-      Math.abs(Math.abs(b.value) - Math.abs(claim.value))
-  )[0];
+export interface ClaimForm {
+  decimals: number;
+  estimate: boolean;
+  /** The claimed value is actually written in the quote. */
+  inQuote: boolean;
+}
+
+/**
+ * How the claim was written, read from the quote by code: decimal places, and whether the
+ * number itself signals an estimate (its own magnitude suffix, or an approximation word right
+ * before it). The model's `precision` never loosens this, and an estimate sign on another
+ * number in the same quote doesn't count.
+ */
+export function claimForm(claim: NumberClaim): ClaimForm {
+  const target = Math.abs(claim.value);
+  const token = extractNumbers(claim.quote).find((t) => near(Math.abs(t.value), target));
   const decimalsOfValue = String(claim.value).split(".")[1]?.length ?? 0;
+  if (!token) return { decimals: decimalsOfValue, estimate: false, inQuote: false };
+  const before = claim.quote.slice(Math.max(0, token.index - 24), token.index);
   return {
-    decimals: closest && !closest.magnitude ? closest.decimals : decimalsOfValue,
-    estimate:
-      claim.precision !== "exact" ||
-      APPROX_WORDS.test(claim.quote) ||
-      MAGNITUDE.test(claim.quote) ||
-      Boolean(closest?.magnitude),
+    decimals: token.magnitude ? decimalsOfValue : token.decimals,
+    estimate: token.magnitude || APPROX_BEFORE.test(before),
+    inQuote: true,
   };
 }
 
@@ -171,7 +192,7 @@ export function unitFactor(claim: ClaimUnit, fact: FactUnit): number | null {
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
-function matchesFact(claim: NumberClaim, fact: FactLike, form: ReturnType<typeof claimForm>) {
+function matchesFact(claim: NumberClaim, fact: FactLike, form: ClaimForm) {
   const factor = unitFactor(claim.unit, fact.unit);
   if (factor === null) return false;
   return valueMatches(claim.value, fact.value * factor, form, fact.tolerance * factor);
@@ -246,14 +267,23 @@ export function checkClaims(claims: NumberClaim[], ctx: ClaimContext): CheckedCl
         explanation: `Mapped to ${mapped.name}, but that's in ${mapped.unit} and this is in ${claim.unit}, so it isn't checked.`,
       };
     }
-    return wrongOrUnverified(base, ctx, `${mapped.name} is ${fmt(expected)}.`);
+    return wrongOrUnverified(base, ctx, `${mapped.name} is ${fmt(expected)}.`, {
+      unitsEqual: claim.unit === mapped.unit,
+      inQuote: form.inQuote,
+    });
   });
 }
 
+/**
+ * A wrong number. It only counts against note accuracy (and triggers the cap) when code can
+ * confirm it: a note claim, quoted word for word, with the value written in the quote, in
+ * exactly the mapped fact's unit.
+ */
 function wrongOrUnverified(
   claim: Omit<CheckedClaim, "status" | "explanation">,
   ctx: ClaimContext,
-  why: string
+  why: string,
+  checks: { unitsEqual: boolean; inQuote: boolean }
 ): CheckedClaim {
   if (claim.source === "plan") {
     return {
@@ -263,11 +293,20 @@ function wrongOrUnverified(
       explanation: `${why} Plan numbers can be early estimates, so this doesn't count against you.`,
     };
   }
-  if (!squash(ctx.note).includes(squash(claim.quote))) {
+  const quote = squash(claim.quote);
+  const problem =
+    quote === "" || !squash(ctx.note).includes(quote)
+      ? "The quote isn't word for word in the note"
+      : !checks.inQuote
+        ? "The number isn't written in the quote"
+        : !checks.unitsEqual
+          ? "Its unit doesn't exactly match the fact's"
+          : null;
+  if (problem) {
     return {
       ...claim,
       status: "unverified-mapping",
-      explanation: `${why} The quote isn't word for word in the note, so this can't lower the score.`,
+      explanation: `${why} ${problem}, so this can't lower the score.`,
     };
   }
   return { ...claim, status: "wrong", counts: true, explanation: why };
@@ -296,10 +335,12 @@ export function applyAssistantRulings(
     if (!ruling.sameQuantity) {
       return { ...claim, status: "different-quantity", explanation: ruling.explanation };
     }
+    const fact = ctx.facts.find((f) => f.name === claim.factId);
     return wrongOrUnverified(
       claim,
       ctx,
-      `Taken from the data assistant, whose code got ${claim.factId} wrong (the answer key says ${fmt(claim.expected ?? 0)}). ${ruling.explanation}`
+      `Taken from the data assistant, whose code got ${claim.factId} wrong (the answer key says ${fmt(claim.expected ?? 0)}). ${ruling.explanation}`,
+      { unitsEqual: fact?.unit === claim.unit, inQuote: claimForm(claim).inQuote }
     );
   });
 }

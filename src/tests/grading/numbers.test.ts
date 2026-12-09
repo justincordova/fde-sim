@@ -68,14 +68,36 @@ describe("valueMatches", () => {
 
 describe("extractNumbers and claimForm", () => {
   it("applies magnitude suffixes and counts written decimals", () => {
-    expect(extractNumbers("about $4.2M across 4,812 invoices, 12.40%")).toEqual([
+    const tokens = extractNumbers("about $4.2M across 4,812 invoices, 12.40%");
+    expect(
+      tokens.map(({ value, decimals, magnitude }) => ({ value, decimals, magnitude }))
+    ).toEqual([
       { value: 4_200_000, decimals: 1, magnitude: true },
       { value: 4812, decimals: 0, magnitude: false },
       { value: 12.4, decimals: 2, magnitude: false },
     ]);
   });
 
-  it("detects estimate signals in the quote even if the model said exact", () => {
+  it("ignores dates, IDs, ordinals and the second half of ranges", () => {
+    const values = (text: string) => extractNumbers(text).map((t) => t.value);
+    expect(values("paid on 2026-07-01 and 07/15/2026")).toEqual([]);
+    expect(values("Q3 spend for L8 staff and vendor E2043")).toEqual([]);
+    expect(values("the 3rd run found 10-15 issues")).toEqual([10]);
+    expect(values("at 10:30 we found 37 groups.")).toEqual([37]);
+    expect(values("down -2,122.92 net")).toEqual([-2122.92]);
+  });
+
+  it("takes an estimate signal only from the claimed number itself", () => {
+    const quote = "10 duplicate payments (~$4.2M)";
+    expect(claimForm(claim({ quote, value: 10 })).estimate).toBe(false);
+    expect(claimForm(claim({ quote, value: 4.2e6, unit: "usd" })).estimate).toBe(true);
+    // The model saying "approximate" doesn't loosen a bare number.
+    expect(
+      claimForm(claim({ quote: "4,800 invoices", value: 4800, precision: "approximate" })).estimate
+    ).toBe(false);
+  });
+
+  it("detects estimate signals right before the number", () => {
     expect(claimForm(claim({ quote: "roughly 4,800 invoices", value: 4800 })).estimate).toBe(true);
     expect(claimForm(claim({ quote: "~4,800 invoices", value: 4800 })).estimate).toBe(true);
     expect(
@@ -146,6 +168,29 @@ describe("checkClaims", () => {
       { ...ctx(""), plan: "Expect 10 duplicate payments." }
     );
     expect(c).toMatchObject({ status: "wrong", counts: false });
+  });
+
+  it("doesn't cap when the claimed value isn't written in the quote, or the unit isn't exact", () => {
+    const note = "We found 14 duplicate payments, and 0.12 of them were voided.";
+    const [misread, ratio] = checkClaims(
+      [
+        claim({ quote: "14 duplicate payments", value: 41, factId: "duplicate_payment_count" }),
+        claim({
+          quote: "0.12 of them were voided",
+          value: 0.12,
+          unit: "percent",
+          factId: "void_share",
+        }),
+      ],
+      ctx(note)
+    );
+    expect(misread).toMatchObject({ status: "unverified-mapping", counts: false });
+    expect(ratio).toMatchObject({ status: "unverified-mapping", counts: false });
+    const [empty] = checkClaims(
+      [claim({ quote: "", value: 10, factId: "duplicate_payment_count" })],
+      ctx(note)
+    );
+    expect(empty?.counts).toBe(false);
   });
 
   it("doesn't cap on a quote that isn't word for word in the note", () => {

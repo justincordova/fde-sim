@@ -7,7 +7,7 @@ import {
   loadSession,
   withSessionLock,
 } from "@/lib/sessions/store";
-import { isGrading, readGrade } from "./service";
+import { ensureGraded, gradingFailure, isGrading, readGrade } from "./service";
 import { type GradeSummary, summarizeGrade } from "./types";
 
 const log = childLogger("history");
@@ -21,6 +21,8 @@ export interface HistoryItem {
   state: Session["state"];
   timersEnabled: boolean;
   grading: boolean;
+  /** Why the last grading run crashed (not an AI failure, which saves an incomplete grade). */
+  gradingError: string | null;
   grade: GradeSummary | null;
 }
 
@@ -30,6 +32,8 @@ export async function listHistory(): Promise<HistoryItem[]> {
   for (const id of await listSessionIds()) {
     try {
       const session = await withSessionLock(id, () => loadSession(id));
+      // A session finalized just now by loadSession (its deadline passed) gets graded too.
+      await ensureGraded(session);
       const scenario = await loadScenarioSnapshot(id);
       const grade = await readGrade(id);
       items.push({
@@ -41,6 +45,7 @@ export async function listHistory(): Promise<HistoryItem[]> {
         state: session.state,
         timersEnabled: session.timers.enabled,
         grading: isGrading(id),
+        gradingError: gradingFailure(id),
         grade: grade ? summarizeGrade(grade) : null,
       });
     } catch (error) {

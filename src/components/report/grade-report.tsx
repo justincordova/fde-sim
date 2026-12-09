@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ClaimStatus } from "@/lib/grading/numbers";
 import { type DimensionScore, DIMENSION_LABELS as LABELS } from "@/lib/grading/score";
@@ -267,13 +267,15 @@ function Injections({ grade }: { grade: Grade }) {
                     Evidence
                   </summary>
                   <ul className="mt-1 grid gap-0.5 text-[12.5px]">
-                    {j.evidence.correct.map((e) => (
-                      <li key={`c-${e}`} className="text-ledger">
+                    {j.evidence.correct.map((e, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: evidence lines can repeat
+                      <li key={`c-${i}`} className="text-ledger">
                         ✓ {e}
                       </li>
                     ))}
-                    {j.evidence.naive.map((e) => (
-                      <li key={`n-${e}`} className="text-stop">
+                    {j.evidence.naive.map((e, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: evidence lines can repeat
+                      <li key={`n-${i}`} className="text-stop">
                         ✕ {e}
                       </li>
                     ))}
@@ -397,14 +399,19 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
   const [data, setData] = useState<GradeResponse | null>(null);
   const [version, setVersion] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Responses can arrive out of order (a poll answered after a re-grade): only the newest applies.
+  const seq = useRef(0);
 
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     try {
       const query = version === null ? "" : `?n=${version}`;
-      setData(await api<GradeResponse>(`/api/sessions/${sessionId}/grade${query}`));
+      const next = await api<GradeResponse>(`/api/sessions/${sessionId}/grade${query}`);
+      if (mine !== seq.current) return;
+      setData(next);
       setError(null);
     } catch (err) {
-      setError((err as Error).message);
+      if (mine === seq.current) setError((err as Error).message);
     }
   }, [sessionId, version]);
 
@@ -420,11 +427,14 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
   }, [grading, load]);
 
   const regrade = async () => {
+    const mine = ++seq.current;
     try {
+      const next = await api<GradeResponse>(`/api/sessions/${sessionId}/grade`, { method: "POST" });
+      if (mine !== seq.current) return;
       setVersion(null);
-      setData(await api<GradeResponse>(`/api/sessions/${sessionId}/grade`, { method: "POST" }));
+      setData(next);
     } catch (err) {
-      setError((err as Error).message);
+      if (mine === seq.current) setError((err as Error).message);
     }
   };
 

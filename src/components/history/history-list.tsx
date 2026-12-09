@@ -195,6 +195,14 @@ export function HistoryList() {
                 <td className="py-2.5 pr-4 text-right">
                   {item.grading ? (
                     <span className="text-[12.5px] text-ink-faint">Grading…</span>
+                  ) : item.gradingError && !item.grade ? (
+                    <Link
+                      href={`/sessions/${item.id}`}
+                      title={item.gradingError}
+                      className="text-[12.5px] text-stop underline underline-offset-2"
+                    >
+                      Grading failed, re-grade
+                    </Link>
                   ) : item.grade?.status === "incomplete" ? (
                     <Link
                       href={`/sessions/${item.id}`}

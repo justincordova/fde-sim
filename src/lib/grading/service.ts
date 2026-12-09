@@ -132,7 +132,8 @@ function claimContext(
   const clientText = [
     scenario.brief,
     ...disclosed.map((f) => f.content),
-    ...logs.client.filter((e) => e.role === "client").map((e) => e.text),
+    // Late replies don't count, so they can't make a number client-sourced.
+    ...logs.client.filter((e) => e.role === "client" && !e.late).map((e) => e.text),
   ].join("\n");
   return {
     facts: key.facts,
@@ -140,7 +141,7 @@ function claimContext(
     // Injected answers are excluded: only honest results the user saw count as a source.
     assistantResults: logs.assistant.flatMap((e, index) => {
       const value = scalarOf(e.envelope);
-      return !e.injected && value !== null ? [{ index, value }] : [];
+      return !e.injected && !e.late && value !== null ? [{ index, value }] : [];
     }),
     note: session.deliverables.note.text,
     plan: session.deliverables.plan.text,
@@ -202,7 +203,7 @@ function evidenceSources(logs: Logs, session: Session, claims: NumberClaim[]): E
   return {
     answers: logs.assistant.flatMap((e, index) => {
       const value = scalarOf(e.envelope);
-      return value === null ? [] : [{ index, value }];
+      return value === null || e.late ? [] : [{ index, value }];
     }),
     claims,
     userTexts,
@@ -336,6 +337,9 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
   const code = reviewed.runN === null ? finalCode : await readRunCode(sessionId, reviewed.runN);
   const laterEdits = code === finalCode ? null : lineDiff(code, finalCode);
   let laterNote = "";
+  if (code !== finalCode && laterEdits === null) {
+    laterNote = " The editor changed after that run; the code is too large to show the difference.";
+  }
   if (laterEdits) {
     let ranIn: number | null = null;
     for (const r of logs.runs) {
