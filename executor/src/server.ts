@@ -12,6 +12,7 @@ const PORT = Number(process.env.FDE_SIM_EXECUTOR_PORT ?? 3100);
 const config = {
   execRoot: process.env.FDE_SIM_EXEC_ROOT ?? "/exec",
   scenariosRoot: process.env.FDE_SIM_SCENARIOS_DIR ?? "/scenarios",
+  localScenariosRoot: process.env.FDE_SIM_LOCAL_SCENARIOS_DIR ?? "/scenarios.local",
 };
 const SECRET_FILE = process.env.FDE_SIM_SECRET_FILE ?? "/secret/executor-secret";
 const MAX_BODY_BYTES = 1024 * 1024;

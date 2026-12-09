@@ -7,6 +7,7 @@ import {
   readScenarioData,
   readScenarioFile,
   readToolCases,
+  resolveScenarioRoot,
   ScenarioFileError,
 } from "../../../executor/src/scenario-files.ts";
 
@@ -101,5 +102,24 @@ describe("readToolCases", () => {
     await expect(readToolCases(root, "good", "all")).rejects.toThrow(/needs rows for rows/);
     await write({ ...tool, name: "os.system" });
     await expect(readToolCases(root, "good", "all")).rejects.toThrow(/Python name/);
+  });
+});
+
+describe("scenario roots", () => {
+  it("prefers the first root that has the scenario, then falls back to the first", async () => {
+    const local = await mkdtemp(path.join(os.tmpdir(), "fde-local-"));
+    try {
+      await mkdir(path.join(local, "good"));
+      await mkdir(path.join(local, "private-one"));
+      await symlink(path.join(root, "good"), path.join(local, "linked"));
+      const roots = [root, local, path.join(outside, "missing")];
+      expect(await resolveScenarioRoot(roots, "good")).toBe(root);
+      expect(await resolveScenarioRoot(roots, "private-one")).toBe(local);
+      expect(await resolveScenarioRoot(roots, "linked")).toBe(root);
+      expect(await resolveScenarioRoot(roots, "nowhere")).toBe(root);
+      await expect(resolveScenarioRoot(roots, "../good")).rejects.toThrow(ScenarioFileError);
+    } finally {
+      await rm(local, { recursive: true, force: true });
+    }
   });
 });

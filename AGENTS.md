@@ -9,6 +9,7 @@ A local practice simulator for AI-assisted Forward Deployed Engineer interviews.
 - `shared/`: code shared by the app and the executor
 - `docker/`: Dockerfiles, the app entrypoint, and the runner's Python wrappers
 - `scenarios/`: practice scenarios, plus the seed manifest
+- `scenarios.local/`: private scenarios (git-ignored, may be missing), loaded next to `scenarios/`
 - `scripts/`: scenario tooling
 - `data/`: local state (git-ignored)
 - `docs/`: spec
@@ -22,7 +23,7 @@ docker compose up --build  # the full stack, as users run it
 
 pnpm test                # unit tests (Vitest, project "unit")
 pnpm test:integration    # real-Docker tests; needs pnpm dev:executor
-pnpm scenarios:validate [--strict|--rebuild] [id...]
+pnpm scenarios:validate [--strict|--rebuild] [--repo|--local] [id...]   # all folders by default
 pnpm scenarios:lock [id...]      # re-lock listed seeds; name an id to add one (must have passed validation)
 pnpm scenarios:check-lock
 ```
@@ -46,6 +47,7 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - **Hidden information never reaches the browser.** Pages and `/api` responses use public views (`toPublicScenario`, the session public view). Hidden facts, answer keys, rubric details, qualified-but-undisclosed facts and injected-error values stay server-side, and tests check this. The one exception is the grade report: `/api/sessions/[id]/grade` serves it only once the session is finished or abandoned, and it includes the hidden facts and answer key for the debrief.
 - **Grading: the model judges, code decides.** `src/lib/grading/` keeps the rules pure and unit-tested: `snapshot.ts` (which run is graded), `numbers.ts` (whether a number is right), `score.ts` (the code-set `hidden_tests` dimension, caps, overall). The grader model only extracts and maps number claims, rules on assistant-sourced numbers, and gives 1–5 scores. Never let a model output decide right/wrong or bypass a cap. If the AI review fails, save an `incomplete` grade, never throw.
 - **Trust state belongs to the app.** Validation and "verified" are recorded in `data/state/` against a scenario's content hash and the runner version. Seeds are identified by `scenarios/seeds.lock.json`. Editing any hashed scenario file resets trust.
+- **Local scenarios** live in `scenarios.local/<id>/` (same format as seeds, git-ignored) and are merged into the scenario list by `listScenarioIds`; `scenarioDir`/`scenarioSource` resolve an id to its folder. On an id clash the `scenarios/` copy wins and the local one is ignored (logged once). Local scenarios are never seeds (`scenarios:lock` refuses them), count as verified (the user wrote them), so they validate in strict mode and play once that passes, and show a "Local" tag. To author one, write the four input files and run `pnpm scenarios:validate --rebuild <id>` to produce `data/` and `answer_key.json`, then validate it again without the flag. The executor mounts the folder read-only at `/scenarios.local` and looks ids up in `/scenarios` first (`resolveScenarioRoot`). The default path is `scenarios.local` next to `FDE_SIM_SCENARIOS_DIR`; override with `FDE_SIM_LOCAL_SCENARIOS_DIR` (both app and executor).
 - **AI calls go through `chat`/`chatJson` in `src/lib/providers`.** Structured output is a Zod schema converted to a strict JSON schema: every property required, optional ones nullable. CLIs get an allowlisted environment (`cli-env.ts`) so API keys never reach them.
 - **Mutable process state lives on `globalThis`** (launch token, adapter cache, validation queue, session locks), so route handlers share it and it survives dev hot reloads.
 
@@ -75,6 +77,7 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - `path.join` on a runtime data path that Next can't resolve statically traces the whole repo into the build. Mark it `/*turbopackIgnore: true*/` (see `sessions/store.ts`).
 - Grading starts by itself when a session ends (`ensureGraded` in the session GET, transition and grade routes), in the background on `globalThis`, because it can take minutes with a CLI. Grades are versioned files (`grades/<n>.json` + `.md`); re-grading adds a version and never overwrites one.
 - Unreliable mode: in `assistant.jsonl`, `code`, `explanation` and `envelope` are always what the user saw. When an error was injected, the honest versions are in `honestCode`/`honestExplanation`/`honestEnvelope`, and the assistant model's history uses those, so a re-check gets the honest answer. The injection rules are pure, in `src/lib/sessions/unreliable.ts`. Never add `injected`, `honest*` or `naive*` fields to the public session view.
+- Compose bind-mounts `./scenarios.local`. `pnpm dev:executor` creates it first; for `docker compose up`, run `mkdir -p scenarios.local` once, or Docker creates it owned by root on Linux. A missing folder is fine for the app and executor.
 - The scenario generator (`src/lib/scenarios/generator.ts`) writes straight into `scenarios/<id>/`, because the executor reads scenarios from its read-only mount of that folder. It marks the id as generating so the background validation queue skips it. Integration tests that generate use a `zz-` id and delete the folder afterwards.
 - Session ids are a timestamp to the second plus the scenario id. Always get one from `allocateSessionId`, which adds a suffix on collision, and `createSessionFiles` refuses an existing folder.
 - Number claims: right/wrong is decided only from the quote text. Estimate signals come from the claimed number's own suffix or an approximation word right before it, never from the model's `precision`. `extractNumbers` skips dates, IDs (`L8`, `Q3`) and range halves, and a wrong note number only triggers the cap when its value is written in a verbatim quote in exactly the fact's unit.

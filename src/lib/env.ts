@@ -16,6 +16,8 @@ const envSchema = z.object({
   FDE_SIM_EXECUTOR_SECRET: optionalString,
   FDE_SIM_DATA_DIR: z.string().default("data"),
   FDE_SIM_SCENARIOS_DIR: z.string().default("scenarios"),
+  /** Private, git-ignored scenarios. Defaults to `scenarios.local` next to the scenarios folder. */
+  FDE_SIM_LOCAL_SCENARIOS_DIR: optionalString,
   FDE_SIM_UID_SOURCE: optionalString,
   FDE_SIM_RUNTIME_UID: optionalString,
   ANTHROPIC_API_KEY: optionalString,
@@ -32,10 +34,15 @@ function parseEnv() {
     process.exit(1);
   }
 
+  const scenariosDir = path.resolve(result.data.FDE_SIM_SCENARIOS_DIR);
   return {
     ...result.data,
     FDE_SIM_DATA_DIR: path.resolve(result.data.FDE_SIM_DATA_DIR),
-    FDE_SIM_SCENARIOS_DIR: path.resolve(result.data.FDE_SIM_SCENARIOS_DIR),
+    FDE_SIM_SCENARIOS_DIR: scenariosDir,
+    FDE_SIM_LOCAL_SCENARIOS_DIR: path.resolve(
+      /*turbopackIgnore: true*/ result.data.FDE_SIM_LOCAL_SCENARIOS_DIR ??
+        path.join(path.dirname(scenariosDir), "scenarios.local")
+    ),
   };
 }
 

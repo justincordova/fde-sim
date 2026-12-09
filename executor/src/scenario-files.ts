@@ -6,6 +6,25 @@ import { DATA_FILE_RE, LIMITS, SCENARIO_ID_RE } from "../../shared/runner.ts";
 export class ScenarioFileError extends Error {}
 
 /**
+ * The root holding a scenario: the first whose `<root>/<id>` is a real folder (not a symlink).
+ * Roots are in priority order (the repo's scenarios, then scenarios.local), matching the app.
+ * Falls back to the first root, so a missing scenario reports a normal "missing" error.
+ */
+export async function resolveScenarioRoot(roots: string[], scenarioId: string): Promise<string> {
+  if (!SCENARIO_ID_RE.test(scenarioId)) throw new ScenarioFileError("invalid scenario id");
+  for (const root of roots) {
+    try {
+      if ((await lstat(path.join(root, scenarioId))).isDirectory()) return root;
+    } catch {
+      // Not in this root (or the root doesn't exist): try the next one.
+    }
+  }
+  const first = roots[0];
+  if (first === undefined) throw new ScenarioFileError("no scenario folders are configured");
+  return first;
+}
+
+/**
  * Checks every path component below the scenarios root with lstat: each folder must be
  * a real folder and the leaf a regular file, never a symlink or device. The resolved real
  * path must also stay inside the scenario folder.
