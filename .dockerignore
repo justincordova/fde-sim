@@ -16,6 +16,7 @@ next-env.d.ts
 docs/
 data/
 scenarios/
+scenarios.local/
 *.md
 .pnpm-debug.log*
 npm-debug.log*

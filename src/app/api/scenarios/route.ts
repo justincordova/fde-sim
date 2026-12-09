@@ -26,6 +26,7 @@ export const GET = jsonRoute(async () => {
         persona: scenario?.persona ?? null,
         timers: scenario?.timers ?? null,
         status: {
+          local: status.local,
           seed: status.seed,
           review: status.review,
           hash: status.hash,

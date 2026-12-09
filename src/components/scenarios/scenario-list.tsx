@@ -22,6 +22,7 @@ interface ScenarioItem {
   persona: { name: string; title: string; company: string } | null;
   timers: { part1Minutes: number; part2Minutes: number } | null;
   status: {
+    local: boolean;
     seed: "seed" | "modified-seed" | "not-seed";
     review: "verified" | "unverified";
     hash: string;
@@ -107,6 +108,7 @@ function ScenarioRow({
           </Pill>
         )}
         {item.domain && <Pill>{item.domain}</Pill>}
+        {item.status.local && <Pill>Local</Pill>}
         <span className="flex-1" />
         <Pill tone={tone} dot live={busyStatus}>
           {busyStatus ? <Shimmer className="text-[11.5px]">{text}</Shimmer> : text}

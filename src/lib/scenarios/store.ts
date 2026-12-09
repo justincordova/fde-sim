@@ -1,4 +1,5 @@
 import "server-only";
+import { lstatSync } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
@@ -18,18 +19,56 @@ export function scenariosRoot(): string {
   return env.FDE_SIM_SCENARIOS_DIR;
 }
 
-export function scenarioDir(id: string): string {
-  if (!SCENARIO_ID_RE.test(id)) throw new Error(`invalid scenario id: ${id}`);
-  return path.join(scenariosRoot(), id);
+/** Private scenarios (git-ignored), loaded next to the repo's. The folder may not exist. */
+export function localScenariosRoot(): string {
+  return env.FDE_SIM_LOCAL_SCENARIOS_DIR;
 }
 
-/** Scenario folders: real directories (not symlinks) with a valid id. */
+export type ScenarioSource = "repo" | "local";
+
+function isRealDir(dir: string): boolean {
+  try {
+    return lstatSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where a scenario lives. The repo's folder wins when both have the id, so a local scenario
+ * can never shadow a seed. Ids found in neither resolve to the repo (where new ones are written).
+ */
+export function scenarioSource(id: string): ScenarioSource {
+  if (!SCENARIO_ID_RE.test(id)) throw new Error(`invalid scenario id: ${id}`);
+  if (isRealDir(path.join(/*turbopackIgnore: true*/ scenariosRoot(), id))) return "repo";
+  return isRealDir(path.join(/*turbopackIgnore: true*/ localScenariosRoot(), id))
+    ? "local"
+    : "repo";
+}
+
+export function scenarioDir(id: string): string {
+  const root = scenarioSource(id) === "local" ? localScenariosRoot() : scenariosRoot();
+  return path.join(/*turbopackIgnore: true*/ root, id);
+}
+
+async function scenarioIdsIn(root: string): Promise<string[]> {
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  return entries.filter((e) => e.isDirectory() && SCENARIO_ID_RE.test(e.name)).map((e) => e.name);
+}
+
+const warned = globalThis as unknown as { fdeSimShadowedLocal?: Set<string> };
+
+/** Scenario folders from both roots: real directories (not symlinks) with a valid id. */
 export async function listScenarioIds(): Promise<string[]> {
-  const entries = await readdir(scenariosRoot(), { withFileTypes: true }).catch(() => []);
-  return entries
-    .filter((e) => e.isDirectory() && SCENARIO_ID_RE.test(e.name))
-    .map((e) => e.name)
-    .sort();
+  const repo = await scenarioIdsIn(scenariosRoot());
+  const local = await scenarioIdsIn(localScenariosRoot());
+  warned.fdeSimShadowedLocal ??= new Set();
+  for (const id of local.filter((x) => repo.includes(x))) {
+    if (warned.fdeSimShadowedLocal.has(id)) continue;
+    warned.fdeSimShadowedLocal.add(id);
+    log.warn({ scenario: id }, "a local scenario has the same id as a repo scenario; ignoring it");
+  }
+  return [...new Set([...repo, ...local])].sort();
 }
 
 export class ScenarioLoadError extends Error {}
@@ -175,6 +214,8 @@ export type SeedStatus = "seed" | "modified-seed" | "not-seed";
 
 export interface ScenarioStatus {
   id: string;
+  /** From scenarios.local/: never a seed, and trusted like one because the user wrote it. */
+  local: boolean;
   hash: string;
   seed: SeedStatus;
   review: "verified" | "unverified";
@@ -189,12 +230,14 @@ export async function scenarioStatus(
   manifest?: Map<string, string>
 ): Promise<ScenarioStatus> {
   const seeds = manifest ?? (await loadSeedManifest());
+  const local = scenarioSource(id) === "local";
   const hash = await contentHash(scenarioDir(id));
   const state = await loadState(id);
-  const seedHash = seeds.get(id);
+  const seedHash = local ? undefined : seeds.get(id);
   const seed: SeedStatus =
     seedHash === undefined ? "not-seed" : seedHash === hash ? "seed" : "modified-seed";
-  const review = seed === "seed" || state.review?.hash === hash ? "verified" : "unverified";
+  const review =
+    local || seed === "seed" || state.review?.hash === hash ? "verified" : "unverified";
   const validation =
     state.validation &&
     state.validation.hash === hash &&
@@ -209,6 +252,7 @@ export async function scenarioStatus(
   }
   return {
     id,
+    local,
     hash,
     seed,
     review,

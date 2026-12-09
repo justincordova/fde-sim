@@ -51,6 +51,10 @@ pnpm dev                     # Next.js on 127.0.0.1:3000
 
 In dev mode the app uses your host's `claude`/`codex` with your normal user privileges.
 
+### Private scenarios
+
+Put scenarios you don't want to commit in `scenarios.local/<id>/`, in the same format as `scenarios/`. The folder is git-ignored and shows up next to the shared scenarios with a "Local" tag. Local scenarios are never seeds, and a local id that clashes with one in `scenarios/` is ignored. Create the folder before `docker compose up` (`mkdir -p scenarios.local`), or Docker creates it owned by root on Linux. `pnpm scenarios:validate` checks local scenarios too (`--repo` or `--local` limits it to one folder); build a new one's data and answer key with `pnpm scenarios:validate --rebuild <id>`.
+
 | Command | What it does |
 |---|---|
 | `pnpm test` | Unit tests |

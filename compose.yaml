@@ -21,6 +21,9 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./scenarios:/scenarios:ro
+      # Private, git-ignored scenarios. Create the folder first (`mkdir -p scenarios.local`);
+      # otherwise Docker creates it, owned by root on Linux.
+      - ./scenarios.local:/scenarios.local:ro
       - exec-jobs:/exec
       - exec-secret:/secret
     networks:
@@ -48,6 +51,7 @@ services:
       - "127.0.0.1:${FDE_SIM_PORT:-3000}:3000"
     volumes:
       - ./scenarios:/app/scenarios
+      - ./scenarios.local:/app/scenarios.local
       - ./data:/app/data
       - claude-home:/home/fde/.claude
       - codex-home:/home/fde/.codex

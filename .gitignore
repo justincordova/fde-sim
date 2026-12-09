@@ -36,3 +36,6 @@ next-env.d.ts
 /data/*
 !/data/.gitkeep
 !/data/config.example.json
+
+# private scenarios (see AGENTS.md)
+/scenarios.local/

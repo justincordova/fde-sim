@@ -1,12 +1,14 @@
 // Scenario tooling for authors and CI. Needs the executor (`pnpm dev:executor`).
 //
-//   pnpm scenarios:validate [--strict | --rebuild] [id ...]
-//       Validates scenarios (all by default). Without a flag, seeds and verified scenarios
-//       run strict mode and the rest run rebuild mode. CI passes --strict.
+//   pnpm scenarios:validate [--strict | --rebuild] [--repo | --local] [id ...]
+//       Validates scenarios (all by default, including scenarios.local/; --repo or --local
+//       picks one folder). Without a mode flag, seeds, local and verified scenarios run strict
+//       mode and the rest run rebuild mode. CI passes --strict.
 //   pnpm scenarios:lock [id ...]
 //       Records the current content hash of each seed in scenarios/seeds.lock.json. With no
 //       ids it re-locks only the seeds already listed; name an id to add a new seed. Every
-//       scenario locked must have passed validation for its current content.
+//       scenario locked must have passed validation for its current content. Local scenarios
+//       can't be locked.
 //   pnpm scenarios:check-lock
 //       Fails if seeds.lock.json doesn't match the seed folders.
 import { existsSync } from "node:fs";
@@ -20,6 +22,7 @@ const {
   listScenarioIds,
   loadSeedManifest,
   scenarioDir,
+  scenarioSource,
   scenarioStatus,
   scenariosRoot,
   SEED_MANIFEST,
@@ -30,7 +33,11 @@ const { writeJsonAtomic } = await import("@/lib/fs/atomic");
 const [command, ...rest] = process.argv.slice(2);
 const flags = new Set(rest.filter((a) => a.startsWith("--")));
 const named = rest.filter((a) => !a.startsWith("--"));
-const ids = named.length > 0 ? named : await listScenarioIds();
+const source = flags.has("--local") ? "local" : flags.has("--repo") ? "repo" : null;
+const ids =
+  named.length > 0
+    ? named
+    : (await listScenarioIds()).filter((id) => source === null || scenarioSource(id) === source);
 
 function out(line: string) {
   process.stdout.write(`${line}\n`);
@@ -44,7 +51,10 @@ async function validate() {
     try {
       const record = await validateScenario(id, { mode });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      out(`${record.result === "passed" ? "PASS" : "FAIL"}  ${id}  (${record.mode}, ${seconds} s)`);
+      const where = scenarioSource(id) === "local" ? ", local" : "";
+      out(
+        `${record.result === "passed" ? "PASS" : "FAIL"}  ${id}  (${record.mode}${where}, ${seconds} s)`
+      );
       for (const error of record.errors) out(`      ${error}`);
       if (record.result !== "passed") failed++;
     } catch (error) {
@@ -67,6 +77,11 @@ async function lock() {
   for (const id of toLock) {
     if (!all.includes(id)) {
       out(`REFUSED  ${id}: no such scenario folder`);
+      refused++;
+      continue;
+    }
+    if (scenarioSource(id) === "local") {
+      out(`REFUSED  ${id}: it's a local scenario (scenarios.local/), which is never a seed`);
       refused++;
       continue;
     }
@@ -100,6 +115,9 @@ async function checkLock() {
     if (!all.includes(id)) {
       out(`MISSING  ${id} is in ${SEED_MANIFEST} but has no folder`);
       bad++;
+    } else if (scenarioSource(id) === "local") {
+      out(`LOCAL    ${id} is in ${SEED_MANIFEST} but only exists in scenarios.local/`);
+      bad++;
     } else if ((await contentHash(scenarioDir(id))) !== hash) {
       out(`CHANGED  ${id} doesn't match its hash in ${SEED_MANIFEST}`);
       bad++;
@@ -121,6 +139,8 @@ switch (command) {
     await checkLock();
     break;
   default:
-    out("usage: scenarios.ts validate [--strict|--rebuild] [id...] | lock [id...] | check-lock");
+    out(
+      "usage: scenarios.ts validate [--strict|--rebuild] [--repo|--local] [id...] | lock [id...] | check-lock"
+    );
     process.exitCode = 2;
 }
