@@ -2,7 +2,7 @@
 
 A local practice simulator for AI-assisted Forward Deployed Engineer (FDE) technical interviews.
 
-You get a messy client problem, interview a simulated client, use an AI data assistant to count and verify, write a plan and a client note, then build the tool in Python with an AI coach, and get a graded report. Everything runs on your machine with Docker, using your own AI access: a Claude or ChatGPT subscription through the official CLIs, or an Anthropic/OpenAI API key.
+You get a messy client problem, interview a simulated client, use an AI data assistant to count and verify, and write a plan and a client note (Part 1). Then you build one tool of a small Python MCP server from a skeleton with TODO steps, with a coach that gives code one step at a time once you've explained it, checking your work with sample tests (Part 2). The report leads with how many hidden tests your tool passed, plus rubric feedback on how you broke the problem down, questioned the client and the coach, checked your work, and wrote the note. Everything runs on your machine with Docker, using your own AI access: a Claude or ChatGPT subscription through the official CLIs, or an Anthropic/OpenAI API key.
 
 > Status: under active development. See [`docs/SPEC.md`](docs/SPEC.md) for the full design.
 
