@@ -49,6 +49,15 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - **AI calls go through `chat`/`chatJson` in `src/lib/providers`.** Structured output is a Zod schema converted to a strict JSON schema: every property required, optional ones nullable. CLIs get an allowlisted environment (`cli-env.ts`) so API keys never reach them.
 - **Mutable process state lives on `globalThis`** (launch token, adapter cache, validation queue, session locks), so route handlers share it and it survives dev hot reloads.
 
+## UI conventions
+
+- Tokens, motion curves, keyframes, the `.field` input style and the focus ring live in `src/app/globals.css`. Use `--ease-out` and the `animate-rise-in`/`animate-fade-in` utilities; animate only `transform` and `opacity`; never animate keyboard-driven actions or tab switches.
+- Primitives in `src/components/ui/`: `Button` (`busy` keeps the label and adds a spinner), `Skeleton`, `Shimmer` (AI and long waits), `Tabs`, `Kbd`, `CopyButton`, `Prose` (light Markdown for AI text) and `toast()`. The toast queue rules are pure in `src/lib/ui/toast-queue.ts`.
+- Toast only the outcome of something the user did. Give related toasts one `key` so they replace each other. Field errors stay inline and lasting problems are banners.
+- Loading states are skeletons shaped like the content, never "Loading…" text.
+- Font variables must stay on `<html>`: Tailwind's `--font-sans` is defined on `:root` and can't see variables set lower down.
+- The live session workspace marks itself `data-wide-page`, which widens the app header (and lifts toasts above the chat box) via CSS.
+
 ## Known gotchas
 
 - Changing anything under `scenarios/<seed>/` changes its hash and turns it into a "modified seed". After an intentional change, run `pnpm scenarios:validate --rebuild <id>` *before* it's in the manifest, or re-lock with `pnpm scenarios:lock`. Never let a formatter touch `scenarios/`.
