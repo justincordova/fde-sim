@@ -234,14 +234,30 @@ export function Sidebar() {
   return (
     <aside className="sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r border-rule bg-sheet/60 backdrop-blur-md">
       <ResizeHandle folded={folded} />
-      <Link
-        href="/"
-        aria-label="fde-sim home"
-        className="sidebar-brand mx-3 mt-3 mb-4 flex h-11 items-center gap-2.5 rounded-lg px-2"
-      >
-        <Mark size={28} />
-        <Wordmark className="sidebar-label" />
-      </Link>
+      <div className="sidebar-header mx-3 mt-3 mb-4 flex items-center gap-1">
+        <Link
+          href="/"
+          aria-label="fde-sim home"
+          className="sidebar-brand flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2"
+        >
+          <Mark size={28} />
+          <Wordmark className="sidebar-label" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setFolded(!folded)}
+          aria-label={foldLabel}
+          aria-expanded={!folded}
+          title={`${foldLabel} (${mod}\\)`}
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-[background-color,color,transform] hover:bg-ink/[0.06] hover:text-ink active:scale-[0.94]"
+        >
+          {folded ? (
+            <PanelLeftOpen className="size-4" strokeWidth={1.8} />
+          ) : (
+            <PanelLeftClose className="size-4" strokeWidth={1.8} />
+          )}
+        </button>
+      </div>
 
       <nav aria-label="Main" className="grid gap-0.5 px-3">
         {LINKS.map(({ href, label, Icon }) => {
@@ -288,20 +304,6 @@ export function Sidebar() {
         <div className="sidebar-rail-only">
           <ThemeSwitch compact />
         </div>
-        <button
-          type="button"
-          onClick={() => setFolded(!folded)}
-          aria-label={foldLabel}
-          aria-expanded={!folded}
-          title={`${foldLabel} (${mod}\\)`}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-faint transition-[background-color,color,transform] hover:bg-ink/[0.06] hover:text-ink active:scale-[0.94]"
-        >
-          {folded ? (
-            <PanelLeftOpen className="size-4" strokeWidth={1.8} />
-          ) : (
-            <PanelLeftClose className="size-4" strokeWidth={1.8} />
-          )}
-        </button>
       </div>
     </aside>
   );

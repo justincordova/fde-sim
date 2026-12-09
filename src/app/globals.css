@@ -308,8 +308,9 @@ html[data-resizing] .sidebar {
     html:not([data-sidebar-session="expanded"]) body:has([data-wide-page])
   )
   .sidebar
-  .sidebar-footer {
+  :is(.sidebar-footer, .sidebar-header) {
   flex-direction: column;
+  gap: 6px;
 }
 @media (max-width: 900px) {
   .sidebar .sidebar-label {
@@ -322,8 +323,9 @@ html[data-resizing] .sidebar {
     justify-content: center;
     padding-inline: 0;
   }
-  .sidebar .sidebar-footer {
+  .sidebar :is(.sidebar-footer, .sidebar-header) {
     flex-direction: column;
+    gap: 6px;
   }
 }
 
