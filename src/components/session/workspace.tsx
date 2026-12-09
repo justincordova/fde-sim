@@ -54,7 +54,7 @@ function BetweenParts({
 }) {
   return (
     <Page width="mx-auto max-w-[920px]">
-      <section className="brand-texture flex flex-wrap items-center gap-6 rounded-2xl border border-rule bg-sheet px-7 py-7 shadow-card">
+      <section className="flex flex-wrap items-center gap-6 rounded-2xl border border-rule bg-sheet px-7 py-7 shadow-card">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full border border-ledger/30 bg-ledger-soft text-ledger">
           <Check className="size-6" strokeWidth={2.2} />
         </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Gauge, RotateCw, ShieldCheck, Timer, WandSparkles } from "lucide-react";
+import { ArrowRight, Timer } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -96,19 +96,13 @@ function ScenarioRow({
 
   return (
     <li
-      className="group relative flex animate-rise-in flex-col rounded-xl border border-rule bg-sheet p-5 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-rule-strong hover:shadow-lift"
+      className="group relative flex animate-rise-in flex-col rounded-xl border border-rule bg-sheet p-5 transition-[border-color,box-shadow] duration-200 hover:border-rule-strong hover:shadow-card"
       // One entrance for the grid: cards settle in quick succession, only on first load.
       style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
     >
-      {/* A hairline of brand green along the top edge, on hover. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-ledger/0 via-ledger/50 to-ledger/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-      />
       <div className="flex flex-wrap items-center gap-1.5">
         {item.difficulty && (
           <Pill tone={DIFFICULTY_TONE[item.difficulty]}>
-            <Gauge className="size-3" strokeWidth={2} />
             <span className="capitalize">{item.difficulty}</span>
           </Pill>
         )}
@@ -121,11 +115,6 @@ function ScenarioRow({
 
       <h3 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
         {item.title}
-        {item.status.seed === "seed" && (
-          <span className="ml-2 align-middle font-mono text-[10.5px] font-normal tracking-normal text-ink-faint uppercase">
-            seed
-          </span>
-        )}
       </h3>
       {item.summary && (
         <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
@@ -190,13 +179,11 @@ function ScenarioRow({
           title="Run validation again"
           className="px-2.5 text-[13px]"
         >
-          {busy !== "revalidate" && <RotateCw className="size-3.5" strokeWidth={2} />}
           Re-validate
         </Button>
         <span className="flex-1" />
         {canVerify && (
           <Button busy={busy === "verify"} onClick={run("verify", onVerify)}>
-            <ShieldCheck className="size-3.5" strokeWidth={2} />
             Mark verified
           </Button>
         )}
@@ -308,7 +295,6 @@ export function ScenarioList() {
           </p>
         </div>
         <Button onClick={() => setGenerateOpen((o) => !o)} aria-expanded={generateOpen}>
-          <WandSparkles className="size-3.5" strokeWidth={2} />
           Generate a scenario
         </Button>
       </div>
@@ -367,18 +353,16 @@ export function ScenarioList() {
               type="button"
               onClick={() => {
                 setGenerateOpen(true);
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                document
+                  .getElementById("scenarios-heading")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="group flex h-full min-h-[220px] w-full flex-col items-center justify-center gap-3 rounded-xl border-[1.5px] border-dashed border-rule-strong text-center transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-ledger-soft/40"
+              className="flex h-full min-h-[200px] w-full flex-col justify-end rounded-xl border border-dashed border-rule-strong p-5 text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet"
             >
-              <span className="flex size-10 items-center justify-center rounded-full border border-rule bg-sheet text-ink-muted shadow-card transition-[color,transform] duration-200 group-hover:scale-105 group-hover:text-ledger">
-                <WandSparkles className="size-4.5" strokeWidth={1.8} />
-              </span>
-              <span>
-                <span className="block text-[14px] font-medium">Generate a new scenario</span>
-                <span className="mt-0.5 block text-[12.5px] text-ink-muted">
-                  An AI writes it, then Docker validates it
-                </span>
+              <span className="text-[15px] font-semibold tracking-[-0.015em]">New scenario</span>
+              <span className="mt-1 max-w-[42ch] text-[13px] leading-relaxed text-ink-muted">
+                Describe an area or a situation and an AI writes one. Docker checks it before you
+                can play it.
               </span>
             </button>
           </li>

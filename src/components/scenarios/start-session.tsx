@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronLeft, CircleAlert, Dices, Flag, Play, Timer } from "lucide-react";
+import { BookOpen, ChevronLeft, CircleAlert, Dices, Flag, Timer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -350,7 +350,6 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               busyLabel="Checking Docker and your AI roles…"
               disabled={!scenario.status.playable}
             >
-              <Play className="size-4" strokeWidth={2.2} />
               Start session
             </Button>
             {!scenario.status.playable && (
@@ -384,7 +383,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           )}
         </div>
 
-        <aside className="brand-texture rounded-xl border border-rule bg-sheet p-6 shadow-card lg:sticky lg:top-8">
+        <aside className="rounded-xl border border-rule bg-sheet p-6 shadow-card lg:sticky lg:top-8">
           <div className="flex flex-wrap gap-1.5">
             {scenario.difficulty && (
               <Pill

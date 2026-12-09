@@ -269,7 +269,7 @@ export function HistoryList() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[13.5px]">
             <thead>
-              <tr className="border-b border-rule bg-sheet-2/50 text-left font-mono text-[10.5px] tracking-[0.06em] text-ink-faint uppercase">
+              <tr className="border-b border-rule bg-sheet-2/50 text-left text-[12px] text-ink-faint">
                 <th className="py-2.5 pr-4 pl-5 font-normal">Date</th>
                 <th className="py-2.5 pr-4 font-normal">Scenario</th>
                 <th className="py-2.5 pr-4 font-normal">Mode</th>

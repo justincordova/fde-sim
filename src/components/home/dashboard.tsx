@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowUpRight, Gauge, History, Play, Target, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Mark } from "@/components/brand/logo";
 import { ScenarioList } from "@/components/scenarios/scenario-list";
+import { Avatar } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { HistoryItem } from "@/lib/grading/history";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
 import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
@@ -20,203 +19,210 @@ interface Current {
   step: number;
 }
 
-const scoreTone = (n: number) => (n >= 3.5 ? "text-ledger" : n < 2.5 ? "text-stop" : "text-ink");
+interface ScenarioSummary {
+  id: string;
+  title: string;
+  summary: string | null;
+  persona: { name: string; title: string; company: string } | null;
+  timers: { part1Minutes: number; part2Minutes: number } | null;
+  status: { playable: boolean };
+}
 
-function Hero({ current }: { current: Current | null }) {
+const scoreTone = (n: number) => (n >= 3.5 ? "text-ledger" : n < 2.5 ? "text-stop" : "text-ink");
+const finished = (i: HistoryItem) =>
+  i.state === "finished" && i.grade?.status === "complete" && i.grade.overall !== null;
+
+/** What to do next: resume the open session, or the playable scenario you've played least. */
+function NextUp({
+  current,
+  scenarios,
+  items,
+}: {
+  current: Current | null;
+  scenarios: ScenarioSummary[] | null;
+  items: HistoryItem[] | null;
+}) {
+  if (current) {
+    const where =
+      current.state === "part1"
+        ? `Part 1, step ${current.step} of 5`
+        : current.state === "part2"
+          ? "Part 2"
+          : "Between parts";
+    return (
+      <section className="flex flex-col rounded-xl border border-ledger/35 bg-sheet p-6">
+        <p className="flex items-center gap-2 text-[12px] font-medium text-ledger">
+          <span className="relative flex size-1.5">
+            <span className="absolute inset-0 animate-ping rounded-full bg-ledger opacity-50 motion-reduce:hidden" />
+            <span className="relative size-1.5 rounded-full bg-ledger" />
+          </span>
+          In progress
+        </p>
+        <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
+          {current.title}
+        </h2>
+        <p className="mt-1 text-[14px] text-ink-muted">You stopped in {where}.</p>
+        <div className="flex-1" />
+        <Link
+          href={`/sessions/${current.id}`}
+          className={buttonClass("primary", "mt-6 self-start")}
+        >
+          Resume
+        </Link>
+      </section>
+    );
+  }
+  if (!scenarios || !items) {
+    return (
+      <section className="rounded-xl border border-rule bg-sheet p-6">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="mt-3 h-6 w-72" />
+        <SkeletonText lines={2} className="mt-3" />
+        <Skeleton className="mt-6 h-8 w-28" />
+      </section>
+    );
+  }
+  const plays = (id: string) => items.filter((i) => i.scenarioId === id && finished(i));
+  const next = scenarios
+    .filter((s) => s.status.playable)
+    .sort((a, b) => plays(a.id).length - plays(b.id).length)[0];
+  if (!next) {
+    return (
+      <section className="rounded-xl border border-dashed border-rule-strong p-6">
+        <h2 className="text-[17px] font-semibold">Nothing to play yet</h2>
+        <p className="mt-1 text-[14px] text-ink-muted">
+          Scenarios become playable once they pass validation. Check Settings if they're stuck.
+        </p>
+      </section>
+    );
+  }
+  const played = plays(next.id);
+  const best = played.reduce((m, i) => Math.max(m, i.grade?.overall ?? 0), 0);
   return (
-    <section className="brand-texture relative overflow-hidden rounded-2xl border border-rule bg-sheet px-10 py-10 shadow-card">
-      <div className="relative z-10 max-w-[600px]">
-        <p className="inline-flex items-center gap-2 rounded-full border border-ledger/25 bg-ledger-soft px-2.5 py-1 text-[12px] font-medium text-ledger">
-          <span className="size-1.5 rounded-full bg-ledger" />
-          Forward Deployed Engineer interview practice
+    <section className="flex flex-col rounded-xl border border-rule bg-sheet p-6">
+      <p className="text-[12px] text-ink-faint">
+        {played.length === 0
+          ? "Up next: one you haven't played"
+          : `Up next: played ${played.length} time${played.length === 1 ? "" : "s"}, best ${best.toFixed(1)}`}
+      </p>
+      <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
+        {next.title}
+      </h2>
+      {next.summary && (
+        <p className="mt-1.5 max-w-[60ch] text-[14px] leading-relaxed text-ink-muted">
+          {next.summary}
         </p>
-        <h1 className="mt-5 text-[34px] leading-[1.1] font-semibold tracking-[-0.035em] text-balance">
-          Practice the whole client engagement, against the clock.
-        </h1>
-        <p className="mt-3.5 max-w-[56ch] text-[15px] leading-relaxed text-pretty text-ink-muted">
-          Interview a client who only answers what you ask, check an AI assistant that's sometimes
-          wrong, then build the tool in Python. Code decides what's right; AI explains the rest.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center gap-2.5">
-          {current ? (
-            <Link href={`/sessions/${current.id}`} className={buttonClass("primary", "h-9 px-4")}>
-              <Play className="size-3.5" strokeWidth={2.2} />
-              Resume your session
-            </Link>
-          ) : (
-            <a href="#scenarios-heading" className={buttonClass("primary", "h-9 px-4")}>
-              <Play className="size-3.5" strokeWidth={2.2} />
-              Pick a scenario
-            </a>
-          )}
-          <Link href="/history" className={buttonClass("secondary", "h-9 px-4")}>
-            <History className="size-3.5" strokeWidth={2} />
-            Your history
-          </Link>
-        </div>
-      </div>
-      {/* The mark, large and quiet, anchoring the right side. */}
-      <div
-        aria-hidden="true"
-        className="absolute top-1/2 right-12 hidden -translate-y-1/2 lg:block"
-      >
-        <div className="absolute inset-[-28px] rounded-full bg-ledger/10 blur-2xl" />
-        <Mark
-          size={168}
-          className="relative opacity-95 drop-shadow-[0_12px_24px_rgb(var(--shadow-tint)/0.12)]"
-        />
+      )}
+      <div className="flex-1" />
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <Link href={`/scenarios/${next.id}`} className={buttonClass("primary")}>
+          Set up a session
+        </Link>
+        {next.persona && (
+          <span className="flex items-center gap-2 text-[13px] text-ink-muted">
+            <Avatar name={next.persona.name} size={22} />
+            {next.persona.name}, {next.persona.company}
+          </span>
+        )}
       </div>
     </section>
   );
 }
 
-function Stat({
+function Figure({
   label,
-  Icon,
   children,
   detail,
-  index,
 }: {
   label: string;
-  Icon: typeof Gauge;
   children: React.ReactNode;
   detail: React.ReactNode;
-  index: number;
 }) {
   return (
-    <div
-      className="animate-rise-in rounded-xl border border-rule bg-sheet px-5 py-4 shadow-card"
-      style={{ animationDelay: `${80 + index * 50}ms` }}
-    >
-      <p className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-ink-faint uppercase">
-        <Icon className="size-3.5" strokeWidth={1.8} />
-        {label}
-      </p>
-      <div className="mt-2 font-mono text-[26px] leading-none font-medium tracking-[-0.03em] tabular-nums">
+    <div className="min-w-0 px-5 py-4">
+      <p className="text-[12px] text-ink-faint">{label}</p>
+      <div className="mt-1.5 font-mono text-[24px] leading-none font-medium tracking-[-0.03em] tabular-nums">
         {children}
       </div>
-      <p className="mt-2 truncate text-[12.5px] text-ink-muted">{detail}</p>
+      <p className="mt-1.5 truncate text-[12.5px] text-ink-muted">{detail}</p>
     </div>
   );
 }
 
-function Stats({ items }: { items: HistoryItem[] | null }) {
-  if (!items) {
-    return (
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[108px] rounded-xl" />
-        ))}
-      </div>
-    );
-  }
-  const graded = items.filter(
-    (i) => i.state === "finished" && i.grade?.status === "complete" && i.grade.overall !== null
-  );
+/** Your record in one panel: four figures in a grid, split by hairlines. */
+function Record({ items }: { items: HistoryItem[] | null }) {
+  if (!items) return <Skeleton className="h-full min-h-[200px] rounded-xl" />;
+  const graded = items.filter(finished);
   if (graded.length === 0) {
     return (
-      <div className="mt-5 flex items-center gap-4 rounded-xl border border-dashed border-rule-strong px-6 py-5">
-        <Trophy className="size-5 shrink-0 text-ink-faint" strokeWidth={1.6} />
-        <p className="text-[14px] text-ink-muted">
-          Your scores show up here once you finish and get a grade: latest, best, and the area to
-          work on next.
+      <section className="flex flex-col justify-center rounded-xl border border-dashed border-rule-strong p-6">
+        <h2 className="text-[15px] font-semibold">No scores yet</h2>
+        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">
+          Finish a session and its grade lands here, with your best score and the part of the rubric
+          to work on.
         </p>
-      </div>
+      </section>
     );
   }
   const overall = (i: HistoryItem) => i.grade?.overall ?? 0;
-  const [latest, previous] = graded;
+  const latest = graded[0] as HistoryItem;
+  const previous = graded[1];
   const best = graded.reduce((a, b) => (overall(b) > overall(a) ? b : a));
-  const delta = latest && previous ? overall(latest) - overall(previous) : null;
-  const averages = RUBRIC_DIMENSIONS.map((d) => {
+  const delta = previous ? overall(latest) - overall(previous) : null;
+  let focus: { d: RubricDimension; avg: number } | null = null;
+  for (const d of RUBRIC_DIMENSIONS) {
     const values = graded
       .map((i) => i.grade?.dimensions[d])
       .filter((v): v is number => typeof v === "number");
-    return {
-      d,
-      avg: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null,
-    };
-  }).filter((x): x is { d: RubricDimension; avg: number } => x.avg !== null);
-  const focus = averages.reduce<{ d: RubricDimension; avg: number } | null>(
-    (low, x) => (low === null || x.avg < low.avg ? x : low),
-    null
-  );
+    if (values.length === 0) continue;
+    const avg = values.reduce((a, b) => a + b, 0) / values.length;
+    if (!focus || avg < focus.avg) focus = { d, avg };
+  }
 
   return (
-    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="Sessions" Icon={History} index={0} detail={`${items.length} started in total`}>
-        {graded.length}
-      </Stat>
-      <Stat
+    <section
+      aria-label="Your record"
+      className="grid grid-cols-2 rounded-xl border border-rule bg-sheet [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule [&>*:nth-child(odd)]:border-r [&>*:nth-child(odd)]:border-rule"
+    >
+      <Figure
         label="Latest"
-        Icon={Gauge}
-        index={1}
         detail={
           delta === null ? (
-            latest?.scenarioTitle
+            latest.scenarioTitle
+          ) : delta === 0 ? (
+            "Same as the one before"
           ) : (
-            <span className={cn(delta > 0 ? "text-ledger" : delta < 0 ? "text-stop" : "")}>
-              {delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} {Math.abs(delta).toFixed(1)} vs. the one
-              before
+            <span className={delta > 0 ? "text-ledger" : "text-stop"}>
+              {delta > 0 ? "Up" : "Down"} {Math.abs(delta).toFixed(1)} on the one before
             </span>
           )
         }
       >
-        <span className={scoreTone(overall(latest as HistoryItem))}>
-          {overall(latest as HistoryItem).toFixed(1)}
-        </span>
-        <span className="text-[15px] text-ink-faint"> / 5</span>
-      </Stat>
-      <Stat label="Best" Icon={Trophy} index={2} detail={best.scenarioTitle}>
+        <span className={scoreTone(overall(latest))}>{overall(latest).toFixed(1)}</span>
+      </Figure>
+      <Figure label="Best" detail={best.scenarioTitle}>
         <span className={scoreTone(overall(best))}>{overall(best).toFixed(1)}</span>
-        <span className="text-[15px] text-ink-faint"> / 5</span>
-      </Stat>
-      <Stat
-        label="Work on"
-        Icon={Target}
-        index={3}
-        detail={focus ? `Average ${focus.avg.toFixed(1)} across your sessions` : "—"}
+      </Figure>
+      <Figure label="Graded sessions" detail={`${items.length} started`}>
+        {graded.length}
+      </Figure>
+      <Figure
+        label="Weakest area"
+        detail={focus ? `Averaging ${focus.avg.toFixed(1)}` : "Not enough grades yet"}
       >
-        <span className="font-sans text-[17px] font-semibold tracking-[-0.02em]">
-          {focus ? DIMENSION_LABELS[focus.d].split(" ").slice(0, 2).join(" ") : "—"}
+        <span className="font-sans text-[16px] font-semibold tracking-[-0.02em]">
+          {focus ? DIMENSION_LABELS[focus.d].replace(/ (of|and) .*/, "") : "—"}
         </span>
-      </Stat>
-    </div>
+      </Figure>
+    </section>
   );
 }
 
-function ResumeBanner({ current }: { current: Current }) {
-  const where =
-    current.state === "part1"
-      ? `Part 1, step ${current.step} of 5`
-      : current.state === "part2"
-        ? "Part 2"
-        : "Between parts";
-  return (
-    <Link
-      href={`/sessions/${current.id}`}
-      className="group mt-5 flex animate-rise-in items-center gap-4 rounded-xl border border-ledger/30 bg-ledger-soft/60 px-5 py-3.5 transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-ledger-soft"
-    >
-      <span className="relative flex size-2">
-        <span className="absolute inset-0 animate-ping rounded-full bg-ledger opacity-50 motion-reduce:hidden" />
-        <span className="relative size-2 rounded-full bg-ledger" />
-      </span>
-      <span className="min-w-0 flex-1 text-[14px]">
-        <span className="font-medium">{current.title}</span>
-        <span className="ml-2 text-ink-muted">{where}</span>
-      </span>
-      <span className="flex items-center gap-1 text-[13px] font-medium text-ledger">
-        Resume
-        <ArrowUpRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-      </span>
-    </Link>
-  );
-}
-
-/** Home: who this is for, how you're doing, what's in progress, and what to play next. */
+/** Home: what's next, how you're doing, and every scenario. */
 export function Dashboard() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [current, setCurrent] = useState<Current | null>(null);
+  const [scenarios, setScenarios] = useState<ScenarioSummary[] | null>(null);
 
   useEffect(() => {
     api<{ sessions: HistoryItem[] }>("/api/history")
@@ -225,17 +231,23 @@ export function Dashboard() {
     api<{ current: Current | null }>("/api/sessions")
       .then((r) => setCurrent(r.current))
       .catch(() => undefined);
+    api<{ scenarios: ScenarioSummary[] }>("/api/scenarios")
+      .then((r) => setScenarios(r.scenarios))
+      .catch(() => setScenarios([]));
   }, []);
 
   return (
-    <main className="mx-auto max-w-[1120px] px-8 pt-8 pb-24">
-      <Hero current={current} />
-      {current && <ResumeBanner current={current} />}
-      <Stats items={items} />
-      <ScenarioList />
-      <p className="mt-10 flex items-center justify-center gap-1.5 text-[12px] text-ink-faint">
-        Runs on your machine. Python runs in throwaway Docker containers.
+    <main className="mx-auto max-w-[1120px] px-8 pt-10 pb-24">
+      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">Practice</h1>
+      <p className="mt-1.5 max-w-[64ch] text-[14.5px] leading-relaxed text-ink-muted">
+        Each session is a client engagement in two timed parts: find out what the client actually
+        needs, then build the tool in Python.
       </p>
+      <div className={cn("mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
+        <NextUp current={current} scenarios={scenarios} items={items} />
+        <Record items={items} />
+      </div>
+      <ScenarioList />
     </main>
   );
 }
