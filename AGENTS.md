@@ -23,7 +23,7 @@ docker compose up --build  # the full stack, as users run it
 pnpm test                # unit tests (Vitest, project "unit")
 pnpm test:integration    # real-Docker tests; needs pnpm dev:executor
 pnpm scenarios:validate [--strict|--rebuild] [id...]
-pnpm scenarios:lock [id...]      # record seed hashes in scenarios/seeds.lock.json
+pnpm scenarios:lock [id...]      # re-lock listed seeds; name an id to add one (must have passed validation)
 pnpm scenarios:check-lock
 ```
 
@@ -63,6 +63,10 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - Unreliable mode: in `assistant.jsonl`, `code`, `explanation` and `envelope` are always what the user saw. When an error was injected, the honest versions are in `honestCode`/`honestExplanation`/`honestEnvelope`, and the assistant model's history uses those, so a re-check gets the honest answer. The injection rules are pure, in `src/lib/sessions/unreliable.ts`. Never add `injected`, `honest*` or `naive*` fields to the public session view.
 - The scenario generator (`src/lib/scenarios/generator.ts`) writes straight into `scenarios/<id>/`, because the executor reads scenarios from its read-only mount of that folder. It marks the id as generating so the background validation queue skips it. Integration tests that generate use a `zz-` id and delete the folder afterwards.
 - Session ids are a timestamp to the second plus the scenario id. Always get one from `allocateSessionId`, which adds a suffix on collision, and `createSessionFiles` refuses an existing folder.
+- Number claims: right/wrong is decided only from the quote text. Estimate signals come from the claimed number's own suffix or an approximation word right before it, never from the model's `precision`. `extractNumbers` skips dates, IDs (`L8`, `Q3`) and range halves, and a wrong note number only triggers the cap when its value is written in a verbatim quote in exactly the fact's unit.
+- With "Don't count AI waits", AI calls in progress are tracked on the session (`aiPending`, via `trackAiCall`/`endAiCall`), and `advance` won't end a part while one is pending. Every AI flow must untrack on failure and apply `recordAiWait` before deciding `isLate`.
+- Browser editors: saves are queued (one in flight), `flushDeliverables(sessionId)` runs before any step change or transition (`mutate` does it), and edits after the deadline are ignored so the pre-deadline text survives the grace period.
+- CLI calls run in their own process group, and a timeout kills the whole group, because npm-installed CLIs are wrappers whose real binary keeps the pipes open.
 - `runMainPy` doesn't save `main.py`: the browser saves first, then runs. Tests that run code should save the deliverable too, or the grade will report the editor as differing from the graded run.
 - Scripts in `scripts/` are `.mts`, run with `tsx --conditions=react-server` so `server-only` imports resolve.
 - Scenario scripts and assistant code pass an AST check (`docker/runner/fde_sim/ast_check.py`): no `open`, no file I/O functions, no `_` attributes, allowlisted imports. Seed scripts write through the `write_csv` helper.
