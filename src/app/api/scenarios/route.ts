@@ -1,5 +1,5 @@
 import { jsonRoute } from "@/lib/api/route";
-import { ensureValidated, queueProgress } from "@/lib/scenarios/queue";
+import { ensureValidated, isGenerating, queueProgress } from "@/lib/scenarios/queue";
 import {
   listScenarioIds,
   loadScenario,
@@ -28,7 +28,8 @@ export const GET = jsonRoute(async () => {
         status: {
           seed: status.seed,
           review: status.review,
-          playable: status.playable,
+          playable: status.playable && !isGenerating(id),
+          generating: isGenerating(id),
           loadError: status.loadError,
           validation: status.validation
             ? {

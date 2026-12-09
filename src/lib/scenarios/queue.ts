@@ -21,7 +21,24 @@ interface QueueState {
   infraErrorAt: number;
 }
 
-const store = globalThis as unknown as { fdeSimValidationQueue?: QueueState };
+const store = globalThis as unknown as {
+  fdeSimValidationQueue?: QueueState;
+  fdeSimGenerating?: Set<string>;
+};
+
+/** Scenarios the generator is still writing: the background queue leaves them alone. */
+export function markGenerating(id: string) {
+  store.fdeSimGenerating ??= new Set();
+  store.fdeSimGenerating.add(id);
+}
+
+export function unmarkGenerating(id: string) {
+  store.fdeSimGenerating?.delete(id);
+}
+
+export function isGenerating(id: string): boolean {
+  return store.fdeSimGenerating?.has(id) ?? false;
+}
 
 function state(): QueueState {
   store.fdeSimValidationQueue ??= {
@@ -85,6 +102,6 @@ export async function ensureValidated(): Promise<void> {
   const manifest = await loadSeedManifest();
   for (const id of await listScenarioIds()) {
     const status = await scenarioStatus(id, manifest);
-    if (!status.validation) enqueueValidation(id);
+    if (!status.validation && !isGenerating(id)) enqueueValidation(id);
   }
 }

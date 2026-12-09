@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Status, StatusMark } from "@/components/ui/status-mark";
 import { api } from "@/utils/api-client";
+import { GenerateScenario } from "./generate-scenario";
 
 interface ScenarioItem {
   id: string;
@@ -18,6 +19,7 @@ interface ScenarioItem {
     seed: "seed" | "modified-seed" | "not-seed";
     review: "verified" | "unverified";
     playable: boolean;
+    generating: boolean;
     loadError: string | null;
     validation: { result: "passed" | "failed"; mode: string; errors: string[]; at: string } | null;
   };
@@ -36,6 +38,7 @@ interface ListResponse {
 const POLL_MS = 2000;
 
 function describeStatus(item: ScenarioItem, validating: boolean): { status: Status; text: string } {
+  if (item.status.generating) return { status: "pending", text: "Being generated…" };
   if (validating) return { status: "pending", text: "Validating…" };
   if (item.status.loadError) return { status: "fail", text: "Can't be loaded" };
   if (!item.status.validation) return { status: "pending", text: "Not validated yet" };
@@ -120,6 +123,10 @@ function ScenarioRow({
             </ul>
           </details>
         )}
+        {item.status.seed === "not-seed" &&
+          item.status.review === "unverified" &&
+          !item.status.generating &&
+          !item.status.loadError && <ReviewChecklist id={item.id} />}
         {item.status.seed === "modified-seed" && (
           <p className="mt-3 text-[13px] text-flag">
             This seed was edited, so it's no longer trusted. Restore it with{" "}
@@ -143,12 +150,49 @@ function ScenarioRow({
             </Link>
           )}
           {canVerify && <Button onClick={onVerify}>Mark verified</Button>}
-          <Button variant="quiet" onClick={onRevalidate} disabled={validating}>
+          <Button
+            variant="quiet"
+            onClick={onRevalidate}
+            disabled={validating || item.status.generating}
+          >
             Re-validate
           </Button>
         </div>
       </div>
     </li>
+  );
+}
+
+const REVIEW_CHECKLIST = [
+  "The brief reads like a real client, and the task fits in 15 + 30 minutes.",
+  "Each hidden fact is something the client would plausibly know but leave out, and its reveal condition needs a specific question.",
+  "solution.py applies exactly the rules in the hidden facts, and nothing the consultant couldn't learn.",
+  "The data in data/*.csv looks realistic, and its mess matches what the brief warns about.",
+  "The output contract matches what the brief asks for, and the answer key's numbers look right.",
+];
+
+function ReviewChecklist({ id }: { id: string }) {
+  return (
+    <details className="mt-4 max-w-[80ch] rounded-md border border-flag/30 bg-flag-soft/60 px-4 py-3 text-[13px]">
+      <summary className="cursor-pointer font-medium text-flag">Review before you trust it</summary>
+      <p className="mt-2 text-ink-muted">
+        This scenario wasn't written or checked by a person yet. Open{" "}
+        <code className="font-mono">scenarios/{id}/</code> and check:
+      </p>
+      <ul className="mt-2 grid gap-1.5">
+        {REVIEW_CHECKLIST.map((item) => (
+          <li key={item} className="flex gap-2">
+            <span aria-hidden="true" className="text-ink-faint">
+              ☐
+            </span>
+            {item}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-ink-muted">
+        After hand edits, use Re-validate. Once it passes and you're happy, mark it verified.
+      </p>
+    </details>
   );
 }
 
@@ -222,6 +266,7 @@ export function ScenarioList() {
           and this page will retry.
         </p>
       )}
+      <GenerateScenario onChanged={() => void load()} />
       {!data && !error && <p className="text-[14px] text-ink-faint">Loading scenarios…</p>}
       {data && data.scenarios.length === 0 && (
         <p className="text-[15px] text-ink-muted">
