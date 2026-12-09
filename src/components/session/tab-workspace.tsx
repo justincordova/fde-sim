@@ -64,13 +64,18 @@ export function TabWorkspace({
       setOpen((current) => {
         const next = toggleTab(current, id);
         localStorage.setItem(storageKey, JSON.stringify(next));
-        onOpenChange?.(next);
         return next;
       });
       setMounted((m) => (m.has(id) ? m : new Set([...m, id])));
     },
-    [storageKey, onOpenChange]
+    [storageKey]
   );
+
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  useEffect(() => {
+    onOpenChangeRef.current?.(open);
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

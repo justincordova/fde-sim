@@ -32,7 +32,7 @@ export function Brief({ scenario }: { scenario: PublicScenario }) {
   );
 }
 
-function DataTable({ preview }: { preview: DataPreview }) {
+export function DataTable({ preview }: { preview: DataPreview }) {
   return (
     <div>
       <p className="mb-2 text-[13px] text-ink-muted">
@@ -77,6 +77,42 @@ function DataTable({ preview }: { preview: DataPreview }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Loads the preview of each data file once per session. */
+export function useDataPreviews(sessionId: string) {
+  const [previews, setPreviews] = useState<DataPreview[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ files: DataPreview[] }>(`/api/sessions/${sessionId}/data`)
+      .then((r) => setPreviews(r.files))
+      .catch((err: Error) => setError(err.message));
+  }, [sessionId]);
+  return { previews, error };
+}
+
+/** One data file's preview, with its loading and error states. */
+export function DataFileView({
+  name,
+  previews,
+  error,
+}: {
+  name: string;
+  previews: DataPreview[] | null;
+  error: string | null;
+}) {
+  const preview = previews?.find((p) => p.name === name);
+  return (
+    <div className="h-full overflow-auto p-4">
+      {error ? (
+        <p className="text-[14px] text-stop">Couldn't load the data preview: {error}</p>
+      ) : preview ? (
+        <DataTable preview={preview} />
+      ) : (
+        <TableSkeleton />
+      )}
     </div>
   );
 }
