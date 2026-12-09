@@ -209,9 +209,9 @@ const DIFFICULTY_TONE = { easy: "ledger", medium: "neutral", hard: "flag" } as c
 const REVIEW_CHECKLIST = [
   "The brief reads like a real client, and the task fits in 15 + 30 minutes.",
   "Each hidden fact is something the client would plausibly know but leave out, and its reveal condition needs a specific question.",
-  "solution.py applies exactly the rules in the hidden facts, and nothing the consultant couldn't learn.",
+  "solution.py and solution_tool.py apply exactly the rules in the hidden facts, and nothing the consultant couldn't learn.",
   "The data in data/*.csv looks realistic, and its mess matches what the brief warns about.",
-  "The output contract matches what the brief asks for, and the answer key's numbers look right.",
+  "The tool's docstring matches what the brief asks for, its test cases cover each hidden fact, and the answer key's numbers look right.",
 ];
 
 function ReviewChecklist({ id }: { id: string }) {

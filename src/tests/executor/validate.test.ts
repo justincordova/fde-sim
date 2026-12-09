@@ -1,14 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { parseKillRequest, parseRunRequest, RequestError } from "../../../executor/src/validate.ts";
 
-const base = { type: "part2", sessionId: "s1", scenarioId: "dup-invoices", code: "print(1)" };
+const base = {
+  type: "tests",
+  sessionId: "s1",
+  scenarioId: "dup-invoices",
+  code: "print(1)",
+  suite: "sample",
+};
 
 describe("parseRunRequest", () => {
   it("accepts a valid request and fills the default timeout", () => {
     expect(parseRunRequest(base)).toMatchObject({
-      type: "part2",
+      type: "tests",
       timeoutMs: 30_000,
       code: "print(1)",
+      suite: "sample",
+    });
+  });
+
+  it("requires a suite for tests runs and forbids it otherwise", () => {
+    expect(() => parseRunRequest({ ...base, suite: undefined })).toThrow(/suite must be/);
+    expect(() => parseRunRequest({ ...base, suite: "all" })).toThrow(/suite must be/);
+    expect(() =>
+      parseRunRequest({
+        type: "lint",
+        sessionId: "s1",
+        scenarioId: "x",
+        code: "1",
+        suite: "sample",
+      })
+    ).toThrow(/only allowed for tests/);
+    expect(parseRunRequest({ type: "reference", sessionId: "s1", scenarioId: "x" })).toMatchObject({
+      type: "reference",
+      timeoutMs: 60_000,
     });
   });
 
@@ -29,7 +54,7 @@ describe("parseRunRequest", () => {
     expect(() => parseRunRequest({ ...base, timeoutMs: 1.5 })).toThrow(/timeoutMs/);
   });
 
-  it("requires code for assistant and part2 runs and forbids it otherwise", () => {
+  it("requires code for assistant, tests and lint runs and forbids it otherwise", () => {
     expect(() => parseRunRequest({ ...base, code: undefined })).toThrow(/code is required/);
     expect(() =>
       parseRunRequest({ type: "generate", sessionId: "s1", scenarioId: "x", code: "1" })
@@ -55,11 +80,11 @@ describe("parseRunRequest", () => {
 
 describe("parseKillRequest", () => {
   it("accepts session and type only", () => {
-    expect(parseKillRequest({ sessionId: "s1", type: "part2" })).toEqual({
+    expect(parseKillRequest({ sessionId: "s1", type: "tests" })).toEqual({
       sessionId: "s1",
-      type: "part2",
+      type: "tests",
     });
-    expect(() => parseKillRequest({ sessionId: "s1", type: "part2", name: "x" })).toThrow(
+    expect(() => parseKillRequest({ sessionId: "s1", type: "tests", name: "x" })).toThrow(
       RequestError
     );
   });

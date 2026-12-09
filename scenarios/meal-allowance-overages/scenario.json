@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Daily meal limit overages in Q3 expense reports",
   "domain": "Expense reports",
   "difficulty": "medium",
@@ -17,7 +17,7 @@
     "count": "Use the data assistant to count expense lines, meal lines, employees and blank amounts, then count the employee-days over the cap under the rules Renata gave you and total the overage. Check how it grouped meals by day.",
     "plan": "Write a short plan for the tool: inputs, how you'll spot meal lines, the currency, shared-meal and seniority rules, the daily grouping, the output columns and how you'll check the result.",
     "note": "Write Renata a short, plain-language note: how many days went over the cap, the total overage in dollars, which rules you applied, what you'll build and what's still open.",
-    "part2": "Build the meal-cap check in Python. Read both CSVs from data/, apply the cap rules you agreed with Renata, and write output/result.csv with one row per employee-day over the cap and its overage in USD."
+    "part2": "Build the meal-cap check as the find_meal_overages tool in server.py. Follow the TODOs, apply the cap rules you agreed with Renata, and check your work with the sample tests."
   },
   "files": [
     {
@@ -71,29 +71,28 @@
     "part1Minutes": 15,
     "part2Minutes": 30
   },
-  "outputContract": {
-    "mode": "row-set",
-    "description": "One row per employee per day whose meal spend in USD (after the agreed rules) is over that employee's daily cap. Days at or under the cap are left out.",
-    "keyColumns": [
-      {
-        "name": "employee_id",
-        "meaning": "The employee ID, trimmed and upper-case (for example E2043).",
-        "type": "string"
-      },
-      {
-        "name": "expense_date",
-        "meaning": "The day of the meals, written as YYYY-MM-DD.",
-        "type": "string"
-      }
+  "tool": {
+    "server": "meal-cap-checker",
+    "name": "find_meal_overages",
+    "params": [
+      {"name": "expense_lines", "file": "expense_lines"},
+      {"name": "employees", "file": "employees"}
     ],
-    "groupColumn": null,
-    "valueColumns": [
-      {
-        "name": "excess_usd",
-        "meaning": "How far the day's meal spend went over the cap, in USD, rounded to cents.",
-        "type": "number",
-        "tolerance": 0.01
-      }
+    "docstring": "Find the employee-days where meal spend went over the daily cap.\n\nReturns {\"overages\": [{\"employee_id\": str, \"date\": \"YYYY-MM-DD\", \"excess_usd\": float}, ...], \"total_excess_usd\": float}.\nemployee_id is trimmed and upper-case. overages are sorted by employee_id, then date. excess_usd is how far the day's meal spend in USD (rounded to cents) went over that employee's cap, rounded to cents.\nDays at or under the cap don't appear. total_excess_usd is the sum of excess_usd, rounded to cents.",
+    "todos": [
+      "Pick out the meal lines: categories are typed many ways",
+      "Clean the amounts and dates from both expense apps",
+      "Work out each line's cost to the person in USD, using what Renata told you",
+      "Total each employee's meals per day and compare with their cap",
+      "Build the result in the shape the docstring states, sorted"
+    ],
+    "cases": [
+      {"name": "sample_meal_categories", "sample": true, "rows": {"expense_lines": ["XL00085", "XL00086", "XL00138", "XL00139", "XL00060"], "employees": "all"}},
+      {"name": "sample_not_meals", "sample": true, "rows": {"expense_lines": ["XL00002", "XL00011", "XL00322", "XL00085", "XL00086"], "employees": "all"}},
+      {"name": "hidden_whole_quarter", "rows": {"expense_lines": "all", "employees": "all"}},
+      {"name": "hidden_senior_cap", "rows": {"expense_lines": ["XL00322", "XL00323", "XL00371", "XL00372", "XL00138", "XL00139"], "employees": "all"}},
+      {"name": "hidden_toronto_cad", "rows": {"expense_lines": ["XL00070", "XL00071", "XL00155", "XL00156", "XL00085", "XL00086"], "employees": "all"}},
+      {"name": "hidden_team_meals", "rows": {"expense_lines": ["XL00006", "XL00011", "XL00012", "XL00138", "XL00139"], "employees": "all"}}
     ]
   },
   "rubricWeights": {

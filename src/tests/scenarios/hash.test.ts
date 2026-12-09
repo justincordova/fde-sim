@@ -28,6 +28,7 @@ describe("contentHash", () => {
       "generate_data.py",
       "scenario.json",
       "solution.py",
+      "solution_tool.py",
     ]);
   });
 

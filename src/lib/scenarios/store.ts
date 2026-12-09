@@ -9,6 +9,7 @@ import { childLogger } from "@/lib/logger";
 import { RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
 import { contentHash } from "./hash";
 import { type AnswerKey, AnswerKeySchema, type Scenario, ScenarioSchema } from "./schema";
+import { type PublicTool, toPublicTool } from "./tool";
 
 export const SEED_MANIFEST = "seeds.lock.json";
 const log = childLogger("scenarios");
@@ -219,20 +220,16 @@ export async function scenarioStatus(
 
 // ─── Public view ──────────────────────────────────────────────────────────────
 // Only these fields ever reach the browser. Hidden facts, the "don't know" list,
-// the answer key, rubric weights and solution code never do.
+// the answer key, the tool's test cases, rubric weights and solution code never do.
 
 export type PublicScenario = Pick<
   Scenario,
-  | "title"
-  | "domain"
-  | "difficulty"
-  | "summary"
-  | "brief"
-  | "steps"
-  | "files"
-  | "timers"
-  | "outputContract"
-> & { id: string; persona: Pick<Scenario["persona"], "name" | "title" | "company"> };
+  "title" | "domain" | "difficulty" | "summary" | "brief" | "steps" | "files" | "timers"
+> & {
+  id: string;
+  persona: Pick<Scenario["persona"], "name" | "title" | "company">;
+  tool: PublicTool;
+};
 
 export function toPublicScenario(id: string, s: Scenario): PublicScenario {
   return {
@@ -246,7 +243,7 @@ export function toPublicScenario(id: string, s: Scenario): PublicScenario {
     steps: s.steps,
     files: s.files,
     timers: s.timers,
-    outputContract: s.outputContract,
+    tool: toPublicTool(s.tool),
   };
 }
 

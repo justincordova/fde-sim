@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createExecutorClient } from "@/lib/executor/client";
+import { parseToolEnvelope } from "@/lib/grading/tool-compare";
 import type { RunResult } from "../../../shared/runner.ts";
 
 const repo = path.resolve(__dirname, "../../..");
@@ -30,6 +31,25 @@ function assistantEnvelope(result: RunResult) {
 beforeAll(async () => {
   await mkdir(path.join(scenarioDir, "data"), { recursive: true });
   await writeFile(path.join(scenarioDir, "data", "invoices.csv"), "id,amount\n001,1.50\n002,N/A\n");
+  await writeFile(
+    path.join(scenarioDir, "scenario.json"),
+    JSON.stringify({
+      tool: {
+        name: "total",
+        params: [{ name: "invoices", file: "invoices" }],
+        cases: [
+          { name: "sample_first", sample: true, rows: { invoices: ["001"] } },
+          { name: "sample_missing", sample: true, rows: { invoices: ["999"] } },
+          { name: "hidden_all", rows: { invoices: "all" } },
+        ],
+      },
+    })
+  );
+  // Writes far more than 50 MB through write_csv, to check the executor's disk limit.
+  await writeFile(
+    path.join(scenarioDir, "generate_data.py"),
+    "import pandas as pd\nfor i in range(40):\n    write_csv(pd.DataFrame({'a': ['x' * 1000] * 5000}), f'big{i}')\n"
+  );
   await mkdir(outsideDir, { recursive: true });
   await writeFile(path.join(outsideDir, "secret.csv"), "s\n1\n");
   await settle();
@@ -40,8 +60,9 @@ afterAll(async () => {
   await rm(outsideDir, { recursive: true, force: true });
 });
 
-const part2 = (code: string, timeoutMs?: number) =>
-  client.run({ type: "part2", sessionId: "it-session", scenarioId, code, timeoutMs });
+/** Candidate code runs when the tests run imports server.py, so module-level code runs first. */
+const tests = (code: string, timeoutMs?: number, suite: "sample" | "hidden" = "sample") =>
+  client.run({ type: "tests", suite, sessionId: "it-session", scenarioId, code, timeoutMs });
 
 describe("executor reachability", () => {
   it("answers status and the smoke test on the published dev port", async () => {
@@ -53,10 +74,11 @@ describe("executor reachability", () => {
 });
 
 describe("run container isolation", () => {
-  it("blocks network, DNS, writes outside output/, host paths and app env, but runs pandas", async () => {
-    const result = await part2(`
-import json, os, socket
+  it("blocks network, DNS, writes, host paths and app env, but runs pandas and mcp", async () => {
+    const result = await tests(`
+import json, os, socket, sys
 import pandas as pd
+from mcp.server.fastmcp import FastMCP
 checks = {}
 def attempt(name, fn):
     try:
@@ -70,46 +92,114 @@ attempt("write_src", lambda: open("src/x.py", "w"))
 attempt("write_root", lambda: open("/etc/x", "w"))
 checks["host_paths"] = [p for p in ["/Users", "/home/fde", "/app", "/scenarios", "/exec", "/var/run/docker.sock", "/secret"] if os.path.exists(p)]
 checks["work"] = sorted(os.listdir("/work"))
+checks["src"] = sorted(os.listdir("/work/src"))
 checks["app_env"] = [k for k, v in os.environ.items() if v and (k.startswith("FDE_SIM") or "API_KEY" in k or "TOKEN" in k)]
 checks["uid"] = os.getuid()
-df = pd.read_csv("data/invoices.csv", dtype=str, keep_default_na=False)
-os.makedirs("output", exist_ok=True)
-df.to_csv("output/result.csv", index=False)
-print(json.dumps(checks))
+checks["rows"] = len(pd.read_csv("data/invoices.csv", dtype=str, keep_default_na=False))
+sys.__stdout__.write("CHECKS:" + json.dumps(checks) + "\\n")
+mcp = FastMCP("it")
+@mcp.tool()
+def total(invoices: list[dict]) -> dict:
+    return {"ids": [r["id"] for r in invoices]}
 `);
     expect(result.exitCode).toBe(0);
-    const checks = JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "{}");
-    expect(checks).toMatchObject({
+    const line = result.stdout.split("\n").find((l) => l.startsWith("CHECKS:")) ?? "CHECKS:{}";
+    expect(JSON.parse(line.slice("CHECKS:".length))).toMatchObject({
       network: "blocked",
       dns: "blocked",
       write_data: "blocked",
       write_src: "blocked",
       write_root: "blocked",
       host_paths: [],
-      work: ["data", "output", "src"],
+      work: ["data", "src"],
+      src: ["cases.json", "server.py"],
       app_env: [],
       uid: 10001,
+      rows: 2,
     });
-    expect(result.outputs.map((o) => o.path)).toEqual(["output/result.csv"]);
+    expect(result.outputs).toEqual([]);
+  });
+
+  it("calls the tool per case with rows picked by the first column, as text", async () => {
+    const code =
+      "def total(invoices):\n    return {'ids': [r['id'] for r in invoices], 'amounts': [r['amount'] for r in invoices]}\n";
+    const sample = parseToolEnvelope((await tests(code)).stdout);
+    expect(sample?.lint?.message).toBe("No problems Python would stop on");
+    expect(sample?.cases).toEqual([
+      {
+        name: "sample_first",
+        status: "ok",
+        result: { ids: ["001"], amounts: ["1.50"] },
+        error: null,
+      },
+      {
+        name: "sample_missing",
+        status: "setup",
+        result: null,
+        error: "invoices: no rows in invoices.csv with id 999",
+      },
+    ]);
+    const hidden = parseToolEnvelope((await tests(code, undefined, "hidden")).stdout);
+    expect(hidden?.cases.map((c) => c.result)).toEqual([
+      { ids: ["001", "002"], amounts: ["1.50", "N/A"] },
+    ]);
+  });
+
+  it("never runs the main block, converts Decimals and reports exceptions with their line", async () => {
+    const code = [
+      "from decimal import Decimal",
+      "def total(invoices):",
+      "    if any(r['id'] == '002' for r in invoices):",
+      "        raise ValueError('bad row')",
+      "    return {'sum': Decimal('1.505'), 'ids': {'b', 'a'}}",
+      "if __name__ == '__main__':",
+      "    raise SystemExit('main ran')",
+    ].join("\n");
+    const envelope = parseToolEnvelope((await tests(code, undefined, "hidden")).stdout);
+    expect(envelope?.importError).toBeNull();
+    expect(envelope?.cases[0]).toMatchObject({
+      status: "error",
+      error: "Line 4: ValueError: bad row",
+    });
+    const first = parseToolEnvelope((await tests(code)).stdout);
+    expect(first?.cases[0]?.result).toEqual({ sum: 1.505, ids: ["a", "b"] });
+  });
+
+  it("reports the lint error and fails every case when server.py doesn't compile", async () => {
+    const envelope = parseToolEnvelope((await tests("def total(:\n    pass\n")).stdout);
+    expect(envelope?.lint).toMatchObject({ ok: false, line: 1 });
+    expect(envelope?.cases.every((c) => c.status === "error")).toBe(true);
+    const lint = await client.run({
+      type: "lint",
+      sessionId: "it-session",
+      scenarioId,
+      code: "x = 1\n  y = 2\n",
+    });
+    expect(parseToolEnvelope(lint.stdout)?.lint).toMatchObject({ ok: false, line: 2 });
+  });
+
+  it("times out one slow case without losing the others", async () => {
+    const code =
+      "def total(invoices):\n    while invoices[0]['id'] == '001':\n        pass\n    return {}\n";
+    const envelope = parseToolEnvelope((await tests(code)).stdout);
+    expect(envelope?.cases[0]).toMatchObject({ status: "timeout" });
   });
 
   it("kills a run that writes more than 50 MB and flags it", async () => {
-    const result = await part2(
-      "import os\nos.makedirs('output', exist_ok=True)\nf = open('output/big.bin', 'wb')\nwhile True:\n    f.write(b'x' * 1_000_000)\n"
-    );
+    const result = await client.run({ type: "generate", sessionId: "it-session", scenarioId });
     expect(result.killReason).toBe("disk");
     expect(result.outputTooLarge).toBe(true);
     expect(result.outputs).toEqual([]);
   });
 
   it("kills a run at its timeout", async () => {
-    const result = await part2("while True:\n    pass\n", 3_000);
+    const result = await tests("while True:\n    pass\n", 3_000);
     expect(result.killReason).toBe("timeout");
     expect(result.durationMs).toBeLessThan(10_000);
   });
 
   it("caps stdout and flags the truncation", async () => {
-    const result = await part2("print('x' * 300_000)\n");
+    const result = await tests("import sys\nsys.__stdout__.write('x' * 300_000)\n");
     expect(result.stdoutTruncated).toBe(true);
     expect(result.stdout.length).toBeLessThanOrEqual(200_000);
   });
@@ -121,7 +211,7 @@ describe("scenario file safety", () => {
     await symlink(path.join(outsideDir, "secret.csv"), link);
     await settle();
     try {
-      await expect(part2("print(1)")).rejects.toMatchObject({ code: "scenario" });
+      await expect(tests("print(1)")).rejects.toMatchObject({ code: "scenario" });
     } finally {
       await rm(link);
       await settle();
@@ -137,7 +227,8 @@ describe("scenario file safety", () => {
     try {
       await expect(
         client.run({
-          type: "part2",
+          type: "tests",
+          suite: "sample",
           sessionId: "it-session",
           scenarioId: otherId,
           code: "print(1)",

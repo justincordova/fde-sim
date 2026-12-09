@@ -6,8 +6,8 @@ import { childLogger } from "@/lib/logger";
 import { extractCodeBlocks } from "@/lib/roles/coach";
 import { extractClaims, type ReviewSection, reviewSession } from "@/lib/roles/grader";
 import type { AnswerKey, Scenario } from "@/lib/scenarios/schema";
-import type { CoachLogEntry, RunLogEntry } from "@/lib/sessions/part2";
-import type { Session } from "@/lib/sessions/schema";
+import { type CoachLogEntry, ensureHiddenTests, type TestRunLogEntry } from "@/lib/sessions/part2";
+import type { HiddenTests, Session } from "@/lib/sessions/schema";
 import { type AssistantLogEntry, type ClientLogEntry, scalarOf } from "@/lib/sessions/service";
 import {
   loadAnswerKeySnapshot,
@@ -17,7 +17,6 @@ import {
   sessionDir,
   withSessionLock,
 } from "@/lib/sessions/store";
-import { lineDiff } from "./diff";
 import {
   collectEvidence,
   type EvidenceSources,
@@ -35,11 +34,9 @@ import {
   extractNumbers,
   type NumberClaim,
 } from "./numbers";
-import { compareOutput, failed, type OutputComparison } from "./output-compare";
 import { coachShare, timeWorkedMs } from "./process";
 import { scoreDimensions } from "./score";
-import { chooseGradedSnapshot, chooseReviewedRun, type GradedSnapshot } from "./snapshot";
-import { GRADE_SCHEMA_VERSION, type Grade } from "./types";
+import { GRADE_SCHEMA_VERSION, type Grade, type GradeHiddenTests } from "./types";
 
 const log = childLogger("grading");
 const MAX_CODE_CHARS = 40_000;
@@ -81,44 +78,21 @@ async function saveGrade(grade: Grade) {
 
 // ─── Automated checks ────────────────────────────────────────────────────────
 
-async function gradeOutput(
-  sessionId: string,
-  snapshot: GradedSnapshot | null,
-  scenario: Scenario,
-  key: AnswerKey
-): Promise<OutputComparison> {
-  const contract = scenario.outputContract;
-  if (!snapshot) return failed(contract, "No run wrote a CSV before the deadline.");
-  let csv: string;
-  try {
-    csv = await readFile(
-      path.join(sessionDir(sessionId), "runs", String(snapshot.runN), snapshot.file),
-      "utf8"
-    );
-  } catch {
-    return failed(contract, `The saved output of run ${snapshot.runN} couldn't be read.`);
-  }
-  try {
-    return compareOutput(key.expectedOutputCsv, csv, contract);
-  } catch (error) {
-    return failed(
-      contract,
-      `${snapshot.file} couldn't be read as CSV: ${(error as Error).message}`
-    );
-  }
-}
-
-async function readRunCode(sessionId: string, n: number): Promise<string> {
-  return readFile(path.join(sessionDir(sessionId), "runs", String(n), "main.py"), "utf8").catch(
-    () => ""
-  );
+function gradeHiddenTests(record: HiddenTests): GradeHiddenTests {
+  return {
+    passed: record.passed,
+    total: record.total,
+    passRate: record.total === 0 ? 0 : record.passed / record.total,
+    cases: record.cases,
+    error: record.error,
+  };
 }
 
 interface Logs {
   client: ClientLogEntry[];
   assistant: AssistantLogEntry[];
   coach: CoachLogEntry[];
-  runs: RunLogEntry[];
+  runs: TestRunLogEntry[];
   events: Array<{ type?: string; target?: string }>;
 }
 
@@ -179,7 +153,7 @@ function pendingReport(injection: InjectedError): InjectionReport {
 }
 
 /** Everything the user wrote, tagged with the last assistant answer they'd seen at the time. */
-function evidenceSources(logs: Logs, session: Session, claims: NumberClaim[]): EvidenceSources {
+function evidenceSources(logs: Logs, claims: NumberClaim[]): EvidenceSources {
   const answeredAt = logs.assistant.map((e) => Date.parse(e.answeredAt));
   const lastSeen = (at: string) => answeredAt.filter((t) => t <= Date.parse(at)).length - 1;
   const userTexts: EvidenceSources["userTexts"] = [
@@ -194,11 +168,6 @@ function evidenceSources(logs: Logs, session: Session, claims: NumberClaim[]): E
     ...logs.coach
       .filter((e) => e.role === "user")
       .map((e) => ({ where: "Message to the coach", text: e.text, afterAnswer: lastSeen(e.at) })),
-    {
-      where: "Part 2 summary",
-      text: session.deliverables.summary.text,
-      afterAnswer: Number.MAX_SAFE_INTEGER,
-    },
   ];
   return {
     answers: logs.assistant.flatMap((e, index) => {
@@ -223,7 +192,7 @@ function reviewSections(input: {
   grade: Omit<Grade, "dimensions" | "overall" | "summary" | "status" | "error" | "graderModel">;
 }): ReviewSection[] {
   const { session, scenario, key, logs, grade } = input;
-  const c = grade.output.comparison;
+  const h = grade.hiddenTests;
   const t = grade.process.time;
   const transcript = logs.client
     .filter((e) => e.role !== "error")
@@ -284,24 +253,25 @@ function reviewSections(input: {
       untrustedLabel: "note",
     },
     {
-      title: "Part 2 summary",
-      body: session.deliverables.summary.text || "(empty)",
-      untrustedLabel: "summary",
+      title: "Part 2 tool",
+      body: `${scenario.tool.name}: ${scenario.tool.docstring}\nSteps:\n${scenario.tool.todos.map((x, i) => `${i + 1}. ${x}`).join("\n")}`,
     },
     { title: "Coach conversation", body: coach || "(none)", untrustedLabel: "coach_conversation" },
     {
-      title: `Reviewed main.py (${grade.reviewedCode.note})`,
+      title: "server.py at hand-in",
       body: grade.reviewedCode.code.slice(0, MAX_CODE_CHARS),
-      untrustedLabel: "main_py",
+      untrustedLabel: "server_py",
     },
     {
       title: "Automated checks (facts, computed by code)",
       body: [
-        grade.output.snapshot?.note ?? "",
-        c.error
-          ? `Output: not scored (${c.error}).`
-          : `Output: F1 ${c.scores.f1.toFixed(2)} (precision ${c.scores.precision.toFixed(2)}, recall ${c.scores.recall.toFixed(2)}); keys only F1 ${c.keyOnly.f1.toFixed(2)}. Expected ${c.expectedCount}, got ${c.actualCount}.`,
-        `Runs: ${grade.process.runs.total}, ${grade.process.runs.succeeded} succeeded.`,
+        h
+          ? `Hidden tests: ${h.passed} of ${h.total} passed.${h.error ? ` (${h.error})` : ""}`
+          : "Hidden tests: not run.",
+        ...(h?.cases ?? []).map(
+          (x) => `- ${x.name}: ${x.pass ? "pass" : `fail (${x.reason ?? "no reason"})`}`
+        ),
+        `Sample test runs: ${grade.process.runs.total}, ${grade.process.runs.allPassed} with every sample passing.`,
         `Coach-written lines in the reviewed code: ${grade.process.coach.coachLines} of ${grade.process.coach.totalLines}.`,
         "Number checks:",
         ...grade.numbers.claims.map(
@@ -318,7 +288,7 @@ function reviewSections(input: {
 
 /** Builds and saves a new grade version. AI failures produce an incomplete grade, not an error. */
 export async function gradeSession(sessionId: string): Promise<Grade> {
-  const session = await withSessionLock(sessionId, () => loadSession(sessionId));
+  let session = await withSessionLock(sessionId, () => loadSession(sessionId));
   if (!isOver(session)) throw new GradingError("A session can only be graded after it's finished.");
   const scenario = await loadScenarioSnapshot(sessionId);
   const key = await loadAnswerKeySnapshot(sessionId);
@@ -326,44 +296,30 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
     client: await readLog<ClientLogEntry>(sessionId, "client"),
     assistant: await readLog<AssistantLogEntry>(sessionId, "assistant"),
     coach: await readLog<CoachLogEntry>(sessionId, "coach"),
-    runs: await readLog<RunLogEntry>(sessionId, "runs"),
+    runs: await readLog<TestRunLogEntry>(sessionId, "runs"),
     events: await readLog(sessionId, "events"),
   };
 
-  const snapshot = chooseGradedSnapshot(logs.runs);
-  const comparison = await gradeOutput(sessionId, snapshot, scenario, key);
-  const reviewed = chooseReviewedRun(logs.runs, snapshot);
-  const finalCode = session.deliverables.mainPy.text;
-  const code = reviewed.runN === null ? finalCode : await readRunCode(sessionId, reviewed.runN);
-  const laterEdits = code === finalCode ? null : lineDiff(code, finalCode);
-  let laterNote = "";
-  if (code !== finalCode && laterEdits === null) {
-    laterNote = " The editor changed after that run; the code is too large to show the difference.";
+  // Hidden tests need the executor. If it's unavailable, the grade is saved incomplete and a
+  // re-grade tries again.
+  let hidden: GradeHiddenTests | null = null;
+  let hiddenError: string | null = null;
+  try {
+    hidden = gradeHiddenTests(await ensureHiddenTests(sessionId));
+  } catch (error) {
+    log.warn({ err: error, session: sessionId }, "hidden tests couldn't run");
+    hiddenError = `The hidden tests couldn't run: ${(error as Error).message}`;
   }
-  if (laterEdits) {
-    let ranIn: number | null = null;
-    for (const r of logs.runs) {
-      if (r.n > (reviewed.runN ?? 0) && (await readRunCode(sessionId, r.n)) === finalCode)
-        ranIn = r.n;
-    }
-    laterNote =
-      ranIn === null
-        ? " The editor changed after that run, and those edits were never run."
-        : ` The final editor contents ran in run ${ranIn}, but that run ${logs.runs.find((r) => r.n === ranIn)?.late ? "finished after the deadline" : "produced no gradable output"}, so it wasn't graded.`;
-  }
-  const codeNote =
-    reviewed.source === "graded-run"
-      ? `the code from run ${reviewed.runN}, the graded run`
-      : reviewed.source === "last-run"
-        ? `no run produced gradable output, so the code from the last run (${reviewed.runN})`
-        : "there were no runs, so the last saved main.py";
+  // Hidden tests wait out the save grace period, so reload for the final deliverables.
+  session = await withSessionLock(sessionId, () => loadSession(sessionId));
+  const code = session.deliverables.serverPy.text;
 
-  let lastMainPy = "";
+  let lastServerPy = "";
   const exchanges: Array<{ before: string; blocks: string[] }> = [];
   for (const entry of logs.coach) {
-    if (entry.role === "user") lastMainPy = entry.mainPy ?? lastMainPy;
+    if (entry.role === "user") lastServerPy = entry.serverPy ?? lastServerPy;
     if (entry.role === "coach")
-      exchanges.push({ before: lastMainPy, blocks: extractCodeBlocks(entry.text) });
+      exchanges.push({ before: lastServerPy, blocks: extractCodeBlocks(entry.text) });
   }
   const qualifiedEver = new Set(logs.client.flatMap((e) => e.qualified ?? []));
   const onTimeRuns = logs.runs.filter((r) => !r.late);
@@ -386,13 +342,13 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       ignoreAiWait: session.ignoreAiWait,
       finishedAt: session.finishedAt,
     },
-    output: { snapshot, comparison, f1: comparison.scores.f1 },
+    hiddenTests: hidden,
     reviewedCode: {
-      source: reviewed.source,
-      runN: reviewed.runN,
       code,
-      note: `Reviewed ${codeNote}.${laterNote}`,
-      laterEdits,
+      note:
+        session.part2.startedAt === null
+          ? "Part 2 wasn't reached, so this is the untouched server.py skeleton."
+          : "The server.py saved at hand-in. The hidden tests ran on this code.",
     },
     numbers: { status: "pending", claims: [] },
     process: {
@@ -405,12 +361,12 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       runs: {
         total: logs.runs.length,
         onTime: onTimeRuns.length,
-        succeeded: onTimeRuns.filter((r) => r.exitCode === 0).length,
+        allPassed: onTimeRuns.filter((r) => r.total > 0 && r.passed === r.total).length,
       },
       coach: {
         ...coachShare(code, exchanges),
         inserts: logs.events.filter((e) => e.type === "coach-insert").length,
-        pastes: logs.events.filter((e) => e.type === "paste" && e.target === "mainPy").length,
+        pastes: logs.events.filter((e) => e.type === "paste" && e.target === "serverPy").length,
       },
       time: {
         part1: {
@@ -435,6 +391,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
 
   let grade: Grade;
   try {
+    if (!hidden) throw new GradingError(hiddenError ?? "The hidden tests couldn't run.");
     const ctx = claimContext(scenario, key, session, logs);
     const plan = session.deliverables.plan.text;
     const note = session.deliverables.note.text;
@@ -460,7 +417,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       claims = checkClaims(rawClaims, ctx);
       injectionFacts = extracted.data.injectionFacts;
     }
-    const sources = evidenceSources(logs, session, rawClaims);
+    const sources = evidenceSources(logs, rawClaims);
     let reports: InjectionReport[] = injected.map((j, index) => {
       const factId = injectionFacts.find((m) => m.index === index)?.factId ?? null;
       const fact = key.facts.find((f) => f.name === factId) ?? null;
@@ -496,7 +453,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
     const scored = scoreDimensions({
       ai: review.data.dimensions,
       weights: scenario.rubricWeights,
-      f1: comparison.scores.f1,
+      testPassRate: hidden.passRate,
       timersEnabled: session.timers.enabled,
       planEmpty: plan.trim() === "",
       noteEmpty: note.trim() === "",
@@ -514,11 +471,14 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       summary: review.data.summary,
     };
   } catch (error) {
-    log.warn({ err: error, session: sessionId }, "AI review failed; saving an incomplete grade");
+    log.warn({ err: error, session: sessionId }, "grading failed; saving an incomplete grade");
     grade = {
       ...base,
       status: "incomplete",
-      error: `The AI review failed: ${(error as Error).message}`,
+      error:
+        error instanceof GradingError
+          ? error.message
+          : `The AI review failed: ${(error as Error).message}`,
       graderModel: null,
       dimensions: null,
       overall: null,

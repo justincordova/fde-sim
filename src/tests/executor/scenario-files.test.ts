@@ -6,6 +6,7 @@ import {
   readHiddenFactIds,
   readScenarioData,
   readScenarioFile,
+  readToolCases,
   ScenarioFileError,
 } from "../../../executor/src/scenario-files.ts";
 
@@ -66,5 +67,39 @@ describe("scenario file reads", () => {
       ScenarioFileError
     );
     await expect(readScenarioFile(root, "../x", "solution.py")).rejects.toThrow(ScenarioFileError);
+  });
+});
+
+describe("readToolCases", () => {
+  const tool = {
+    name: "find_rows",
+    params: [{ name: "rows", file: "invoices" }],
+    cases: [
+      { name: "sample_one", sample: true, rows: { rows: ["1"] } },
+      { name: "hidden_all", rows: { rows: "all" } },
+    ],
+  };
+  const write = (value: unknown) =>
+    writeFile(path.join(root, "good", "scenario.json"), JSON.stringify({ tool: value }));
+
+  it("resolves each case's params to files and picks the suite", async () => {
+    await write(tool);
+    expect(await readToolCases(root, "good", "sample")).toEqual({
+      function: "find_rows",
+      cases: [{ name: "sample_one", args: { rows: { file: "invoices", rows: ["1"] } } }],
+    });
+    expect((await readToolCases(root, "good", "hidden")).cases.map((c) => c.name)).toEqual([
+      "hidden_all",
+    ]);
+    expect(await readToolCases(root, "good", "all")).toMatchObject({ cases: [{}, {}] });
+  });
+
+  it("rejects file names that could escape data/ and malformed rows", async () => {
+    await write({ ...tool, params: [{ name: "rows", file: "../secret" }] });
+    await expect(readToolCases(root, "good", "all")).rejects.toThrow(ScenarioFileError);
+    await write({ ...tool, cases: [{ name: "bad", rows: { rows: 5 } }] });
+    await expect(readToolCases(root, "good", "all")).rejects.toThrow(/needs rows for rows/);
+    await write({ ...tool, name: "os.system" });
+    await expect(readToolCases(root, "good", "all")).rejects.toThrow(/Python name/);
   });
 });

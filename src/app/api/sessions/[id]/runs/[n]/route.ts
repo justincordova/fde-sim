@@ -1,6 +1,6 @@
 import { jsonRoute } from "@/lib/api/route";
 import { ApiError } from "@/lib/api-error";
-import { readRun } from "@/lib/sessions/part2";
+import { readTestRun } from "@/lib/sessions/part2";
 import { loadSession, withSessionLock } from "@/lib/sessions/store";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +11,6 @@ export const GET = jsonRoute<{ params: Promise<{ id: string; n: string }> }>(
     const number = Number(n);
     if (!Number.isInteger(number) || number < 1) throw new ApiError(404, "No such run");
     await withSessionLock(id, () => loadSession(id));
-    return readRun(id, number);
+    return readTestRun(id, number);
   }
 );

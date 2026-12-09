@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Bank-to-GL reconciliation",
   "domain": "Record to report",
   "difficulty": "hard",
@@ -17,7 +17,7 @@
     "count": "Use the data assistant to count lines on each side, totals, and how many match under the rules you've agreed. Check how it counted.",
     "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the matching rules in order, the output, and how you'll check it.",
     "note": "Write Marcus a short note in plain language: what matched, what didn't and why, with numbers, and what you'll build.",
-    "part2": "Build the reconciliation in Python. Read bank.csv and gl.csv from data/, match them using the rules you agreed with Marcus, and write output/result.csv in the format shown in Output requirements."
+    "part2": "Build the reconciliation as the reconcile_cash tool in server.py. Follow the TODOs, apply the rules you agreed with Marcus, and check your work with the sample tests."
   },
   "files": [
     {
@@ -56,22 +56,30 @@
     "How the bank's systems assign transaction IDs."
   ],
   "timers": { "part1Minutes": 15, "part2Minutes": 30 },
-  "outputContract": {
-    "mode": "group",
-    "description": "One row per matched bank line or GL entry. Each match is a group: one bank line plus the GL entries it matches. Unmatched lines are left out.",
-    "keyColumns": [
-      {
-        "name": "source",
-        "meaning": "Which file the line comes from: bank or gl.",
-        "type": "string"
-      },
-      { "name": "id", "meaning": "The line's bank_txn_id or gl_entry_id.", "type": "string" }
+  "tool": {
+    "server": "cash-reconciler",
+    "name": "reconcile_cash",
+    "params": [
+      {"name": "bank", "file": "bank"},
+      {"name": "gl", "file": "gl"}
     ],
-    "groupColumn": {
-      "name": "match_id",
-      "meaning": "Any label you like, shared by a bank line and the GL entries it matches (for example M001)."
-    },
-    "valueColumns": []
+    "docstring": "Match bank lines to GL cash entries for the month.\n\nReturns {\"matches\": [{\"bank\": bank_txn_id, \"gl\": [gl_entry_id, ...]}, ...], \"unmatched_bank\": [bank_txn_id, ...], \"unmatched_gl\": [gl_entry_id, ...]}.\nmatches are sorted by bank_txn_id, and each match's gl list is sorted. A GL entry's amount is debit minus credit, so money in is positive on both sides.\nWhen several GL entries could match one bank line one-to-one, bank lines are taken in date order and each takes the earliest unmatched GL entry that fits.\nunmatched_bank and unmatched_gl are sorted; GL entries that aren't reconciling items don't appear in either list.",
+    "todos": [
+      "Parse dates and amounts on both sides into comparable values",
+      "Set aside GL entries that should never reach the bank, as Marcus described",
+      "Match bank lines to single GL entries by amount and date",
+      "Match the remaining bank lines that cover several GL entries",
+      "Build the result in the shape the docstring states, sorted"
+    ],
+    "cases": [
+      {"name": "sample_one_to_one", "sample": true, "rows": {"bank": ["BK880001", "BK880002", "BK880003", "BK880011"], "gl": ["JE-50016", "JE-50033", "JE-50028", "JE-50001"]}},
+      {"name": "sample_check_clears_later", "sample": true, "rows": {"bank": ["BK880055", "BK880071", "BK880004"], "gl": ["JE-50005", "JE-50067", "JE-50015", "JE-50002"]}},
+      {"name": "hidden_whole_month", "rows": {"bank": "all", "gl": "all"}},
+      {"name": "hidden_seven_day_window", "rows": {"bank": ["BK880072", "BK880078", "BK880079", "BK880005"], "gl": ["JE-50002", "JE-50004", "JE-50006", "JE-50019"]}},
+      {"name": "hidden_card_batches", "rows": {"bank": ["BK880010", "BK880028", "BK880001"], "gl": ["JE-50011", "JE-50012", "JE-50013", "JE-50024", "JE-50025", "JE-50026", "JE-50027", "JE-50016"]}},
+      {"name": "hidden_reversed_entries", "rows": {"bank": ["BK880001", "BK880162"], "gl": ["JE-50079", "JE-50104", "JE-50105", "JE-50123", "JE-50016"]}},
+      {"name": "hidden_bank_only_items", "rows": {"bank": ["BK880011", "BK880215", "BK880327", "BK880002"], "gl": ["JE-50033", "JE-50334"]}}
+    ]
   },
   "rubricWeights": {
     "client_questioning": 1,

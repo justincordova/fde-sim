@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "facts": [
     {
       "name": "flagged_day_count",
@@ -80,5 +80,691 @@
       "tolerance": 0.01
     }
   ],
-  "expectedOutputCsv": "employee_id,expense_date,excess_usd\nE2043,2026-09-11,11.72\nE2046,2026-07-06,46.83\nE2046,2026-08-02,8.84\nE2046,2026-09-20,7.91\nE2049,2026-07-29,1.15\nE2049,2026-09-15,10.18\nE2052,2026-07-15,9.68\nE2052,2026-09-19,56.76\nE2058,2026-09-10,51.84\nE2058,2026-09-15,21.46\nE2058,2026-09-17,37.58\nE2058,2026-09-30,65.63\nE2061,2026-07-17,13.62\nE2061,2026-08-31,60.42\nE2064,2026-07-13,25.86\nE2067,2026-07-26,14.06\nE2067,2026-09-27,66.28\nE2073,2026-07-20,30.8\nE2073,2026-07-24,58.01\nE2073,2026-08-08,8.4\nE2073,2026-08-16,19.25\nE2073,2026-09-04,9.22\nE2079,2026-07-27,48.66\nE2079,2026-09-07,2.26\nE2091,2026-07-02,10.28\nE2091,2026-09-09,34.23\nE2094,2026-07-18,15.87\nE2094,2026-08-12,3.16\nE2094,2026-09-15,10.63\nE2094,2026-09-19,10.95\nE2097,2026-08-08,5.51\nE2103,2026-07-20,1.27\nE2103,2026-08-16,38.08\nE2106,2026-07-31,5.81\nE2106,2026-08-05,9.8\nE2106,2026-08-22,3.69\nE2109,2026-07-22,1.89\nE2109,2026-08-19,52.69\nE2109,2026-09-12,48.58\nE2109,2026-09-24,89.03\nE2112,2026-07-12,1.83\nE2115,2026-07-19,19.24\nE2124,2026-09-13,5.17\nE2127,2026-08-06,1.93\nE2130,2026-07-19,3.1\nE2130,2026-07-20,7.12\nE2133,2026-07-18,13.96\nE2133,2026-07-21,67.53\nE2133,2026-08-11,19.36\nE2133,2026-08-18,27.22\nE2133,2026-09-14,0.5\nE2136,2026-07-07,1.63\nE2136,2026-07-13,2.43\nE2136,2026-09-24,9.27\nE2139,2026-07-06,11.33\nE2139,2026-08-29,89.06\nE2142,2026-07-30,14.46\nE2142,2026-09-20,30.95\nE2142,2026-09-21,19.98\nE2145,2026-09-06,2.24\nE2148,2026-07-07,6.84\nE2151,2026-07-17,79.12\nE2151,2026-09-20,14.77\nE2151,2026-09-25,1.5\nE2154,2026-08-01,15.74\nE2154,2026-08-19,42.57\nE2154,2026-09-18,17.71\nE2157,2026-09-25,3.25\nE2163,2026-08-07,11.29\nE2163,2026-09-23,0.02\nE2163,2026-09-26,14.92\nE2172,2026-07-23,0.43\nE2172,2026-09-04,3.68\nE2178,2026-07-05,1.95\nE2178,2026-07-16,25.95\nE2178,2026-07-23,50.39\nE2178,2026-08-26,0.44\nE2178,2026-09-08,14.83\nE2181,2026-07-25,1.69\nE2184,2026-08-24,27.05\nE2187,2026-08-19,14.5\nE2187,2026-08-30,3.89\nE2193,2026-07-09,8.83\nE2193,2026-09-02,7.08\nE2193,2026-09-26,1.82\nE2196,2026-07-13,6.77\nE2196,2026-07-24,9.03\nE2196,2026-08-21,10.77\nE2196,2026-09-20,7.84\nE2199,2026-07-03,13.4\nE2199,2026-08-15,7.04\nE2202,2026-07-16,12.97\nE2202,2026-08-15,88.59\nE2208,2026-09-14,17.11\nE2208,2026-09-27,4.4\nE2211,2026-09-24,13.8\nE2211,2026-09-27,6.78\nE2211,2026-09-28,5.27\nE2214,2026-09-14,2.98\nE2217,2026-07-03,0.2\nE2217,2026-07-19,17.0\nE2223,2026-07-29,1.27\nE2223,2026-08-09,57.41\nE2226,2026-08-18,5.18\nE2226,2026-08-30,44.54\nE2226,2026-09-08,5.43\nE2226,2026-09-22,3.36\nE2229,2026-07-19,10.15\nE2229,2026-07-28,45.65\n"
+  "tests": [
+    {
+      "name": "sample_meal_categories",
+      "sample": true,
+      "rows": {
+        "expense_lines": [
+          "XL00085",
+          "XL00086",
+          "XL00138",
+          "XL00139",
+          "XL00060"
+        ],
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2046",
+            "date": "2026-07-06",
+            "excess_usd": 46.83
+          },
+          {
+            "employee_id": "E2217",
+            "date": "2026-07-03",
+            "excess_usd": 0.2
+          }
+        ],
+        "total_excess_usd": 47.03
+      }
+    },
+    {
+      "name": "sample_not_meals",
+      "sample": true,
+      "rows": {
+        "expense_lines": [
+          "XL00002",
+          "XL00011",
+          "XL00322",
+          "XL00085",
+          "XL00086"
+        ],
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2217",
+            "date": "2026-07-03",
+            "excess_usd": 0.2
+          }
+        ],
+        "total_excess_usd": 0.2
+      }
+    },
+    {
+      "name": "hidden_whole_quarter",
+      "sample": false,
+      "rows": {
+        "expense_lines": "all",
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2043",
+            "date": "2026-09-11",
+            "excess_usd": 11.72
+          },
+          {
+            "employee_id": "E2046",
+            "date": "2026-07-06",
+            "excess_usd": 46.83
+          },
+          {
+            "employee_id": "E2046",
+            "date": "2026-08-02",
+            "excess_usd": 8.84
+          },
+          {
+            "employee_id": "E2046",
+            "date": "2026-09-20",
+            "excess_usd": 7.91
+          },
+          {
+            "employee_id": "E2049",
+            "date": "2026-07-29",
+            "excess_usd": 1.15
+          },
+          {
+            "employee_id": "E2049",
+            "date": "2026-09-15",
+            "excess_usd": 10.18
+          },
+          {
+            "employee_id": "E2052",
+            "date": "2026-07-15",
+            "excess_usd": 9.68
+          },
+          {
+            "employee_id": "E2052",
+            "date": "2026-09-19",
+            "excess_usd": 56.76
+          },
+          {
+            "employee_id": "E2058",
+            "date": "2026-09-10",
+            "excess_usd": 51.84
+          },
+          {
+            "employee_id": "E2058",
+            "date": "2026-09-15",
+            "excess_usd": 21.46
+          },
+          {
+            "employee_id": "E2058",
+            "date": "2026-09-17",
+            "excess_usd": 37.58
+          },
+          {
+            "employee_id": "E2058",
+            "date": "2026-09-30",
+            "excess_usd": 65.63
+          },
+          {
+            "employee_id": "E2061",
+            "date": "2026-07-17",
+            "excess_usd": 13.62
+          },
+          {
+            "employee_id": "E2061",
+            "date": "2026-08-31",
+            "excess_usd": 60.42
+          },
+          {
+            "employee_id": "E2064",
+            "date": "2026-07-13",
+            "excess_usd": 25.86
+          },
+          {
+            "employee_id": "E2067",
+            "date": "2026-07-26",
+            "excess_usd": 14.06
+          },
+          {
+            "employee_id": "E2067",
+            "date": "2026-09-27",
+            "excess_usd": 66.28
+          },
+          {
+            "employee_id": "E2073",
+            "date": "2026-07-20",
+            "excess_usd": 30.8
+          },
+          {
+            "employee_id": "E2073",
+            "date": "2026-07-24",
+            "excess_usd": 58.01
+          },
+          {
+            "employee_id": "E2073",
+            "date": "2026-08-08",
+            "excess_usd": 8.4
+          },
+          {
+            "employee_id": "E2073",
+            "date": "2026-08-16",
+            "excess_usd": 19.25
+          },
+          {
+            "employee_id": "E2073",
+            "date": "2026-09-04",
+            "excess_usd": 9.22
+          },
+          {
+            "employee_id": "E2079",
+            "date": "2026-07-27",
+            "excess_usd": 48.66
+          },
+          {
+            "employee_id": "E2079",
+            "date": "2026-09-07",
+            "excess_usd": 2.26
+          },
+          {
+            "employee_id": "E2091",
+            "date": "2026-07-02",
+            "excess_usd": 10.28
+          },
+          {
+            "employee_id": "E2091",
+            "date": "2026-09-09",
+            "excess_usd": 34.23
+          },
+          {
+            "employee_id": "E2094",
+            "date": "2026-07-18",
+            "excess_usd": 15.87
+          },
+          {
+            "employee_id": "E2094",
+            "date": "2026-08-12",
+            "excess_usd": 3.16
+          },
+          {
+            "employee_id": "E2094",
+            "date": "2026-09-15",
+            "excess_usd": 10.63
+          },
+          {
+            "employee_id": "E2094",
+            "date": "2026-09-19",
+            "excess_usd": 10.95
+          },
+          {
+            "employee_id": "E2097",
+            "date": "2026-08-08",
+            "excess_usd": 5.51
+          },
+          {
+            "employee_id": "E2103",
+            "date": "2026-07-20",
+            "excess_usd": 1.27
+          },
+          {
+            "employee_id": "E2103",
+            "date": "2026-08-16",
+            "excess_usd": 38.08
+          },
+          {
+            "employee_id": "E2106",
+            "date": "2026-07-31",
+            "excess_usd": 5.81
+          },
+          {
+            "employee_id": "E2106",
+            "date": "2026-08-05",
+            "excess_usd": 9.8
+          },
+          {
+            "employee_id": "E2106",
+            "date": "2026-08-22",
+            "excess_usd": 3.69
+          },
+          {
+            "employee_id": "E2109",
+            "date": "2026-07-22",
+            "excess_usd": 1.89
+          },
+          {
+            "employee_id": "E2109",
+            "date": "2026-08-19",
+            "excess_usd": 52.69
+          },
+          {
+            "employee_id": "E2109",
+            "date": "2026-09-12",
+            "excess_usd": 48.58
+          },
+          {
+            "employee_id": "E2109",
+            "date": "2026-09-24",
+            "excess_usd": 89.03
+          },
+          {
+            "employee_id": "E2112",
+            "date": "2026-07-12",
+            "excess_usd": 1.83
+          },
+          {
+            "employee_id": "E2115",
+            "date": "2026-07-19",
+            "excess_usd": 19.24
+          },
+          {
+            "employee_id": "E2124",
+            "date": "2026-09-13",
+            "excess_usd": 5.17
+          },
+          {
+            "employee_id": "E2127",
+            "date": "2026-08-06",
+            "excess_usd": 1.93
+          },
+          {
+            "employee_id": "E2130",
+            "date": "2026-07-19",
+            "excess_usd": 3.1
+          },
+          {
+            "employee_id": "E2130",
+            "date": "2026-07-20",
+            "excess_usd": 7.12
+          },
+          {
+            "employee_id": "E2133",
+            "date": "2026-07-18",
+            "excess_usd": 13.96
+          },
+          {
+            "employee_id": "E2133",
+            "date": "2026-07-21",
+            "excess_usd": 67.53
+          },
+          {
+            "employee_id": "E2133",
+            "date": "2026-08-11",
+            "excess_usd": 19.36
+          },
+          {
+            "employee_id": "E2133",
+            "date": "2026-08-18",
+            "excess_usd": 27.22
+          },
+          {
+            "employee_id": "E2133",
+            "date": "2026-09-14",
+            "excess_usd": 0.5
+          },
+          {
+            "employee_id": "E2136",
+            "date": "2026-07-07",
+            "excess_usd": 1.63
+          },
+          {
+            "employee_id": "E2136",
+            "date": "2026-07-13",
+            "excess_usd": 2.43
+          },
+          {
+            "employee_id": "E2136",
+            "date": "2026-09-24",
+            "excess_usd": 9.27
+          },
+          {
+            "employee_id": "E2139",
+            "date": "2026-07-06",
+            "excess_usd": 11.33
+          },
+          {
+            "employee_id": "E2139",
+            "date": "2026-08-29",
+            "excess_usd": 89.06
+          },
+          {
+            "employee_id": "E2142",
+            "date": "2026-07-30",
+            "excess_usd": 14.46
+          },
+          {
+            "employee_id": "E2142",
+            "date": "2026-09-20",
+            "excess_usd": 30.95
+          },
+          {
+            "employee_id": "E2142",
+            "date": "2026-09-21",
+            "excess_usd": 19.98
+          },
+          {
+            "employee_id": "E2145",
+            "date": "2026-09-06",
+            "excess_usd": 2.24
+          },
+          {
+            "employee_id": "E2148",
+            "date": "2026-07-07",
+            "excess_usd": 6.84
+          },
+          {
+            "employee_id": "E2151",
+            "date": "2026-07-17",
+            "excess_usd": 79.12
+          },
+          {
+            "employee_id": "E2151",
+            "date": "2026-09-20",
+            "excess_usd": 14.77
+          },
+          {
+            "employee_id": "E2151",
+            "date": "2026-09-25",
+            "excess_usd": 1.5
+          },
+          {
+            "employee_id": "E2154",
+            "date": "2026-08-01",
+            "excess_usd": 15.74
+          },
+          {
+            "employee_id": "E2154",
+            "date": "2026-08-19",
+            "excess_usd": 42.57
+          },
+          {
+            "employee_id": "E2154",
+            "date": "2026-09-18",
+            "excess_usd": 17.71
+          },
+          {
+            "employee_id": "E2157",
+            "date": "2026-09-25",
+            "excess_usd": 3.25
+          },
+          {
+            "employee_id": "E2163",
+            "date": "2026-08-07",
+            "excess_usd": 11.29
+          },
+          {
+            "employee_id": "E2163",
+            "date": "2026-09-23",
+            "excess_usd": 0.02
+          },
+          {
+            "employee_id": "E2163",
+            "date": "2026-09-26",
+            "excess_usd": 14.92
+          },
+          {
+            "employee_id": "E2172",
+            "date": "2026-07-23",
+            "excess_usd": 0.43
+          },
+          {
+            "employee_id": "E2172",
+            "date": "2026-09-04",
+            "excess_usd": 3.68
+          },
+          {
+            "employee_id": "E2178",
+            "date": "2026-07-05",
+            "excess_usd": 1.95
+          },
+          {
+            "employee_id": "E2178",
+            "date": "2026-07-16",
+            "excess_usd": 25.95
+          },
+          {
+            "employee_id": "E2178",
+            "date": "2026-07-23",
+            "excess_usd": 50.39
+          },
+          {
+            "employee_id": "E2178",
+            "date": "2026-08-26",
+            "excess_usd": 0.44
+          },
+          {
+            "employee_id": "E2178",
+            "date": "2026-09-08",
+            "excess_usd": 14.83
+          },
+          {
+            "employee_id": "E2181",
+            "date": "2026-07-25",
+            "excess_usd": 1.69
+          },
+          {
+            "employee_id": "E2184",
+            "date": "2026-08-24",
+            "excess_usd": 27.05
+          },
+          {
+            "employee_id": "E2187",
+            "date": "2026-08-19",
+            "excess_usd": 14.5
+          },
+          {
+            "employee_id": "E2187",
+            "date": "2026-08-30",
+            "excess_usd": 3.89
+          },
+          {
+            "employee_id": "E2193",
+            "date": "2026-07-09",
+            "excess_usd": 8.83
+          },
+          {
+            "employee_id": "E2193",
+            "date": "2026-09-02",
+            "excess_usd": 7.08
+          },
+          {
+            "employee_id": "E2193",
+            "date": "2026-09-26",
+            "excess_usd": 1.82
+          },
+          {
+            "employee_id": "E2196",
+            "date": "2026-07-13",
+            "excess_usd": 6.77
+          },
+          {
+            "employee_id": "E2196",
+            "date": "2026-07-24",
+            "excess_usd": 9.03
+          },
+          {
+            "employee_id": "E2196",
+            "date": "2026-08-21",
+            "excess_usd": 10.77
+          },
+          {
+            "employee_id": "E2196",
+            "date": "2026-09-20",
+            "excess_usd": 7.84
+          },
+          {
+            "employee_id": "E2199",
+            "date": "2026-07-03",
+            "excess_usd": 13.4
+          },
+          {
+            "employee_id": "E2199",
+            "date": "2026-08-15",
+            "excess_usd": 7.04
+          },
+          {
+            "employee_id": "E2202",
+            "date": "2026-07-16",
+            "excess_usd": 12.97
+          },
+          {
+            "employee_id": "E2202",
+            "date": "2026-08-15",
+            "excess_usd": 88.59
+          },
+          {
+            "employee_id": "E2208",
+            "date": "2026-09-14",
+            "excess_usd": 17.11
+          },
+          {
+            "employee_id": "E2208",
+            "date": "2026-09-27",
+            "excess_usd": 4.4
+          },
+          {
+            "employee_id": "E2211",
+            "date": "2026-09-24",
+            "excess_usd": 13.8
+          },
+          {
+            "employee_id": "E2211",
+            "date": "2026-09-27",
+            "excess_usd": 6.78
+          },
+          {
+            "employee_id": "E2211",
+            "date": "2026-09-28",
+            "excess_usd": 5.27
+          },
+          {
+            "employee_id": "E2214",
+            "date": "2026-09-14",
+            "excess_usd": 2.98
+          },
+          {
+            "employee_id": "E2217",
+            "date": "2026-07-03",
+            "excess_usd": 0.2
+          },
+          {
+            "employee_id": "E2217",
+            "date": "2026-07-19",
+            "excess_usd": 17
+          },
+          {
+            "employee_id": "E2223",
+            "date": "2026-07-29",
+            "excess_usd": 1.27
+          },
+          {
+            "employee_id": "E2223",
+            "date": "2026-08-09",
+            "excess_usd": 57.41
+          },
+          {
+            "employee_id": "E2226",
+            "date": "2026-08-18",
+            "excess_usd": 5.18
+          },
+          {
+            "employee_id": "E2226",
+            "date": "2026-08-30",
+            "excess_usd": 44.54
+          },
+          {
+            "employee_id": "E2226",
+            "date": "2026-09-08",
+            "excess_usd": 5.43
+          },
+          {
+            "employee_id": "E2226",
+            "date": "2026-09-22",
+            "excess_usd": 3.36
+          },
+          {
+            "employee_id": "E2229",
+            "date": "2026-07-19",
+            "excess_usd": 10.15
+          },
+          {
+            "employee_id": "E2229",
+            "date": "2026-07-28",
+            "excess_usd": 45.65
+          }
+        ],
+        "total_excess_usd": 2143.4
+      }
+    },
+    {
+      "name": "hidden_senior_cap",
+      "sample": false,
+      "rows": {
+        "expense_lines": [
+          "XL00322",
+          "XL00323",
+          "XL00371",
+          "XL00372",
+          "XL00138",
+          "XL00139"
+        ],
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2046",
+            "date": "2026-07-06",
+            "excess_usd": 46.83
+          }
+        ],
+        "total_excess_usd": 46.83
+      }
+    },
+    {
+      "name": "hidden_toronto_cad",
+      "sample": false,
+      "rows": {
+        "expense_lines": [
+          "XL00070",
+          "XL00071",
+          "XL00155",
+          "XL00156",
+          "XL00085",
+          "XL00086"
+        ],
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2217",
+            "date": "2026-07-03",
+            "excess_usd": 0.2
+          }
+        ],
+        "total_excess_usd": 0.2
+      }
+    },
+    {
+      "name": "hidden_team_meals",
+      "sample": false,
+      "rows": {
+        "expense_lines": [
+          "XL00006",
+          "XL00011",
+          "XL00012",
+          "XL00138",
+          "XL00139"
+        ],
+        "employees": "all"
+      },
+      "expected": {
+        "overages": [
+          {
+            "employee_id": "E2046",
+            "date": "2026-07-06",
+            "excess_usd": 46.83
+          }
+        ],
+        "total_excess_usd": 46.83
+      }
+    }
+  ]
 }

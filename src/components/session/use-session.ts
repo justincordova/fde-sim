@@ -89,7 +89,7 @@ export type SaveState = "saved" | "saving" | "unsaved" | "locked" | "error";
 
 interface SaverOptions {
   sessionId: string;
-  name: "plan" | "note" | "summary" | "mainPy";
+  name: "plan" | "note" | "serverPy";
   serverText: string;
   serverRevision: number;
   editable: boolean;

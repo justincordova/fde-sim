@@ -23,6 +23,19 @@ describe.each(ids)("seed scenario %s", (id) => {
       for (const a of fact.affects) expect(names).toContain(a);
   });
 
+  it("has an answer-key test for every tool case, computed by solution_tool.py", () => {
+    expect(key.tests.map((t) => [t.name, t.sample])).toEqual(
+      scenario.tool.cases.map((c) => [c.name, c.sample === true])
+    );
+    expect(scenario.tool.todos.length).toBeGreaterThanOrEqual(3);
+    expect(scenario.tool.todos.length).toBeLessThanOrEqual(5);
+  });
+
+  it("keeps the tool's cases out of the public view", () => {
+    const publicJson = JSON.stringify(toPublicScenario(id, scenario));
+    for (const c of scenario.tool.cases) expect(publicJson).not.toContain(c.name);
+  });
+
   it("defaults to the real assessment's 15 + 30 minute timers", () => {
     expect(scenario.timers).toEqual({ part1Minutes: 15, part2Minutes: 30 });
   });

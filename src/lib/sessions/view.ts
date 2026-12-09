@@ -2,6 +2,7 @@ import "server-only";
 import type { RenderedResult } from "@/lib/roles/assistant";
 import { type PublicScenario, toPublicScenario } from "@/lib/scenarios/store";
 import { type Access, access } from "./engine";
+import type { TestRunLogEntry } from "./part2";
 import type { DeliverableName, Session } from "./schema";
 import type { AssistantLogEntry, ClientLogEntry } from "./service";
 import { loadScenarioSnapshot, readLog } from "./store";
@@ -33,14 +34,22 @@ export interface PublicCoachMessage {
   late: boolean;
 }
 
+/** One sample test run. Full results (expected and actual values) come from /runs/<n>. */
 export interface PublicRunSummary {
   n: number;
   startedAt: string;
   finishedAt: string;
-  exitCode: number | null;
-  killReason: string | null;
   late: boolean;
-  outputFiles: string[];
+  passed: number;
+  total: number;
+}
+
+/** Hidden test results once the session is over: pass/fail and a reason, never the case names. */
+export interface PublicHiddenTests {
+  passed: number;
+  total: number;
+  cases: Array<{ pass: boolean; reason: string | null }>;
+  error: string | null;
 }
 
 export interface PublicSession {
@@ -62,6 +71,8 @@ export interface PublicSession {
   assistant: PublicAssistantAnswer[];
   coach: PublicCoachMessage[];
   runs: PublicRunSummary[];
+  /** Null until the session is over and the hidden tests have run. */
+  hiddenTests: PublicHiddenTests | null;
   aiWaitMs: Session["aiWaitMs"];
   serverNow: string;
 }
@@ -74,8 +85,9 @@ export async function publicSession(session: Session): Promise<PublicSession> {
   const scenario = await loadScenarioSnapshot(session.id);
   const clientLog = await readLog<ClientLogEntry>(session.id, "client");
   const assistantLog = await readLog<AssistantLogEntry>(session.id, "assistant");
-  const coachLog = await readLog<PublicCoachMessage & { mainPy?: string }>(session.id, "coach");
-  const runsLog = await readLog<PublicRunSummary>(session.id, "runs");
+  const coachLog = await readLog<PublicCoachMessage>(session.id, "coach");
+  const runsLog = await readLog<TestRunLogEntry>(session.id, "runs");
+  const over = session.state === "finished" || session.state === "abandoned";
   const d = session.deliverables;
   return {
     id: session.id,
@@ -94,8 +106,7 @@ export async function publicSession(session: Session): Promise<PublicSession> {
     deliverables: {
       plan: { text: d.plan.text, revision: d.plan.revision },
       note: { text: d.note.text, revision: d.note.revision },
-      summary: { text: d.summary.text, revision: d.summary.revision },
-      mainPy: { text: d.mainPy.text, revision: d.mainPy.revision },
+      serverPy: { text: d.serverPy.text, revision: d.serverPy.revision },
     },
     client: clientLog.map((e) => ({ role: e.role, text: e.text, at: e.at, late: e.late ?? false })),
     assistant: assistantLog.map((e) => ({
@@ -115,11 +126,19 @@ export async function publicSession(session: Session): Promise<PublicSession> {
       n: r.n,
       startedAt: r.startedAt,
       finishedAt: r.finishedAt,
-      exitCode: r.exitCode,
-      killReason: r.killReason,
       late: r.late,
-      outputFiles: r.outputFiles,
+      passed: r.passed,
+      total: r.total,
     })),
+    hiddenTests:
+      over && session.hiddenTests
+        ? {
+            passed: session.hiddenTests.passed,
+            total: session.hiddenTests.total,
+            cases: session.hiddenTests.cases.map((c) => ({ pass: c.pass, reason: c.reason })),
+            error: session.hiddenTests.error,
+          }
+        : null,
     aiWaitMs: session.aiWaitMs,
     serverNow: new Date().toISOString(),
   };

@@ -18,11 +18,15 @@ export const MOUNTS: Record<
     { dir: "data", writable: false },
     { dir: "output", writable: true },
   ],
-  part2: [
+  reference: [
     { dir: "src", writable: false },
     { dir: "data", writable: false },
-    { dir: "output", writable: true },
   ],
+  tests: [
+    { dir: "src", writable: false },
+    { dir: "data", writable: false },
+  ],
+  lint: [{ dir: "src", writable: false }],
 };
 
 export function writableDirs(type: RunType): Array<"data" | "output"> {
@@ -42,8 +46,12 @@ function pythonCommand(type: RunType, naiveFactId: string | undefined): string[]
         "solution",
         ...(naiveFactId ? [naiveFactId] : []),
       ];
-    case "part2":
-      return ["python", "src/main.py"];
+    case "reference":
+      return ["python", "/opt/fde-sim/run_tool.py", "reference"];
+    case "tests":
+      return ["python", "/opt/fde-sim/run_tool.py", "tests"];
+    case "lint":
+      return ["python", "/opt/fde-sim/run_tool.py", "lint"];
   }
 }
 

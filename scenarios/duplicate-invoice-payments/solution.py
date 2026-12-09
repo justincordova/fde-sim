@@ -65,9 +65,6 @@ dups = candidates[sizes >= 2].sort_values(key + ["paid", "payment_id"]).copy()
 dups["group_number"] = dups.groupby(key, sort=True).ngroup() + 1
 dups["duplicate_group"] = dups["group_number"].map(lambda n: f"D{n:03d}")
 
-result = dups[["payment_id", "duplicate_group"]].reset_index(drop=True)
-write_csv(result, "result", target="output")
-
 group_sizes = dups.groupby("duplicate_group")["payment_id"].size()
 group_cents = dups.groupby("duplicate_group")["cents"].first()
 extra_cents = int(((group_sizes - 1) * group_cents).sum())

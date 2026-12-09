@@ -7,7 +7,7 @@ import { Kbd, useModKey } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
-import type { RunDetail } from "@/lib/sessions/part2";
+import type { TestRunDetail } from "@/lib/sessions/part2";
 import type { PublicSession } from "@/lib/sessions/view";
 import { api } from "@/utils/api-client";
 import { AssistantChat } from "./assistant-chat";
@@ -16,9 +16,9 @@ import { CoachChat } from "./coach-chat";
 import type { EditorHandle } from "./code-editor";
 import { DeliverableEditor, SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
 import { Materials } from "./materials";
-import { OutputRequirements } from "./output-requirements";
 import { NOTE_HINT, PLAN_HINT } from "./part1-view";
-import { RunResults } from "./run-results";
+import { TestResults } from "./test-results";
+import { ToolSpec } from "./tool-spec";
 import { useDeliverable } from "./use-session";
 
 const CodeEditor = dynamic(() => import("./code-editor").then((m) => m.CodeEditor), {
@@ -42,7 +42,7 @@ export function EditorSkeleton() {
   );
 }
 
-type SideTab = "coach" | "summary" | "plan" | "note" | "materials" | "transcripts";
+type SideTab = "coach" | "plan" | "note" | "materials" | "transcripts";
 
 export function Part2View({
   session,
@@ -55,14 +55,14 @@ export function Part2View({
   tabId: string;
   serverNow: () => number;
   onConflict: () => void;
-  sendCoach: (message: string, mainPy: string) => Promise<void>;
+  sendCoach: (message: string, serverPy: string) => Promise<void>;
 }) {
   const editable = session.access.editor === "use";
   const main = useDeliverable({
     sessionId: session.id,
-    name: "mainPy",
-    serverText: session.deliverables.mainPy.text,
-    serverRevision: session.deliverables.mainPy.revision,
+    name: "serverPy",
+    serverText: session.deliverables.serverPy.text,
+    serverRevision: session.deliverables.serverPy.revision,
     editable,
     tabId,
     serverNow,
@@ -72,17 +72,17 @@ export function Part2View({
   const codeRef = useRef(main.text);
   codeRef.current = main.text;
   const editorRef = useRef<EditorHandle | null>(null);
-  const [run, setRun] = useState<RunDetail | null>(null);
+  const [run, setRun] = useState<TestRunDetail | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [tab, setTab] = useState<SideTab>("coach");
   const mod = useModKey();
-  useSaveErrorToast(main.state, main.message, "main.py");
+  useSaveErrorToast(main.state, main.message, "server.py");
 
   const lastRunNumber = session.runs.at(-1)?.n;
   useEffect(() => {
     if (lastRunNumber === undefined || run) return;
-    api<RunDetail>(`/api/sessions/${session.id}/runs/${lastRunNumber}`)
+    api<TestRunDetail>(`/api/sessions/${session.id}/runs/${lastRunNumber}`)
       .then(setRun)
       .catch(() => undefined);
   }, [lastRunNumber, run, session.id]);
@@ -94,7 +94,7 @@ export function Part2View({
     try {
       await main.flush();
       setRun(
-        await api<RunDetail>(`/api/sessions/${session.id}/run`, {
+        await api<TestRunDetail>(`/api/sessions/${session.id}/tests`, {
           method: "POST",
           body: { code: codeRef.current },
         })
@@ -126,7 +126,6 @@ export function Part2View({
 
   const tabs: Array<{ id: SideTab; label: string }> = [
     { id: "coach", label: "Coach" },
-    { id: "summary", label: "Summary" },
     { id: "plan", label: "Plan" },
     { id: "note", label: "Note" },
     { id: "materials", label: "Brief and data" },
@@ -138,7 +137,7 @@ export function Part2View({
       <section aria-label="Code" className="flex min-h-0 flex-col">
         <div className="mb-2 flex items-center justify-between">
           <p className="flex items-baseline gap-3">
-            <span className="font-mono text-[14px] font-medium">main.py</span>
+            <span className="font-mono text-[14px] font-medium">server.py</span>
             {editable ? (
               <SaveIndicator state={main.state} />
             ) : (
@@ -152,7 +151,7 @@ export function Part2View({
             busy={running}
             aria-keyshortcuts="Meta+Enter Control+Enter"
           >
-            Run
+            Run sample tests
             <span className="flex gap-0.5" aria-hidden="true">
               <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">{mod}</Kbd>
               <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">↵</Kbd>
@@ -171,7 +170,7 @@ export function Part2View({
             onPaste={(length) =>
               void api(`/api/sessions/${session.id}/events`, {
                 method: "POST",
-                body: { type: "paste", target: "mainPy", length },
+                body: { type: "paste", target: "serverPy", length },
               }).catch(() => undefined)
             }
             onReady={(handle) => {
@@ -188,12 +187,12 @@ export function Part2View({
               {runError}
             </p>
           )}
-          <RunResults run={run} running={running} mod={mod} />
+          <TestResults run={run} running={running} mod={mod} />
         </div>
       </section>
 
       <section aria-label="Tools" className="flex min-h-0 flex-col gap-3">
-        <OutputRequirements scenario={session.scenario} />
+        <ToolSpec scenario={session.scenario} />
         <Tabs
           label="Tools"
           items={tabs}
@@ -208,22 +207,6 @@ export function Part2View({
                 currentCode={() => codeRef.current}
                 send={sendCoach}
                 onInsert={insert}
-              />
-            )}
-            {tab === "summary" && (
-              <DeliverableEditor
-                sessionId={session.id}
-                name="summary"
-                label="Summary"
-                hint="What the tool does, how to run it, assumptions and known limits."
-                placeholder={"What it does:\nHow to run it:\nAssumptions:\nKnown limits:"}
-                serverText={session.deliverables.summary.text}
-                serverRevision={session.deliverables.summary.revision}
-                editable={session.access.summary === "use"}
-                tabId={tabId}
-                serverNow={serverNow}
-                deadline={session.part2.deadline}
-                onConflict={onConflict}
               />
             )}
             {tab === "plan" && (

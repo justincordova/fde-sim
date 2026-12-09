@@ -9,7 +9,8 @@ import { type AssistantHistoryItem, answerQuestion, type Envelope } from "@/lib/
 import { clientTurn } from "@/lib/roles/client";
 import { describeData } from "@/lib/roles/data-context";
 import { contentHash } from "@/lib/scenarios/hash";
-import { scenarioDir, scenarioStatus } from "@/lib/scenarios/store";
+import { loadScenario, scenarioDir, scenarioStatus } from "@/lib/scenarios/store";
+import { renderServerPy } from "@/lib/scenarios/tool";
 import { RUNNER_VERSION } from "../../../shared/runner.ts";
 import {
   applySave,
@@ -147,6 +148,7 @@ async function createNewSession(
       ignoreAiWait: input.ignoreAiWait,
       unreliable: input.unreliable,
       roles,
+      serverPy: renderServerPy((await loadScenario(input.scenarioId)).tool),
     },
     now
   );
@@ -486,7 +488,7 @@ export async function applyTransition(id: string, action: Transition) {
   });
   if (action === "finish" || action === "abandon") {
     getExecutor()
-      .kill(id, "part2")
+      .kill(id, "tests")
       .catch((error: Error) => log.warn({ err: error, session: id }, "couldn't kill Part 2 runs"));
   }
   return session;

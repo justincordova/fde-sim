@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Duplicate invoice payments",
   "domain": "Accounts payable",
   "difficulty": "medium",
@@ -17,7 +17,7 @@
     "count": "Use the data assistant to count what matters: payments, vendors, duplicates by Dana's rule, and the money involved. Check how it counted.",
     "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the exact duplicate rule, steps, the output, and how you'll check it.",
     "note": "Write Dana a short note in plain language: what you found, with numbers, what you'll build, and what's still open.",
-    "part2": "Build the duplicate-payment check in Python. Read the two CSVs from data/, apply the rule you agreed with Dana, and write output/result.csv in the format shown in Output requirements."
+    "part2": "Build the duplicate check as the find_duplicate_payments tool in server.py. Follow the TODOs, apply the rules you agreed with Dana, and check your work with the sample tests."
   },
   "files": [
     {
@@ -57,17 +57,30 @@
     "Anything about the vendors' own systems."
   ],
   "timers": { "part1Minutes": 15, "part2Minutes": 30 },
-  "outputContract": {
-    "mode": "group",
-    "description": "One row per payment that belongs to a set of duplicate payments. Payments that aren't duplicated are left out.",
-    "keyColumns": [
-      { "name": "payment_id", "meaning": "The payment's ID from payments.csv.", "type": "string" }
+  "tool": {
+    "server": "duplicate-checker",
+    "name": "find_duplicate_payments",
+    "params": [
+      {"name": "payments", "file": "payments"},
+      {"name": "vendors", "file": "vendors"}
     ],
-    "groupColumn": {
-      "name": "duplicate_group",
-      "meaning": "Any label you like, shared by all payments of the same invoice (for example D001)."
-    },
-    "valueColumns": []
+    "docstring": "Find invoices that were paid more than once.\n\nReturns {\"groups\": [[payment_id, ...], ...], \"duplicate_amount_usd\": float}.\nEach group lists the payment_ids that paid the same invoice, sorted; groups are sorted by their first payment_id.\nduplicate_amount_usd is the money paid beyond the first payment of each group, rounded to cents.\nPayments that aren't duplicated don't appear.",
+    "todos": [
+      "Clean the fields you match on: invoice numbers, amounts and dates are typed in several formats",
+      "Decide which payments can count, using what Dana told you",
+      "Work out which supplier each payment went to, using the vendor master",
+      "Group payments of the same invoice and keep the groups with two or more",
+      "Build the result in the shape the docstring states, sorted"
+    ],
+    "cases": [
+      {"name": "sample_invoice_formats", "sample": true, "rows": {"payments": ["P100002", "P100007", "P100266", "P100298", "P100048", "P100262"], "vendors": "all"}},
+      {"name": "sample_amount_formats", "sample": true, "rows": {"payments": ["P100121", "P100304", "P100379", "P100420", "P100003", "P100004"], "vendors": "all"}},
+      {"name": "hidden_whole_extract", "rows": {"payments": "all", "vendors": "all"}},
+      {"name": "hidden_recreated_vendor", "rows": {"payments": ["P100068", "P100722", "P100166", "P100758", "P100010"], "vendors": "all"}},
+      {"name": "hidden_voided_payments", "rows": {"payments": ["P100171", "P100392", "P100351", "P100422", "P100447", "P100517", "P100048", "P100262"], "vendors": "all"}},
+      {"name": "hidden_monthly_invoices", "rows": {"payments": ["P100031", "P100257", "P100279", "P100312", "P100650", "P100870", "P101018", "P100043", "P100325", "P100334", "P100642", "P100768", "P101082"], "vendors": "all"}},
+      {"name": "hidden_mixed_formats", "rows": {"payments": ["P100846", "P101101", "P100814", "P101066", "P100776", "P101017", "P100005"], "vendors": "all"}}
+    ]
   },
   "rubricWeights": {
     "client_questioning": 1,

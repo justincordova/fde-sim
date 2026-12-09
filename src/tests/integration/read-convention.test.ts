@@ -25,19 +25,22 @@ out = {}
 for name, df in dfs.items():
     same = run_script.load_csv(name).equals(df)
     out[name] = {"same": bool(same), "columns": list(df.columns), "rows": df.values.tolist()}
-print(json.dumps(out))
+sys.__stdout__.write("PROBE:" + json.dumps(out) + "\\n")
 `;
 
 describe.each(seeds)("shared read convention: %s", (scenarioId) => {
   it("dfs, load_csv and the preview parser produce identical tables", async () => {
+    // A tests run imports server.py, so the probe runs as module-level code.
     const result = await client.run({
-      type: "part2",
+      type: "tests",
+      suite: "sample",
       sessionId: "it-read",
       scenarioId,
       code: PROBE,
     });
     expect(result.exitCode).toBe(0);
-    const python = JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "{}") as Record<
+    const line = result.stdout.split("\n").find((l) => l.startsWith("PROBE:")) ?? "PROBE:{}";
+    const python = JSON.parse(line.slice("PROBE:".length)) as Record<
       string,
       { same: boolean; columns: string[]; rows: string[][] }
     >;

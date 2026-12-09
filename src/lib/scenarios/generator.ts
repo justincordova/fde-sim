@@ -83,13 +83,14 @@ function prettyJson(raw: string): string {
   }
 }
 
-/** Writes the model's three files. Rebuild-mode validation then writes data/ and answer_key.json. */
+/** Writes the model's four files. Rebuild-mode validation then writes data/ and answer_key.json. */
 async function writeDraft(id: string, files: GeneratedScenario) {
   const dir = scenarioDir(id);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "scenario.json"), prettyJson(files.scenarioJson));
   await writeFile(path.join(dir, "generate_data.py"), withNewline(files.generateDataPy));
   await writeFile(path.join(dir, "solution.py"), withNewline(files.solutionPy));
+  await writeFile(path.join(dir, "solution_tool.py"), withNewline(files.solutionToolPy));
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
 }
 

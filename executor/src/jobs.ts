@@ -22,6 +22,7 @@ import {
   readHiddenFactIds,
   readScenarioData,
   readScenarioFile,
+  readToolCases,
   ScenarioFileError,
 } from "./scenario-files.ts";
 import { PrioritySlots } from "./slots.ts";
@@ -143,9 +144,30 @@ async function stageJob(config: JobConfig, jobId: string, req: ParsedRunRequest)
     case "assistant":
       await writeFile(path.join(src, "code.py"), req.code ?? "", { mode: 0o644 });
       break;
-    case "part2":
-      await writeFile(path.join(src, "main.py"), req.code ?? "", { mode: 0o644 });
+    case "tests": {
+      const cases = await readToolCases(
+        config.scenariosRoot,
+        req.scenarioId,
+        req.suite ?? "sample"
+      );
+      await writeFile(path.join(src, "server.py"), req.code ?? "", { mode: 0o644 });
+      await writeFile(path.join(src, "cases.json"), JSON.stringify(cases), { mode: 0o644 });
       break;
+    }
+    case "lint":
+      await writeFile(path.join(src, "server.py"), req.code ?? "", { mode: 0o644 });
+      break;
+    case "reference": {
+      const cases = await readToolCases(config.scenariosRoot, req.scenarioId, "all");
+      const script = await readScenarioFile(
+        config.scenariosRoot,
+        req.scenarioId,
+        "solution_tool.py"
+      );
+      await writeFile(path.join(src, "script.py"), script, { mode: 0o644 });
+      await writeFile(path.join(src, "cases.json"), JSON.stringify(cases), { mode: 0o644 });
+      break;
+    }
     case "generate": {
       const script = await readScenarioFile(
         config.scenariosRoot,
@@ -170,7 +192,7 @@ async function stageJob(config: JobConfig, jobId: string, req: ParsedRunRequest)
     }
   }
 
-  if (req.type !== "generate") {
+  if (req.type !== "generate" && req.type !== "lint") {
     for (const file of await readScenarioData(config.scenariosRoot, req.scenarioId)) {
       await writeFile(path.join(data, file.name), file.content, { mode: 0o644 });
     }

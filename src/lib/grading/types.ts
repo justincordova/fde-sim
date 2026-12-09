@@ -1,14 +1,22 @@
 import type { RubricDimension } from "@/lib/scenarios/schema";
 import type { Session } from "@/lib/sessions/schema";
-import type { DiffLine } from "./diff";
 import type { InjectionReport } from "./injections";
 import type { CheckedClaim, FactLike } from "./numbers";
-import type { OutputComparison } from "./output-compare";
 import type { CoachShare } from "./process";
 import type { DimensionScore } from "./score";
-import type { GradedSnapshot, ReviewedCodeSource } from "./snapshot";
 
-export const GRADE_SCHEMA_VERSION = 1;
+export const GRADE_SCHEMA_VERSION = 2;
+
+/** Hidden test results, with case names (grades are only served once the session is over). */
+export interface GradeHiddenTests {
+  passed: number;
+  total: number;
+  /** passed / total, 0 when there are no tests. */
+  passRate: number;
+  cases: Array<{ name: string; pass: boolean; reason: string | null }>;
+  /** Why no case could run, if that's what happened. */
+  error: string | null;
+}
 
 export interface PartTiming {
   workedMs: number | null;
@@ -38,23 +46,15 @@ export interface Grade {
     ignoreAiWait: boolean;
     finishedAt: string | null;
   };
-  output: {
-    snapshot: GradedSnapshot | null;
-    comparison: OutputComparison;
-    f1: number;
-  };
-  reviewedCode: {
-    source: ReviewedCodeSource;
-    runN: number | null;
-    code: string;
-    note: string;
-    /** Edits made after the reviewed run that never ran, or null when there are none. */
-    laterEdits: DiffLine[] | null;
-  };
+  /** Null when the hidden tests couldn't run (the grade is then incomplete). Absent on older grades. */
+  hiddenTests?: GradeHiddenTests | null;
+  /** The server.py saved at hand-in, which the hidden tests ran on. */
+  reviewedCode: { code: string; note: string };
   numbers: { status: "done" | "pending"; claims: CheckedClaim[] };
   process: {
     facts: Array<{ id: string; content: string; disclosed: boolean; qualifiedOnly: boolean }>;
-    runs: { total: number; onTime: number; succeeded: number };
+    /** Sample test runs: all of them, the ones before the deadline, and those where every sample passed. */
+    runs: { total: number; onTime: number; allPassed: number };
     coach: CoachShare & { inserts: number; pastes: number };
     time: { part1: PartTiming; part2: PartTiming };
   };

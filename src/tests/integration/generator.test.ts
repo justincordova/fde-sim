@@ -25,6 +25,7 @@ async function seedFiles() {
     scenarioJson: JSON.stringify({ ...scenario, title: "Generated vendor cleanup" }),
     generateDataPy: await readFile(path.join(SEED, "generate_data.py"), "utf8"),
     solutionPy: await readFile(path.join(SEED, "solution.py"), "utf8"),
+    solutionToolPy: await readFile(path.join(SEED, "solution_tool.py"), "utf8"),
   };
 }
 
@@ -100,14 +101,16 @@ describe("scenario generator", () => {
     expect(fake.calls).toHaveLength(2);
     const repairPrompt = fake.calls[1]?.messages.at(-1)?.content ?? "";
     expect(repairPrompt).toContain("import of 'os' is not allowed");
-    // The worked example (the duplicate-payments seed) is in the prompt.
+    // The worked example (the duplicate-payments seed) is in the prompt, with its tool.
     expect(fake.calls[0]?.system).toContain("Halvorsen Marine Supply");
+    expect(fake.calls[0]?.system).toContain("def find_duplicate_payments(payments, vendors):");
 
     const status = await scenarios.scenarioStatus(TEST_ID);
     expect(status).toMatchObject({ seed: "not-seed", review: "unverified", playable: true });
     expect(status.validation).toMatchObject({ result: "passed", mode: "rebuild" });
     const key = await scenarios.loadAnswerKey(TEST_ID);
     expect(key.facts.find((f) => f.name === "duplicate_cluster_count")?.value).toBe(52);
+    expect(key.tests.map((t) => t.name)).toContain("hidden_placeholder_tax_ids");
   });
 
   it("reports an AI failure without leaving a scenario behind", async () => {

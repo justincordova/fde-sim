@@ -77,7 +77,7 @@ export function DeliverableEditor({
   onConflict,
 }: {
   sessionId: string;
-  name: "plan" | "note" | "summary";
+  name: "plan" | "note";
   label: string;
   hint: string;
   placeholder: string;

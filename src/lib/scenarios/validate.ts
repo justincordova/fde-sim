@@ -1,11 +1,18 @@
 import "server-only";
 import { compareCsvValues } from "@/lib/csv";
 import { type ExecutorClient, ExecutorError, getExecutor } from "@/lib/executor";
-import { compareOutput } from "@/lib/grading/output-compare";
+import { compareToolResult, parseToolEnvelope } from "@/lib/grading/tool-compare";
 import { childLogger } from "@/lib/logger";
 import { RUNNER_VERSION, type RunOutputFile, type RunResult } from "../../../shared/runner.ts";
 import { contentHash, inputsHash } from "./hash";
-import { ANSWER_KEY_VERSION, type AnswerFact, type Scenario, SolutionOutputSchema } from "./schema";
+import {
+  ANSWER_KEY_VERSION,
+  type AnswerFact,
+  rowsKey,
+  type Scenario,
+  SolutionOutputSchema,
+  type ToolTest,
+} from "./schema";
 import {
   loadAnswerKey,
   loadScenario,
@@ -17,6 +24,7 @@ import {
   type ValidationRecord,
   writeAnswerKey,
 } from "./store";
+import { pickRows } from "./tool";
 
 const log = childLogger("validation");
 
@@ -87,6 +95,7 @@ function describeFailure(label: string, result: RunResult): string {
 interface Runner {
   generate(): Promise<RunResult>;
   solution(naiveFactId?: string): Promise<RunResult>;
+  reference(): Promise<RunResult>;
 }
 
 function makeRunner(executor: ExecutorClient, id: string): Runner {
@@ -104,6 +113,7 @@ function makeRunner(executor: ExecutorClient, id: string): Runner {
   return {
     generate: () => call({ type: "generate", sessionId, scenarioId: id }),
     solution: (naiveFactId) => call({ type: "solution", sessionId, scenarioId: id, naiveFactId }),
+    reference: () => call({ type: "reference", sessionId, scenarioId: id }),
   };
 }
 
@@ -112,6 +122,94 @@ function dataOutputs(result: RunResult): Array<{ name: string; content: Buffer }
     .filter((o) => /^data\/[a-z0-9][a-z0-9_]{0,63}\.csv$/.test(o.path))
     .map((o) => ({ name: o.path.slice("data/".length), content: decode(o) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Samples are inlined in tests/sample.json, so they must stay small enough to read. */
+export const MAX_SAMPLE_ROWS = 100;
+
+/**
+ * Runs solution_tool.py over every case, twice, and returns the tests for the answer key.
+ * Returns null (with errors recorded) when the reference can't produce them.
+ */
+async function referenceTests(
+  id: string,
+  scenario: Scenario,
+  runner: Runner,
+  errors: string[]
+): Promise<ToolTest[] | null> {
+  const [first, second] = [await runner.reference(), await runner.reference()];
+  const runs = [first, second].map((result) => {
+    const envelope = parseToolEnvelope(result.stdout);
+    if (result.exitCode !== 0 || !envelope)
+      throw new ScenarioProblem(describeFailure("solution_tool.py", result));
+    if (envelope.importError) throw new ScenarioProblem(envelope.importError);
+    return envelope;
+  });
+  const [a, b] = runs as [(typeof runs)[0], (typeof runs)[0]];
+  let ok = true;
+  for (const c of a.cases) {
+    if (c.status !== "ok") {
+      errors.push(`solution_tool.py failed on case ${c.name}: ${c.error ?? c.status}`);
+      ok = false;
+    }
+  }
+  if (JSON.stringify(a.cases) !== JSON.stringify(b.cases)) {
+    errors.push("solution_tool.py isn't deterministic: two runs returned different results");
+    ok = false;
+  }
+  const byName = new Map(a.cases.map((c) => [c.name, c]));
+  const tests: ToolTest[] = [];
+  for (const c of scenario.tool.cases) {
+    const outcome = byName.get(c.name);
+    if (!outcome) {
+      errors.push(`solution_tool.py didn't run case ${c.name}`);
+      ok = false;
+      continue;
+    }
+    const expected = outcome.result as ToolTest["expected"];
+    if (compareToolResult({}, expected).pass) {
+      errors.push(`case ${c.name} expects {}, which the empty server.py skeleton already returns`);
+      ok = false;
+    }
+    tests.push({ name: c.name, sample: c.sample === true, rows: c.rows, expected });
+  }
+
+  const data = await readDataFiles(id);
+  const csv = new Map(data.map((f) => [f.name.replace(/\.csv$/, ""), f.content]));
+  for (const c of scenario.tool.cases.filter((x) => x.sample)) {
+    const rows = scenario.tool.params.reduce(
+      (sum, p) => sum + pickRows(csv.get(p.file) ?? "", c.rows[p.name] ?? "all").length,
+      0
+    );
+    if (rows > MAX_SAMPLE_ROWS)
+      errors.push(
+        `sample case ${c.name} passes ${rows} rows; keep samples at ${MAX_SAMPLE_ROWS} rows or fewer`
+      );
+  }
+  return ok ? tests : null;
+}
+
+/** Compares freshly computed tests with the committed ones: same cases, results within tolerance. */
+export function compareTests(committed: ToolTest[], fresh: ToolTest[]): string[] {
+  const problems: string[] = [];
+  const byName = new Map(fresh.map((t) => [t.name, t]));
+  for (const test of committed) {
+    const other = byName.get(test.name);
+    if (!other) {
+      problems.push(`test ${test.name} is no longer a case`);
+      continue;
+    }
+    if (other.sample !== test.sample || rowsKey(other.rows) !== rowsKey(test.rows)) {
+      problems.push(`test ${test.name}: its case changed`);
+      continue;
+    }
+    const { diff } = compareToolResult(test.expected, other.expected);
+    if (diff) problems.push(`test ${test.name}: ${diff}`);
+  }
+  for (const test of fresh)
+    if (!committed.some((c) => c.name === test.name))
+      problems.push(`test ${test.name} is missing from the answer key`);
+  return problems;
 }
 
 async function runChecks(
@@ -162,37 +260,14 @@ async function runChecks(
   const honest = await runner.solution();
   if (honest.exitCode !== 0) throw new ScenarioProblem(describeFailure("solution.py", honest));
   const facts = parseSolutionFacts(honest.stdout);
-  const resultFile = honest.outputs.find((o) => o.path === "output/result.csv");
-  if (!resultFile) throw new ScenarioProblem("solution.py didn't write output/result.csv");
-  const resultCsv = decode(resultFile).toString("utf8");
-
-  try {
-    compareOutput(resultCsv, resultCsv, scenario.outputContract);
-  } catch (error) {
-    errors.push(
-      `solution.py output doesn't follow the output contract: ${(error as Error).message}`
-    );
-  }
+  const tests = await referenceTests(id, scenario, runner, errors);
 
   if (mode === "strict") {
     const key = await loadAnswerKey(id);
     errors.push(...compareFacts(key.facts, facts).map((p) => `answer key: ${p}`));
-    try {
-      const comparison = compareOutput(key.expectedOutputCsv, resultCsv, scenario.outputContract);
-      if (comparison.error || comparison.scores.f1 < 1) {
-        errors.push(
-          `solution.py output doesn't match the committed expected output (F1 ${comparison.scores.f1.toFixed(3)})`
-        );
-      }
-    } catch (error) {
-      errors.push(`expected output: ${(error as Error).message}`);
-    }
-  } else {
-    await writeAnswerKey(id, {
-      schemaVersion: ANSWER_KEY_VERSION,
-      facts,
-      expectedOutputCsv: resultCsv,
-    });
+    if (tests) errors.push(...compareTests(key.tests, tests).map((p) => `answer key: ${p}`));
+  } else if (tests) {
+    await writeAnswerKey(id, { schemaVersion: ANSWER_KEY_VERSION, facts, tests });
   }
 
   // Every hidden fact must change each answer-key fact it claims to affect.

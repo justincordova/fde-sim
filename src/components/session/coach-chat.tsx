@@ -108,7 +108,7 @@ export function CoachChat({
 }: {
   session: PublicSession;
   currentCode: () => string;
-  send: (message: string, mainPy: string) => Promise<void>;
+  send: (message: string, serverPy: string) => Promise<void>;
   onInsert: (code: string, mode: "insert" | "replace", at: string) => void;
 }) {
   const { pending, error, onSend } = usePendingSend((text) => send(text, currentCode()));
@@ -118,7 +118,7 @@ export function CoachChat({
       <MessageList
         count={session.coach.length}
         pending={pending !== null}
-        empty="The coach sees the brief, your plan, the file schemas, your current main.py and your last run. It doesn't see your Part 1 chats."
+        empty="The coach sees the brief, your plan, the file schemas, the tool spec, your current server.py and your last sample test run. It doesn't see your Part 1 chats."
       >
         {(isNew) => (
           <>

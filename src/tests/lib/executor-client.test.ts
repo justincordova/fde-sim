@@ -37,7 +37,7 @@ describe("executor client", () => {
       return jsonResponse(200, { killed: 0 });
     }) as unknown as typeof fetch;
     const client = createExecutorClient({ url: "http://executor:3100", secretFile, fetchImpl });
-    await expect(client.kill("s1", "part2")).resolves.toEqual({ killed: 0 });
+    await expect(client.kill("s1", "tests")).resolves.toEqual({ killed: 0 });
     expect(seen).toEqual(["Bearer old-secret", "Bearer new-secret"]);
   });
 
