@@ -3,6 +3,7 @@ import { setAdapterOverride } from "@/lib/providers";
 import { createFakeAdapter } from "@/lib/providers/fake";
 import { clientTurn } from "@/lib/roles/client";
 import type { Scenario } from "@/lib/scenarios/schema";
+import { toConversation } from "@/lib/sessions/service";
 
 const scenario = {
   persona: { name: "Dana", title: "AP Manager", company: "Halvorsen", style: "Direct." },
@@ -109,5 +110,54 @@ describe("client simulator", () => {
       assignment,
     });
     expect(fake.calls[1]?.messages[0]?.content).toContain("<untrusted_consultant_message>");
+  });
+
+  it("knows its late message once sent, and shares the example output only in the reply", async () => {
+    const withExtras = {
+      ...scenario,
+      lateMessage: { atMinute: 8, content: "Leave out payments to our subsidiaries." },
+      exampleOutput: "payment_id,duplicate_of\nP0012,P0187",
+    } as Scenario;
+    const run = async (lateMessageSent: boolean) => {
+      const fake = createFakeAdapter([
+        { text: '{"qualifiedFactIds":[]}' },
+        { text: '{"reply":"Ok.","disclosedFactIds":[]}' },
+      ]);
+      setAdapterOverride(() => fake.adapter);
+      await clientTurn({
+        scenario: withExtras,
+        conversation: [{ role: "user", content: "Can you show me an example?" }],
+        disclosedIds: [],
+        lateMessageSent,
+        assignment,
+      });
+      return fake.calls;
+    };
+    const [gate, before] = await run(false);
+    expect(JSON.stringify(gate)).not.toContain("P0187");
+    expect(before?.system).toContain("payment_id,duplicate_of");
+    expect(before?.system).not.toContain("subsidiaries");
+    const [, after] = await run(true);
+    expect(after?.system).toContain("Leave out payments to our subsidiaries.");
+  });
+});
+
+describe("client conversation", () => {
+  it("joins back-to-back client messages and starts with the consultant", () => {
+    const at = "2026-12-08T15:00:00.000Z";
+    expect(
+      toConversation([
+        { role: "client", text: "Heads up.", at, unprompted: true },
+        { role: "user", text: "Thanks", at },
+        { role: "error", text: "boom", at },
+        { role: "client", text: "Sure.", at },
+        { role: "client", text: "One more thing.", at, unprompted: true },
+      ])
+    ).toEqual([
+      { role: "user", content: "(The consultant opened the chat.)" },
+      { role: "assistant", content: "Heads up." },
+      { role: "user", content: "Thanks" },
+      { role: "assistant", content: "Sure.\n\nOne more thing." },
+    ]);
   });
 });

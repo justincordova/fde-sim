@@ -34,7 +34,6 @@ export const GET = jsonRoute(async () => {
       scenarioId: session.scenarioId,
       title: scenario?.title ?? session.scenarioId,
       state: session.state,
-      step: session.step,
       deadline,
       pausedAt: session.pausedAt,
       serverNow: new Date().toISOString(),

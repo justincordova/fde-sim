@@ -1,7 +1,7 @@
 import "server-only";
 import type { RenderedResult } from "@/lib/roles/assistant";
 import { type PublicScenario, toPublicScenario } from "@/lib/scenarios/store";
-import { type Access, access } from "./engine";
+import { type Access, access, type Checkpoint, checkpoints } from "./engine";
 import type { DeliverableName, Session } from "./schema";
 import type { AssistantLogEntry, ClientLogEntry } from "./service";
 import { loadScenarioSnapshot, readLog } from "./store";
@@ -11,6 +11,8 @@ export interface PublicClientMessage {
   text: string;
   at: string;
   late: boolean;
+  /** Sent by the client without being asked (the scenario's late message). */
+  unprompted: boolean;
 }
 
 export interface PublicAssistantAnswer {
@@ -50,9 +52,11 @@ export interface PublicSession {
   timers: Session["timers"];
   ignoreAiWait: boolean;
   state: Session["state"];
-  step: number;
-  maxStep: number;
   part1: Session["part1"];
+  /** When the plan and note checkpoints fall (server time), or null with timers off. */
+  checkpoints: Record<Checkpoint, string | null>;
+  /** The client sent a message unprompted that hasn't been seen yet. */
+  clientUnread: boolean;
   part2: Session["part2"];
   part2AutoStartAt: string | null;
   pausedAt: string | null;
@@ -84,9 +88,9 @@ export async function publicSession(session: Session): Promise<PublicSession> {
     timers: session.timers,
     ignoreAiWait: session.ignoreAiWait,
     state: session.state,
-    step: session.step,
-    maxStep: session.maxStep,
     part1: session.part1,
+    checkpoints: checkpoints(session),
+    clientUnread: session.clientUnread,
     part2: session.part2,
     part2AutoStartAt: session.part2AutoStartAt,
     pausedAt: session.pausedAt,
@@ -97,7 +101,13 @@ export async function publicSession(session: Session): Promise<PublicSession> {
       summary: { text: d.summary.text, revision: d.summary.revision },
       mainPy: { text: d.mainPy.text, revision: d.mainPy.revision },
     },
-    client: clientLog.map((e) => ({ role: e.role, text: e.text, at: e.at, late: e.late ?? false })),
+    client: clientLog.map((e) => ({
+      role: e.role,
+      text: e.text,
+      at: e.at,
+      late: e.late ?? false,
+      unprompted: e.unprompted ?? false,
+    })),
     assistant: assistantLog.map((e) => ({
       question: e.question,
       askedAt: e.askedAt,

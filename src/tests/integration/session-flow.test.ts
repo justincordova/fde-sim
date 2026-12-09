@@ -120,9 +120,6 @@ describe("a full practice session", () => {
     const session = await service.startSession(practice);
     const id = session.id;
 
-    await expect(service.sendClientMessage(id, "hello")).rejects.toMatchObject({ code: "locked" });
-    await service.changeStep(id, 2);
-
     // Gate-based discovery: a vague question earns nothing, a specific one earns the fact.
     let s = await service.sendClientMessage(id, "Anything else I should know?");
     expect(s.disclosedFactIds).toEqual([]);
@@ -133,7 +130,6 @@ describe("a full practice session", () => {
     for (const call of replyCalls)
       expect(call.system).not.toContain("Northwind Fasteners was set up twice");
 
-    await service.changeStep(id, 3);
     s = await service.askAssistant(id, "How many payments are there?");
     const pub = await view.publicSession(s);
     expect(pub.assistant[0]?.result).toMatchObject({ type: "number", text: "1148", scalar: 1148 });
@@ -141,14 +137,12 @@ describe("a full practice session", () => {
       /voided_payments|disclosed|qualified|naiveCode|revealCondition/
     );
 
-    await service.changeStep(id, 4);
     await service.saveDeliverable(id, "plan", {
       text: "Plan v1",
       baseRevision: 0,
       tabId: "t1",
       createdAt: Date.now(),
     });
-    await service.changeStep(id, 5);
     await service.saveDeliverable(id, "note", {
       text: "Hi Dana",
       baseRevision: 0,
@@ -213,8 +207,6 @@ describe("a full practice session", () => {
     const fake = scriptedAdapter({ assistantCode: "result = dfs['nope']" });
     providers.setAdapterOverride(() => fake);
     const { id } = await service.startSession(practice);
-    await service.changeStep(id, 2);
-    await service.changeStep(id, 3);
     const s = await service.askAssistant(id, "Count something");
     const answer = (await view.publicSession(s)).assistant[0];
     expect(answer?.attempts).toBe(3);

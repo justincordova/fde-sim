@@ -7,16 +7,20 @@ import {
   BETWEEN_PARTS_MS,
   beginAiCall,
   checkDeliverableSave,
+  checkpoints,
   createSession,
   endAiCall,
   isLate,
+  lateMessageDue,
+  lateMessageDueAt,
+  markClientRead,
+  markLateMessageDelivered,
   type NewSessionInput,
   recordAiWait,
   SessionRuleError,
-  setStep,
   transition,
 } from "@/lib/sessions/engine";
-import type { Session } from "@/lib/sessions/schema";
+import { SessionSchema } from "@/lib/sessions/schema";
 
 const T0 = Date.parse("2026-12-08T15:00:00.000Z");
 const MIN = 60_000;
@@ -36,11 +40,6 @@ const base: NewSessionInput = {
 const exam = () => createSession(base, T0);
 const practice = (timersOn = true) =>
   createSession({ ...base, mode: "practice", timers: { ...base.timers, enabled: timersOn } }, T0);
-const toStep = (s: Session, step: number) => {
-  let out = s;
-  for (let i = out.step + 1; i <= step; i++) out = setStep(out, i, T0 + 1000);
-  return out;
-};
 
 describe("deadlines and finalization", () => {
   it("ends Part 1 at its deadline, then auto-starts Part 2 two minutes later in exam mode", () => {
@@ -94,42 +93,37 @@ describe("pausing", () => {
   });
 
   it("rejects writes while paused", () => {
-    const paused = transition(toStep(practice(), 4), "pause", T0 + MIN);
+    const paused = transition(practice(), "pause", T0 + MIN);
     expect(() => checkDeliverableSave(paused, "plan", T0 + 2 * MIN, T0 + 2 * MIN)).toThrow(
       /paused/
     );
   });
 });
 
-describe("steps and panel access", () => {
-  it("accumulates panels step by step", () => {
-    let s = exam();
-    expect(access(s)).toMatchObject({ client: "none", assistant: "none", plan: "none" });
-    s = toStep(s, 2);
-    expect(access(s).client).toBe("use");
-    s = toStep(s, 3);
-    expect(access(s).assistant).toBe("use");
-    s = toStep(s, 4);
-    expect(access(s).plan).toBe("use");
-    s = toStep(s, 5);
-    expect(access(s)).toMatchObject({ plan: "read", note: "use" });
+describe("panel access", () => {
+  it("opens every Part 1 tool from the first minute, in both modes", () => {
+    for (const s of [exam(), practice()]) {
+      expect(access(s)).toMatchObject({
+        client: "use",
+        assistant: "use",
+        plan: "use",
+        note: "use",
+        editor: "none",
+      });
+    }
   });
 
-  it("exam mode only moves forward one step at a time", () => {
-    expect(() => setStep(exam(), 3, T0)).toThrow(/one step at a time/);
-    expect(() => setStep(toStep(exam(), 3), 2, T0)).toThrow(SessionRuleError);
-  });
-
-  it("practice mode can revisit steps and keeps the plan editable at step 5", () => {
-    const s = toStep(practice(), 5);
-    expect(access(s).plan).toBe("use");
-    const back = setStep(s, 2, T0 + 2000);
-    expect(back.maxStep).toBe(5);
-    expect(access(back)).toMatchObject({ assistant: "use", note: "use" });
+  it("reads sessions saved with the old step fields", () => {
+    const old = { ...exam(), step: 3, maxStep: 4 } as Record<string, unknown>;
+    delete old.lateMessageDeliveredAt;
+    delete old.clientUnread;
+    const parsed = SessionSchema.parse(old);
+    expect(parsed).not.toHaveProperty("step");
+    expect(parsed).toMatchObject({ lateMessageDeliveredAt: null, clientUnread: false });
   });
 
   it("freezes Part 1 when it ends and opens Part 2's tools", () => {
-    const between = transition(toStep(exam(), 5), "finish-part1", T0 + 5 * MIN);
+    const between = transition(exam(), "finish-part1", T0 + 5 * MIN);
     expect(access(between)).toMatchObject({
       client: "read",
       assistant: "read",
@@ -148,29 +142,28 @@ describe("steps and panel access", () => {
 });
 
 describe("deliverable saves around the deadline", () => {
-  const atStep5 = () => toStep(exam(), 5);
   const deadline = T0 + 15 * MIN;
 
   it("accepts a save made before the deadline that arrives within the 3 s grace period", () => {
-    const ended = advance(atStep5(), deadline + 2000).session;
+    const ended = advance(exam(), deadline + 2000).session;
     expect(() =>
       checkDeliverableSave(ended, "note", deadline + 2000, deadline - 500)
     ).not.toThrow();
   });
 
   it("rejects a save made after the deadline, or arriving after the grace period", () => {
-    const ended = advance(atStep5(), deadline + 2000).session;
+    const ended = advance(exam(), deadline + 2000).session;
     expect(() => checkDeliverableSave(ended, "note", deadline + 2000, deadline + 1500)).toThrow(
       /Time is up/
     );
-    const later = advance(atStep5(), deadline + 4000).session;
+    const later = advance(exam(), deadline + 4000).session;
     expect(() => checkDeliverableSave(later, "note", deadline + 4000, deadline - 500)).toThrow(
       /Time is up/
     );
   });
 
   it("marks replies that arrive after the deadline as late", () => {
-    const s = atStep5();
+    const s = exam();
     expect(isLate(s, "part1", deadline - 1)).toBe(false);
     expect(isLate(s, "part1", deadline + 1)).toBe(true);
   });
@@ -250,5 +243,67 @@ describe("review fixes", () => {
     // Started long enough before the deadline that it's stale by the time the deadline passes.
     const stale = beginAiCall(on, "part1", "c1", T0 + 15 * MIN - AI_PENDING_MAX_MS - 1);
     expect(advance(stale, T0 + 15 * MIN).session.state).toBe("between");
+  });
+});
+
+describe("checkpoints", () => {
+  const at = (offset: number) => new Date(T0 + offset).toISOString();
+
+  it("puts the plan at minute 10 and the note at minute 13 of a 15-minute Part 1", () => {
+    expect(checkpoints(exam())).toEqual({ plan: at(10 * MIN), note: at(13 * MIN) });
+  });
+
+  it("scales them to the Part 1 length", () => {
+    const s = createSession({ ...base, timers: { ...base.timers, part1Minutes: 30 } }, T0);
+    expect(checkpoints(s)).toEqual({ plan: at(20 * MIN), note: at(26 * MIN) });
+  });
+
+  it("moves them later by a pause", () => {
+    const paused = transition(practice(), "pause", T0 + MIN);
+    const resumed = transition(paused, "resume", T0 + 6 * MIN);
+    expect(checkpoints(resumed)).toEqual({ plan: at(15 * MIN), note: at(18 * MIN) });
+  });
+
+  it("has none with timers off", () => {
+    expect(checkpoints(practice(false))).toEqual({ plan: null, note: null });
+  });
+});
+
+describe("late client message", () => {
+  it("is due at its minute, scaled to the Part 1 length", () => {
+    expect(lateMessageDueAt(exam(), 8, 15)).toBe(T0 + 8 * MIN);
+    const long = createSession({ ...base, timers: { ...base.timers, part1Minutes: 30 } }, T0);
+    expect(lateMessageDueAt(long, 8, 15)).toBe(T0 + 16 * MIN);
+    expect(lateMessageDueAt(practice(false), 8, 15)).toBe(T0 + 8 * MIN);
+    expect(lateMessageDueAt(exam(), 15, 15)).toBeNull();
+  });
+
+  it("is delivered once, after its minute and during Part 1 only", () => {
+    const s = exam();
+    expect(lateMessageDue(s, 8, 15, T0 + 7 * MIN)).toBe(false);
+    expect(lateMessageDue(s, 8, 15, T0 + 8 * MIN)).toBe(true);
+    const delivered = markLateMessageDelivered(s, T0 + 8 * MIN);
+    expect(delivered).toMatchObject({
+      lateMessageDeliveredAt: new Date(T0 + 8 * MIN).toISOString(),
+      clientUnread: true,
+    });
+    expect(lateMessageDue(delivered, 8, 15, T0 + 9 * MIN)).toBe(false);
+    const ended = transition(s, "finish-part1", T0 + 5 * MIN);
+    expect(lateMessageDue(ended, 8, 15, T0 + 9 * MIN)).toBe(false);
+  });
+
+  it("doesn't count paused time and waits while paused", () => {
+    const paused = transition(practice(), "pause", T0 + 2 * MIN);
+    expect(lateMessageDue(paused, 8, 15, T0 + 9 * MIN)).toBe(false);
+    const resumed = transition(paused, "resume", T0 + 12 * MIN);
+    expect(lateMessageDue(resumed, 8, 15, T0 + 17 * MIN)).toBe(false);
+    expect(lateMessageDue(resumed, 8, 15, T0 + 18 * MIN)).toBe(true);
+  });
+
+  it("clears the unread flag once seen", () => {
+    const delivered = markLateMessageDelivered(exam(), T0 + 8 * MIN);
+    expect(markClientRead(delivered).clientUnread).toBe(false);
+    const read = markClientRead(delivered);
+    expect(markClientRead(read)).toBe(read);
   });
 });

@@ -260,14 +260,6 @@ export function SessionWorkspace({ id }: { id: string }) {
           session={session}
           serverNow={serverNow}
           aiInFlight={inFlight > 0}
-          onStep={async (step) => {
-            try {
-              await mutate(`/api/sessions/${id}/step`, { step });
-            } catch (err) {
-              toast.error("Couldn't change step", { description: (err as Error).message });
-              await refresh();
-            }
-          }}
           onTransition={act}
         />
       )}
@@ -282,6 +274,13 @@ export function SessionWorkspace({ id }: { id: string }) {
           sendClient={(message) => tracked(() => mutate(`/api/sessions/${id}/client`, { message }))}
           askAssistant={(question) =>
             tracked(() => mutate(`/api/sessions/${id}/assistant`, { question }))
+          }
+          // A failed mark only leaves the unread dot on; the next look at the chat retries.
+          markClientRead={() =>
+            mutate(`/api/sessions/${id}/client/read`, {}).then(
+              () => undefined,
+              () => undefined
+            )
           }
         />
       ) : session.state === "between" ? (

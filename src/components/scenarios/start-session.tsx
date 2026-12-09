@@ -252,14 +252,14 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 selected={mode === "exam"}
                 Icon={Flag}
                 title="Exam"
-                detail="Like the real test: timers on, no pausing, steps only move forward, Part 2 starts two minutes after Part 1."
+                detail="Like the real test: timers on, no pausing, Part 2 starts two minutes after Part 1."
                 onSelect={() => setMode("exam")}
               />
               <Choice
                 selected={mode === "practice"}
                 Icon={BookOpen}
                 title="Practice"
-                detail="Pause when you need to, revisit earlier steps, and change or turn off the timers."
+                detail="Pause when you need to, and change or turn off the timers."
                 onSelect={() => setMode("practice")}
               />
             </div>

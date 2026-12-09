@@ -153,7 +153,6 @@ const practice = {
 
 async function finishedSession(code: string | null) {
   const { id } = await service.startSession(practice);
-  for (const step of [2, 3, 4, 5]) await service.changeStep(id, step);
   const save = (name: "plan" | "note", text: string) =>
     service.saveDeliverable(id, name, {
       text,
@@ -249,9 +248,6 @@ describe("grading a finished session", () => {
       ...practice,
       unreliable: { enabled: true, probability: 1 },
     });
-    await service.changeStep(id, 2);
-    await service.changeStep(id, 3);
-
     let s = await service.askAssistant(id, "How many payments are there?");
     let shown = (await view.publicSession(s)).assistant[0];
     expect(shown).toMatchObject({ code: "result = len(dfs['payments']) - 5" });
@@ -267,7 +263,6 @@ describe("grading a finished session", () => {
     const lastAsk = fake.calls.filter((c) => c.jsonSchema?.name === "assistant_answer").at(-1);
     expect(JSON.stringify(lastAsk?.messages)).toContain("Result:\\n1148");
 
-    for (const step of [4, 5]) await service.changeStep(id, step);
     await service.saveDeliverable(id, "note", {
       text: NOTE,
       baseRevision: 0,

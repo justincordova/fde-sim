@@ -80,6 +80,10 @@ export const ScenarioSchema = z.object({
     .min(1),
   hiddenFacts: z.array(HiddenFactSchema).min(1),
   dontKnow: z.array(z.string().min(1)),
+  /** A message the client sends unprompted once Part 1 reaches `atMinute` (scenario clock). */
+  lateMessage: z.object({ atMinute: z.number().positive(), content: z.string().min(1) }).optional(),
+  /** What the client shows when asked for an example of the output they expect. */
+  exampleOutput: z.string().min(1).optional(),
   timers: z.object({
     part1Minutes: z.number().int().min(1),
     part2Minutes: z.number().int().min(1),

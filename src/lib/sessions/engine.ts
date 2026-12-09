@@ -1,5 +1,5 @@
-// Pure session rules: timers, deadlines, pauses, steps, panel access, and revision
-// conflicts. No I/O, and `now` is always passed in, so every rule is unit-testable.
+// Pure session rules: timers, deadlines, pauses, checkpoints, the late client message, panel
+// access, and revision conflicts. No I/O, and `now` is always passed in, so every rule is unit-testable.
 
 import type { RoleAssignment } from "@/lib/config/schema";
 import {
@@ -66,8 +66,6 @@ export function createSession(input: NewSessionInput, now: number): Session {
     roles: input.roles,
     modelsUsed: {},
     state: "part1",
-    step: 1,
-    maxStep: 1,
     part1: {
       startedAt: iso(now),
       deadline: timersOn ? iso(now + input.timers.part1Minutes * 60_000) : null,
@@ -86,6 +84,8 @@ export function createSession(input: NewSessionInput, now: number): Session {
       mainPy: emptyDeliverable(MAIN_PY_TEMPLATE),
     },
     disclosedFactIds: [],
+    lateMessageDeliveredAt: null,
+    clientUnread: false,
     runCount: 0,
     finishedAt: null,
   };
@@ -241,22 +241,6 @@ export function transition(session: Session, action: Transition, now: number): S
   }
 }
 
-/** Exam: one step forward at a time. Practice: any step up to one past the furthest reached. */
-export function setStep(session: Session, step: number, now: number): Session {
-  const s = advance(session, now).session;
-  if (s.state !== "part1" || s.pausedAt)
-    throw new SessionRuleError("state", "Steps can only change during Part 1.");
-  if (!Number.isInteger(step) || step < 1 || step > 5)
-    throw new SessionRuleError("rules", "No such step.");
-  if (s.mode === "exam" && step !== s.step + 1) {
-    throw new SessionRuleError("rules", "In exam mode you move forward one step at a time.");
-  }
-  if (s.mode === "practice" && step > s.maxStep + 1) {
-    throw new SessionRuleError("rules", "Finish the current step first.");
-  }
-  return { ...s, step, maxStep: Math.max(s.maxStep, step) };
-}
-
 export type PanelAccess = "none" | "use" | "read";
 
 export interface Access {
@@ -279,33 +263,18 @@ const NOTHING: Access = {
   summary: "none",
 };
 
-/** What each panel allows right now. Practice mode keeps everything reached so far usable. */
+/** What each panel allows right now. Every Part 1 tool is open from the first minute. */
 export function access(session: Session): Access {
   if (session.pausedAt) return NOTHING;
-  const reached = session.mode === "exam" ? session.step : session.maxStep;
-  const part1Read = (minStep: number): PanelAccess => (reached >= minStep ? "read" : "none");
   switch (session.state) {
     case "part1":
-      return {
-        ...NOTHING,
-        client: reached >= 2 ? "use" : "none",
-        assistant: reached >= 3 ? "use" : "none",
-        plan:
-          reached >= 4 ? (session.mode === "exam" && session.step === 5 ? "read" : "use") : "none",
-        note: reached >= 5 ? "use" : "none",
-      };
+      return { ...NOTHING, client: "use", assistant: "use", plan: "use", note: "use" };
     case "between":
-      return {
-        ...NOTHING,
-        client: part1Read(2),
-        assistant: part1Read(3),
-        plan: part1Read(4),
-        note: part1Read(5),
-      };
+      return { ...NOTHING, client: "read", assistant: "read", plan: "read", note: "read" };
     case "part2":
       return {
-        client: part1Read(2),
-        assistant: part1Read(3),
+        client: "read",
+        assistant: "read",
         plan: "read",
         note: "read",
         editor: "use",
@@ -374,13 +343,78 @@ export function requireActive(session: Session, part: Part, panel: keyof Access)
     );
   }
   if (access(session)[panel] !== "use")
-    throw new SessionRuleError("locked", "That isn't available at this step.");
+    throw new SessionRuleError("locked", "That isn't available right now.");
 }
 
 /** A reply to a request sent while the part was running, arriving after it ended, is late. */
 export function isLate(session: Session, part: Part, now: number): boolean {
   const deadline = session[part].deadline;
   return session.state !== part || (deadline !== null && now >= ms(deadline));
+}
+
+// ─── Checkpoints and the late client message ─────────────────────────────────
+
+/** Where the checkpoints fall in a Part 1 of CHECKPOINT_BASE_MINUTES, scaled to its real length. */
+export const CHECKPOINT_MINUTES = { plan: 10, note: 13 } as const;
+export const CHECKPOINT_BASE_MINUTES = 15;
+export type Checkpoint = keyof typeof CHECKPOINT_MINUTES;
+
+/**
+ * The server time at which a fraction of Part 1 has passed. It's measured back from the
+ * deadline, so a pause or an AI-wait extension, which move the deadline, move it too.
+ */
+function part1PointAt(session: Session, fraction: number): number | null {
+  const deadline = session.part1.deadline;
+  if (!deadline) return null;
+  return ms(deadline) - Math.round((1 - fraction) * session.timers.part1Minutes * 60_000);
+}
+
+/** When each checkpoint falls, as ISO times. Null without a Part 1 deadline (timers off). */
+export function checkpoints(session: Session): Record<Checkpoint, string | null> {
+  const at = (minute: number) => {
+    const point = part1PointAt(session, minute / CHECKPOINT_BASE_MINUTES);
+    return point === null ? null : iso(point);
+  };
+  return { plan: at(CHECKPOINT_MINUTES.plan), note: at(CHECKPOINT_MINUTES.note) };
+}
+
+/**
+ * When the scenario's late client message is due. `atMinute` is on the scenario's own Part 1
+ * clock and scales to the session's length like the checkpoints. With timers off it counts
+ * from the start of Part 1. Null when it falls at or after the end of Part 1.
+ */
+export function lateMessageDueAt(
+  session: Session,
+  atMinute: number,
+  scenarioPart1Minutes: number
+): number | null {
+  if (session.part1.deadline) {
+    const fraction = atMinute / scenarioPart1Minutes;
+    return fraction < 1 ? part1PointAt(session, fraction) : null;
+  }
+  return session.part1.startedAt ? ms(session.part1.startedAt) + atMinute * 60_000 : null;
+}
+
+/** Whether the late message should be delivered now: once, during Part 1, never while paused. */
+export function lateMessageDue(
+  session: Session,
+  atMinute: number,
+  scenarioPart1Minutes: number,
+  now: number
+): boolean {
+  if (session.state !== "part1" || session.pausedAt || session.lateMessageDeliveredAt) return false;
+  const deadline = session.part1.deadline;
+  if (deadline && now >= ms(deadline)) return false;
+  const dueAt = lateMessageDueAt(session, atMinute, scenarioPart1Minutes);
+  return dueAt !== null && now >= dueAt;
+}
+
+export function markLateMessageDelivered(session: Session, now: number): Session {
+  return { ...session, lateMessageDeliveredAt: iso(now), clientUnread: true };
+}
+
+export function markClientRead(session: Session): Session {
+  return session.clientUnread ? { ...session, clientUnread: false } : session;
 }
 
 export interface SaveRequest {

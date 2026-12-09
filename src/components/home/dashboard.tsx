@@ -16,7 +16,16 @@ interface Current {
   id: string;
   title: string;
   state: "part1" | "between" | "part2";
-  step: number;
+  deadline: string | null;
+  pausedAt: string | null;
+  serverNow: string;
+}
+
+/** Whole minutes left on the current part's clock when the session was loaded. */
+function minutesLeft(current: Current): number | null {
+  if (!current.deadline) return null;
+  const from = Date.parse(current.pausedAt ?? current.serverNow);
+  return Math.max(0, Math.ceil((Date.parse(current.deadline) - from) / 60_000));
 }
 
 interface ScenarioSummary {
@@ -43,12 +52,10 @@ function NextUp({
   items: HistoryItem[] | null;
 }) {
   if (current) {
-    const where =
-      current.state === "part1"
-        ? `Part 1, step ${current.step} of 5`
-        : current.state === "part2"
-          ? "Part 2"
-          : "Between parts";
+    const left = current.state === "between" ? null : minutesLeft(current);
+    const where = `${
+      current.state === "part1" ? "Part 1" : current.state === "part2" ? "Part 2" : "between parts"
+    }${left === null ? "" : `, ${left} min left`}`;
     return (
       <section className="flex flex-col rounded-xl border border-ledger/35 bg-sheet p-6">
         <p className="flex items-center gap-2 text-[12px] font-medium text-ledger">
