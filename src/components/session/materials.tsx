@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs } from "@/components/ui/tabs";
 import type { DataPreview, PublicScenario } from "@/lib/scenarios/store";
 import { api } from "@/utils/api-client";
 
@@ -114,55 +113,6 @@ export function DataFileView({
         <TableSkeleton />
       )}
     </div>
-  );
-}
-
-/** Brief plus a preview of each data file. No search, sort or filter: counting is done with the assistant or code. */
-export function Materials({
-  sessionId,
-  scenario,
-}: {
-  sessionId: string;
-  scenario: PublicScenario;
-}) {
-  const [tab, setTab] = useState("brief");
-  const [previews, setPreviews] = useState<DataPreview[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api<{ files: DataPreview[] }>(`/api/sessions/${sessionId}/data`)
-      .then((r) => setPreviews(r.files))
-      .catch((err: Error) => setError(err.message));
-  }, [sessionId]);
-
-  const tabs = [
-    { id: "brief", label: "Brief" },
-    ...scenario.files.map((f) => ({ id: f.name, label: `${f.name}.csv`, mono: true })),
-  ];
-  const preview = previews?.find((p) => p.name === tab);
-
-  return (
-    <section aria-label="Materials" className="flex min-h-0 flex-col">
-      <Tabs
-        label="Materials"
-        items={tabs}
-        value={tab}
-        onChange={setTab}
-        className="flex-1 rounded-xl border border-rule bg-sheet shadow-card [&>[role=tablist]]:px-3"
-      >
-        <div className="h-full overflow-auto p-4">
-          {tab === "brief" ? (
-            <Brief scenario={scenario} />
-          ) : error ? (
-            <p className="text-[14px] text-stop">Couldn't load the data preview: {error}</p>
-          ) : preview ? (
-            <DataTable preview={preview} />
-          ) : (
-            <TableSkeleton />
-          )}
-        </div>
-      </Tabs>
-    </section>
   );
 }
 

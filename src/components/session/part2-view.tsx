@@ -5,18 +5,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd, useModKey } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs } from "@/components/ui/tabs";
+import { StatusMark } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import type { TestRunDetail } from "@/lib/sessions/part2";
 import type { PublicSession } from "@/lib/sessions/view";
 import { api } from "@/utils/api-client";
-import { AssistantChat } from "./assistant-chat";
-import { ClientChat } from "./client-chat";
+import { cn } from "@/utils/cn";
+import type { LintResult } from "../../../shared/runner.ts";
 import { CoachChat } from "./coach-chat";
 import type { EditorHandle } from "./code-editor";
 import { DeliverableEditor, SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
-import { Materials } from "./materials";
-import { NOTE_HINT, PLAN_HINT } from "./part1-view";
+import { type BrowserFile, FileBrowser } from "./file-browser";
+import { Brief, DataFileView, useDataPreviews } from "./materials";
+import { TabWorkspace, type WorkspaceTab } from "./tab-workspace";
 import { TestResults } from "./test-results";
 import { ToolSpec } from "./tool-spec";
 import { useDeliverable } from "./use-session";
@@ -42,7 +43,68 @@ export function EditorSkeleton() {
   );
 }
 
-type SideTab = "coach" | "plan" | "note" | "materials" | "transcripts";
+/** Checks server.py for syntax errors a moment after typing stops, like an editor's lint line. */
+function useLint(sessionId: string, code: string, enabled: boolean) {
+  const [lint, setLint] = useState<LintResult | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api<LintResult>(`/api/sessions/${sessionId}/lint`, {
+        method: "POST",
+        body: { code },
+        signal: controller.signal,
+      })
+        .then(setLint)
+        .catch(() => undefined);
+    }, 900);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sessionId, code, enabled]);
+  return lint;
+}
+
+function LintLine({ lint }: { lint: LintResult | null }) {
+  if (!lint) return null;
+  return (
+    <span
+      className={cn(
+        "flex min-w-0 animate-fade-in items-center gap-1.5 truncate font-mono text-[12px]",
+        lint.ok ? "text-ink-muted" : "text-stop"
+      )}
+    >
+      <StatusMark status={lint.ok ? "ok" : "fail"} className="size-3.5" />
+      <span className="truncate">{lint.message}</span>
+    </span>
+  );
+}
+
+function SampleJson({ sessionId }: { sessionId: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ files: Array<{ path: string; content: string | null }> }>(
+      `/api/sessions/${sessionId}/workspace`
+    )
+      .then((r) => setText(r.files.find((f) => f.path === "tests/sample.json")?.content ?? ""))
+      .catch((err: Error) => setError(err.message));
+  }, [sessionId]);
+  return (
+    <div className="h-full overflow-auto p-4">
+      {error ? (
+        <p className="text-[14px] text-stop">Couldn't load the sample tests: {error}</p>
+      ) : text === null ? (
+        <Skeleton className="h-40 w-full" />
+      ) : (
+        <pre className="rounded-lg border border-rule bg-code p-3 font-mono text-[12px] leading-relaxed text-code-ink">
+          {text}
+        </pre>
+      )}
+    </div>
+  );
+}
 
 export function Part2View({
   session,
@@ -75,8 +137,9 @@ export function Part2View({
   const [run, setRun] = useState<TestRunDetail | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
-  const [tab, setTab] = useState<SideTab>("coach");
   const mod = useModKey();
+  const lint = useLint(session.id, main.text, editable);
+  const { previews, error } = useDataPreviews(session.id);
   useSaveErrorToast(main.state, main.message, "server.py");
 
   const lastRunNumber = session.runs.at(-1)?.n;
@@ -93,11 +156,16 @@ export function Part2View({
     setRunError(null);
     try {
       await main.flush();
-      setRun(
-        await api<TestRunDetail>(`/api/sessions/${session.id}/tests`, {
-          method: "POST",
-          body: { code: codeRef.current },
-        })
+      const result = await api<TestRunDetail>(`/api/sessions/${session.id}/tests`, {
+        method: "POST",
+        body: { code: codeRef.current },
+      });
+      setRun(result);
+      (result.passed === result.total ? toast.success : toast.info)(
+        result.passed === result.total
+          ? `All ${result.total} sample tests passed`
+          : `${result.passed} of ${result.total} sample tests passed`,
+        { key: "sample-run" }
       );
     } catch (err) {
       setRunError((err as Error).message);
@@ -112,171 +180,193 @@ export function Part2View({
       if (!handle) return;
       if (mode === "insert") handle.insertAtCursor(code);
       else handle.replaceAll(code);
-      toast.success(mode === "insert" ? "Inserted at the cursor" : "Editor replaced", {
-        key: "coach-insert",
-        description: `Undo with ${mod}Z in the editor.`,
-      });
       void api(`/api/sessions/${session.id}/events`, {
         method: "POST",
         body: { type: "coach-insert", mode, coachMessageAt: at, lines: code.split("\n").length },
       }).catch(() => undefined);
     },
-    [session.id, mod]
+    [session.id]
   );
 
-  const tabs: Array<{ id: SideTab; label: string }> = [
-    { id: "coach", label: "Coach" },
-    { id: "plan", label: "Plan" },
-    { id: "note", label: "Note" },
-    { id: "materials", label: "Brief and data" },
-    { id: "transcripts", label: "Part 1 chats" },
+  const runButton = (
+    <Button
+      variant="primary"
+      onClick={() => void doRun()}
+      disabled={!editable}
+      busy={running}
+      aria-keyshortcuts="Meta+Enter Control+Enter"
+    >
+      Run sample tests
+      <span className="flex gap-0.5" aria-hidden="true">
+        <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">{mod}</Kbd>
+        <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">↵</Kbd>
+      </span>
+    </Button>
+  );
+
+  const serverFile = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-3 border-b border-rule px-3">
+        <span className="font-mono text-[13px] font-medium">server.py</span>
+        {editable ? (
+          <SaveIndicator state={main.state} />
+        ) : (
+          <span className="text-[12px] text-ink-faint">Read-only</span>
+        )}
+        <span className="ml-auto min-w-0">
+          <LintLine lint={lint} />
+        </span>
+      </div>
+      {main.message && (
+        <p className="animate-fade-in border-b border-rule px-3 py-1.5 text-[13px] text-flag">
+          {main.message}
+        </p>
+      )}
+      <div className="min-h-0 flex-1">
+        <CodeEditor
+          value={main.text}
+          readOnly={!editable}
+          onChange={main.change}
+          onRun={() => void doRun()}
+          onPaste={(length) =>
+            void api(`/api/sessions/${session.id}/events`, {
+              method: "POST",
+              body: { type: "paste", target: "serverPy", length },
+            }).catch(() => undefined)
+          }
+          onReady={(handle) => {
+            editorRef.current = handle;
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  const files: BrowserFile[] = [
+    {
+      id: "task",
+      name: "task.md",
+      kind: "text",
+      note: "What to build",
+      render: () => (
+        <div className="h-full overflow-auto p-4">
+          <ToolSpec scenario={session.scenario} />
+        </div>
+      ),
+    },
+    {
+      id: "server",
+      name: "server.py",
+      kind: "code",
+      note: editable ? "Editable" : "Read-only",
+      render: () => serverFile,
+    },
+    {
+      id: "sample",
+      name: "tests/sample.json",
+      kind: "code",
+      note: "Read-only",
+      render: () => <SampleJson sessionId={session.id} />,
+    },
+    ...session.scenario.files.map(
+      (f): BrowserFile => ({
+        id: `data-${f.name}`,
+        name: `data/${f.name}.csv`,
+        kind: "table",
+        note: previews
+          ?.find((p) => p.name === f.name)
+          ?.rowCount.toLocaleString()
+          .concat(" rows"),
+        render: () => <DataFileView name={f.name} previews={previews} error={error} />,
+      })
+    ),
+    {
+      id: "brief",
+      name: "brief.txt",
+      kind: "text",
+      note: `From ${session.scenario.persona.name}`,
+      render: () => (
+        <div className="h-full overflow-auto p-4">
+          <Brief scenario={session.scenario} />
+        </div>
+      ),
+    },
+  ];
+
+  const tabs: WorkspaceTab[] = [
+    {
+      id: "files",
+      label: "Files",
+      render: () => <FileBrowser files={files} initial="server" />,
+    },
+    {
+      id: "coach",
+      label: "Coach",
+      render: () => (
+        <div className="flex h-full min-h-0 flex-col p-4">
+          <CoachChat
+            session={session}
+            currentCode={() => codeRef.current}
+            send={sendCoach}
+            onInsert={insert}
+          />
+        </div>
+      ),
+    },
+    {
+      id: "tests",
+      label: "Tests",
+      render: () => (
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex h-14 shrink-0 items-center gap-3 border-b border-rule px-4">
+            {runButton}
+            <LintLine lint={run?.lint ?? lint} />
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {runError && (
+              <p
+                role="alert"
+                className="animate-fade-in border-b border-rule bg-stop-soft px-4 py-2 text-[13px] text-stop"
+              >
+                {runError}
+              </p>
+            )}
+            <TestResults run={run} running={running} mod={mod} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "plan",
+      label: "Plan",
+      render: () => (
+        <div className="flex h-full min-h-0 flex-col p-4">
+          <DeliverableEditor
+            sessionId={session.id}
+            name="plan"
+            label="Your Part 1 plan"
+            hint="Read-only. It decides the rules your tool follows."
+            placeholder=""
+            serverText={session.deliverables.plan.text}
+            serverRevision={session.deliverables.plan.revision}
+            editable={false}
+            tabId={tabId}
+            serverNow={serverNow}
+            deadline={null}
+            onConflict={onConflict}
+          />
+        </div>
+      ),
+    },
   ];
 
   return (
-    <div className="mx-auto grid h-[calc(100vh-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-6 px-6 pt-5 pb-4">
-      <section aria-label="Code" className="flex min-h-0 flex-col">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="flex items-baseline gap-3">
-            <span className="font-mono text-[14px] font-medium">server.py</span>
-            {editable ? (
-              <SaveIndicator state={main.state} />
-            ) : (
-              <span className="text-[12px] text-ink-faint">Read-only</span>
-            )}
-          </p>
-          <Button
-            variant="primary"
-            onClick={() => void doRun()}
-            disabled={!editable}
-            busy={running}
-            aria-keyshortcuts="Meta+Enter Control+Enter"
-          >
-            Run sample tests
-            <span className="flex gap-0.5" aria-hidden="true">
-              <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">{mod}</Kbd>
-              <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">↵</Kbd>
-            </span>
-          </Button>
-        </div>
-        {main.message && (
-          <p className="mb-2 animate-fade-in text-[13px] text-flag">{main.message}</p>
-        )}
-        <div className="min-h-0 flex-[3] overflow-hidden rounded-xl border border-rule bg-sheet shadow-card transition-[border-color,box-shadow] duration-150 focus-within:border-ledger focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ledger)_16%,transparent)]">
-          <CodeEditor
-            value={main.text}
-            readOnly={!editable}
-            onChange={main.change}
-            onRun={() => void doRun()}
-            onPaste={(length) =>
-              void api(`/api/sessions/${session.id}/events`, {
-                method: "POST",
-                body: { type: "paste", target: "serverPy", length },
-              }).catch(() => undefined)
-            }
-            onReady={(handle) => {
-              editorRef.current = handle;
-            }}
-          />
-        </div>
-        <div className="mt-3 min-h-0 flex-[2] overflow-auto rounded-xl border border-rule bg-sheet shadow-card">
-          {runError && (
-            <p
-              role="alert"
-              className="animate-fade-in border-b border-rule bg-stop-soft px-3 py-2 text-[13px] text-stop"
-            >
-              {runError}
-            </p>
-          )}
-          <TestResults run={run} running={running} mod={mod} />
-        </div>
-      </section>
-
-      <section aria-label="Tools" className="flex min-h-0 flex-col gap-3">
-        <ToolSpec scenario={session.scenario} />
-        <Tabs
-          label="Tools"
-          items={tabs}
-          value={tab}
-          onChange={setTab}
-          className="flex-1 rounded-xl border border-rule bg-sheet shadow-card [&>[role=tablist]]:px-3"
-        >
-          <div className="h-full px-4 pt-3 pb-4">
-            {tab === "coach" && (
-              <CoachChat
-                session={session}
-                currentCode={() => codeRef.current}
-                send={sendCoach}
-                onInsert={insert}
-              />
-            )}
-            {tab === "plan" && (
-              <DeliverableEditor
-                sessionId={session.id}
-                name="plan"
-                label="Plan"
-                hint={PLAN_HINT}
-                placeholder=""
-                serverText={session.deliverables.plan.text}
-                serverRevision={session.deliverables.plan.revision}
-                editable={false}
-                tabId={tabId}
-                serverNow={serverNow}
-                deadline={null}
-                onConflict={onConflict}
-              />
-            )}
-            {tab === "note" && (
-              <DeliverableEditor
-                sessionId={session.id}
-                name="note"
-                label="Note to client"
-                hint={NOTE_HINT}
-                placeholder=""
-                serverText={session.deliverables.note.text}
-                serverRevision={session.deliverables.note.revision}
-                editable={false}
-                tabId={tabId}
-                serverNow={serverNow}
-                deadline={null}
-                onConflict={onConflict}
-              />
-            )}
-            {tab === "materials" && (
-              <Materials sessionId={session.id} scenario={session.scenario} />
-            )}
-            {tab === "transcripts" && <Transcripts session={session} />}
-          </div>
-        </Tabs>
-      </section>
-    </div>
-  );
-}
-
-function Transcripts({ session }: { session: PublicSession }) {
-  const [which, setWhich] = useState<"client" | "assistant">("client");
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex gap-2">
-        <Button
-          variant={which === "client" ? "secondary" : "quiet"}
-          onClick={() => setWhich("client")}
-        >
-          {session.scenario.persona.name}
-        </Button>
-        <Button
-          variant={which === "assistant" ? "secondary" : "quiet"}
-          onClick={() => setWhich("assistant")}
-        >
-          Data assistant
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1">
-        {which === "client" ? (
-          <ClientChat session={session} send={async () => undefined} />
-        ) : (
-          <AssistantChat session={session} ask={async () => undefined} />
-        )}
-      </div>
+    <div className="flex h-[calc(100vh-65px)] animate-fade-in flex-col">
+      <TabWorkspace
+        tabs={tabs}
+        storageKey={`fde-sim:tabs:${session.id}:part2`}
+        defaultOpen={["files", "coach"]}
+      />
     </div>
   );
 }
