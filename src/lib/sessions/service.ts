@@ -25,12 +25,12 @@ import {
 } from "./engine";
 import type { DeliverableName, Session } from "./schema";
 import {
+  allocateSessionId,
   appendLog,
   createSessionFiles,
   findUnfinishedSession,
   loadScenarioSnapshot,
   loadSession,
-  newSessionId,
   readLog,
   updateSession,
   withSessionLock,
@@ -117,7 +117,7 @@ export async function startSession(input: StartInput): Promise<Session> {
   const now = Date.now();
   const session = createSession(
     {
-      id: newSessionId(input.scenarioId, now),
+      id: await allocateSessionId(input.scenarioId, now),
       scenarioId: input.scenarioId,
       scenarioHash: status.hash,
       runnerVersion: RUNNER_VERSION,

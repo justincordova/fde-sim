@@ -222,6 +222,16 @@ describe("a full practice session", () => {
     expect(repairs.at(-1)?.messages.at(-1)?.content).toContain("That code failed");
   });
 
+  it("gives sessions started in the same second their own folders", async () => {
+    providers.setAdapterOverride(() => scriptedAdapter());
+    const first = await service.startSession(practice);
+    await service.applyTransition(first.id, "abandon");
+    const now = Date.parse(first.createdAt);
+    const second = await store.allocateSessionId(SCENARIO, now);
+    expect(second).not.toBe(first.id);
+    expect(second).toBe(`${first.id}-2`);
+  });
+
   it("refuses to start a second session while one is unfinished", async () => {
     providers.setAdapterOverride(() => scriptedAdapter());
     await service.startSession(practice);

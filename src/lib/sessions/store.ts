@@ -1,5 +1,13 @@
 import "server-only";
-import { appendFile, copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  access,
+  appendFile,
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/lib/env";
 import { getExecutor } from "@/lib/executor";
@@ -30,6 +38,20 @@ export function sessionDir(id: string): string {
 export function newSessionId(scenarioId: string, now: number): string {
   const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
   return `${stamp}-${scenarioId}`.toLowerCase().slice(0, 96);
+}
+
+/** A session id whose folder doesn't exist yet: two sessions started in the same second get a suffix. */
+export async function allocateSessionId(scenarioId: string, now: number): Promise<string> {
+  const base = newSessionId(scenarioId, now);
+  for (let n = 1; n < 100; n++) {
+    const id = n === 1 ? base : `${base.slice(0, 92)}-${n}`;
+    const taken = await access(sessionDir(id)).then(
+      () => true,
+      () => false
+    );
+    if (!taken) return id;
+  }
+  throw new Error("Couldn't allocate a session id.");
 }
 
 // ─── Per-session lock ─────────────────────────────────────────────────────────
@@ -108,6 +130,9 @@ export async function updateSession(
 
 export async function createSessionFiles(session: Session): Promise<void> {
   const dir = sessionDir(session.id);
+  await mkdir(sessionsRoot(), { recursive: true });
+  // Not recursive: fails if the folder exists, so a session never writes into another's folder.
+  await mkdir(dir);
   await mkdir(path.join(dir, "scenario-snapshot"), { recursive: true });
   await mkdir(path.join(dir, "runs"), { recursive: true });
   for (const file of ["scenario.json", "answer_key.json"]) {
