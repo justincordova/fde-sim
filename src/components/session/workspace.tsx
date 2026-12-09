@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GradeReport } from "@/components/report/grade-report";
 import { Button } from "@/components/ui/button";
 import type { PublicSession } from "@/lib/sessions/view";
 import { Countdown } from "./countdown";
@@ -74,30 +75,41 @@ function Paused({ onResume }: { onResume: () => Promise<void> }) {
 function Finished({ session }: { session: PublicSession }) {
   const abandoned = session.state === "abandoned";
   return (
-    <main className="mx-auto max-w-[900px] px-8 pt-12 pb-24">
-      <h2 className="text-[24px] font-semibold tracking-tight">
-        {abandoned ? "Session abandoned" : "Session handed in"}
-      </h2>
-      <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
-        Your work is saved: {session.runs.length} run{session.runs.length === 1 ? "" : "s"}, plus
-        everything below.
-      </p>
-      <p className="mt-4">
-        <Link href="/" className="text-ledger underline underline-offset-2">
-          Back to Practice
+    <main className="mx-auto max-w-[1000px] px-8 pt-12 pb-24">
+      <p className="text-[13px] text-ink-faint">
+        <Link href="/history" className="hover:text-ink">
+          History
         </Link>
       </p>
-      <div className="mt-10 grid gap-6">
-        <ReadOnlyText title="Plan" text={session.deliverables.plan.text} />
-        <ReadOnlyText title="Note to the client" text={session.deliverables.note.text} />
-        <ReadOnlyText title="Summary" text={session.deliverables.summary.text} />
-        <section>
-          <h2 className="mb-2 text-[15px] font-semibold">main.py</h2>
-          <pre className="overflow-auto rounded-md bg-ink px-4 py-3 font-mono text-[12.5px] leading-snug text-paper">
-            {session.deliverables.mainPy.text}
-          </pre>
-        </section>
-      </div>
+      <h2 className="mt-1 text-[24px] font-semibold tracking-tight">
+        {session.scenario.title}
+        {abandoned && (
+          <span className="ml-3 align-middle text-[13px] font-medium text-flag">Abandoned</span>
+        )}
+      </h2>
+      <p className="mt-1 mb-8 text-[14px] text-ink-muted">
+        {session.mode === "exam" ? "Exam" : "Practice"} mode · {session.runs.length} run
+        {session.runs.length === 1 ? "" : "s"}
+        {abandoned &&
+          " · abandoned sessions are still graded, but left out of progress comparisons"}
+      </p>
+      <GradeReport sessionId={session.id} />
+      <details className="mt-12 border-t border-rule pt-6">
+        <summary className="cursor-pointer text-[17px] font-semibold tracking-tight">
+          Your work
+        </summary>
+        <div className="mt-6 grid gap-6">
+          <ReadOnlyText title="Plan" text={session.deliverables.plan.text} />
+          <ReadOnlyText title="Note to the client" text={session.deliverables.note.text} />
+          <ReadOnlyText title="Summary" text={session.deliverables.summary.text} />
+          <section>
+            <h2 className="mb-2 text-[15px] font-semibold">main.py (final editor contents)</h2>
+            <pre className="overflow-auto rounded-md bg-ink px-4 py-3 font-mono text-[12.5px] leading-snug text-paper">
+              {session.deliverables.mainPy.text}
+            </pre>
+          </section>
+        </div>
+      </details>
     </main>
   );
 }

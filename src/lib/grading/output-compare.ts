@@ -132,7 +132,8 @@ function valuesMatch(
   return ok;
 }
 
-function failed(contract: OutputContract, error: string): OutputComparison {
+/** A zero-score comparison with a reason, for output that can't be compared at all. */
+export function failed(contract: OutputContract, error: string): OutputComparison {
   const zero = { precision: 0, recall: 0, f1: 0 };
   return {
     mode: contract.mode,
