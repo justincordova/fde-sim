@@ -1,5 +1,7 @@
 # Assessment realism
 
+Status: implemented. Differences from this design: the CSV viewer shows whole files (up to 2,000 rows); the overall score is capped at 3 (not just code correctness) when fewer than half the hidden tests pass; local scenarios count as verified and validate strictly; the Tests tab shows the lint line only per run, while the Files tab shows it live.
+
 ## Context
 
 A real run of the FDE assessment showed where fde-sim differs from it. Part 1 is close (15 minutes, a client who reveals rules only when asked, a separate data assistant). Part 2 is not: the real one has the candidate build **one tool of a FastMCP server** from a `server.py` skeleton with TODO steps, check it with sample tests, and be scored on hidden tests. Its coach is Socratic and hands out code one step at a time, only once the candidate shows they understand. The real screen is also laid out differently: toggleable tabs that split the screen in two.
