@@ -21,8 +21,8 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "fde-sim",
-    template: "%s | fde-sim",
+    default: "fde sim",
+    template: "%s | fde sim",
   },
   description: "Local practice simulator for AI-assisted Forward Deployed Engineer interviews.",
 };
