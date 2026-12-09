@@ -1,9 +1,12 @@
 "use client";
 
+import { BookOpen, ChevronLeft, CircleAlert, Dices, Flag, Play, Timer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { type ApiClientError, api } from "@/utils/api-client";
@@ -12,6 +15,8 @@ import { cn } from "@/utils/cn";
 interface ScenarioSummary {
   id: string;
   title: string;
+  domain: string | null;
+  difficulty: "easy" | "medium" | "hard" | null;
   summary: string | null;
   persona: { name: string; title: string; company: string } | null;
   timers: { part1Minutes: number; part2Minutes: number } | null;
@@ -25,11 +30,13 @@ interface PreflightFailure {
 
 function Choice({
   selected,
+  Icon,
   title,
   detail,
   onSelect,
 }: {
   selected: boolean;
+  Icon: typeof Flag;
   title: string;
   detail: string;
   onSelect: () => void;
@@ -37,21 +44,25 @@ function Choice({
   return (
     <label
       className={cn(
-        "flex cursor-pointer gap-3 rounded-md border px-4 py-3 transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--color-sheet),0_0_0_4px_var(--color-ledger)]",
+        "relative flex cursor-pointer gap-3 rounded-xl border p-4 shadow-card transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--sheet),0_0_0_4px_var(--ledger)]",
         selected
-          ? "border-ledger bg-ledger-soft/50"
-          : "border-rule-strong bg-sheet hover:border-ink-faint"
+          ? "border-ledger bg-ledger-soft/50 ring-1 ring-ledger"
+          : "border-rule bg-sheet hover:border-rule-strong"
       )}
     >
-      <input
-        type="radio"
-        name="mode"
-        checked={selected}
-        onChange={onSelect}
-        className="mt-1 accent-[var(--color-ledger)]"
-      />
+      <input type="radio" name="mode" checked={selected} onChange={onSelect} className="sr-only" />
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
+          selected
+            ? "border-ledger/30 bg-sheet text-ledger"
+            : "border-rule bg-sheet-2 text-ink-muted"
+        )}
+      >
+        <Icon className="size-4" strokeWidth={1.9} />
+      </span>
       <span>
-        <span className="block text-[15px] font-medium">{title}</span>
+        <span className="block text-[14.5px] font-semibold">{title}</span>
         <span className="block text-[13px] leading-relaxed text-ink-muted">{detail}</span>
       </span>
     </label>
@@ -170,7 +181,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
 
   if (loadError) {
     return (
-      <main className="mx-auto max-w-[760px] px-8 pt-12">
+      <main className="mx-auto max-w-[1120px] px-8 pt-8">
         <p className="text-[13px] text-ink-faint">
           <Link href="/" className="transition-colors hover:text-ink">
             Practice
@@ -185,7 +196,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   }
   if (!scenario) {
     return (
-      <main className="mx-auto max-w-[760px] px-8 pt-12" aria-busy="true">
+      <main className="mx-auto max-w-[1120px] px-8 pt-8" aria-busy="true">
         <span className="sr-only" role="status">
           Loading
         </span>
@@ -200,176 +211,274 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   }
 
   return (
-    <main className="mx-auto max-w-[760px] px-8 pt-12 pb-24">
-      <p className="text-[13px] text-ink-faint">
-        <Link href="/" className="transition-colors hover:text-ink">
-          Practice
-        </Link>
-      </p>
-      <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-pretty">
-        {scenario.title}
-      </h1>
-      {scenario.summary && (
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{scenario.summary}</p>
-      )}
-      {scenario.persona && (
-        <p className="mt-2 text-[14px]">
-          Your client: {scenario.persona.name}, {scenario.persona.title}, {scenario.persona.company}
-        </p>
-      )}
+    <main className="mx-auto max-w-[1120px] px-8 pt-8 pb-24">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1 text-[13px] text-ink-faint transition-colors hover:text-ink"
+      >
+        <ChevronLeft className="size-3.5" />
+        Home
+      </Link>
 
-      {unfinished && (
-        <div
-          role="alert"
-          className="mt-8 animate-fade-in rounded-md border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
-        >
-          <p>You have an unfinished session. Only one can be open at a time.</p>
-          <div className="mt-2 flex gap-2">
-            <Button onClick={() => router.push(`/sessions/${unfinished}`)}>Resume it</Button>
-            <Button variant="quiet" onClick={() => void abandon()}>
-              Abandon it
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <fieldset className="mt-10">
-        <legend className="mb-3 text-[15px] font-semibold">Mode</legend>
-        <div className="grid gap-2">
-          <Choice
-            selected={mode === "exam"}
-            title="Exam"
-            detail="Like the real test: timers on, no pausing, steps only move forward, Part 2 starts two minutes after Part 1."
-            onSelect={() => setMode("exam")}
-          />
-          <Choice
-            selected={mode === "practice"}
-            title="Practice"
-            detail="Pause when you need to, revisit earlier steps, and change or turn off the timers."
-            onSelect={() => setMode("practice")}
-          />
-        </div>
-      </fieldset>
-
-      <fieldset className="mt-8">
-        <legend className="mb-3 text-[15px] font-semibold">Timers</legend>
-        {mode === "practice" && (
-          <label className="mb-3 flex items-center gap-2 text-[14px]">
-            <input
-              type="checkbox"
-              checked={timersOn}
-              onChange={(e) => setTimersOn(e.target.checked)}
-              className="accent-[var(--color-ledger)]"
-            />
-            Use timers
-          </label>
-        )}
-        <div className="flex gap-8">
-          <MinutesInput
-            label="Part 1"
-            value={part1}
-            onChange={setPart1}
-            disabled={!timersEnabled}
-          />
-          <MinutesInput
-            label="Part 2"
-            value={part2}
-            onChange={setPart2}
-            disabled={!timersEnabled}
-          />
-        </div>
-        {mode === "practice" && timersEnabled && (
-          <label className="mt-3 flex animate-fade-in items-start gap-2 text-[14px]">
-            <input
-              type="checkbox"
-              checked={ignoreAiWait}
-              onChange={(e) => setIgnoreAiWait(e.target.checked)}
-              className="mt-1 accent-[var(--color-ledger)]"
-            />
-            <span>
-              Don't count AI waits
-              <span className="block text-[13px] text-ink-muted">
-                Waiting for an AI reply beyond 3 seconds moves the deadline later. The session
-                records that you used this.
-              </span>
-            </span>
-          </label>
-        )}
-      </fieldset>
-
-      <fieldset className="mt-8">
-        <legend className="mb-3 text-[15px] font-semibold">Data assistant</legend>
-        <label className="flex items-start gap-2 text-[14px]">
-          <input
-            type="checkbox"
-            checked={unreliable}
-            onChange={(e) => setUnreliable(e.target.checked)}
-            className="mt-1 accent-[var(--color-ledger)]"
-          />
-          <span>
-            Unreliable assistant
-            <span className="block text-[13px] leading-relaxed text-ink-muted">
-              Like a real AI tool, it sometimes returns a subtly wrong count, from a sloppy but
-              plausible method. You won't be told when. The report shows which errors you caught.
-            </span>
-          </span>
-        </label>
-        {unreliable && (
-          <label className="mt-3 ml-6 flex animate-fade-in items-center gap-3 text-[14px]">
-            <span className="text-ink-muted">Chance per eligible answer</span>
-            <input
-              type="range"
-              min={10}
-              max={80}
-              step={10}
-              value={probability}
-              onChange={(e) => setProbability(Number(e.target.value))}
-              className="w-40 accent-[var(--color-ledger)]"
-            />
-            <span className="w-10 font-mono">{probability}%</span>
-          </label>
-        )}
-      </fieldset>
-
-      <div className="mt-10 border-t border-rule pt-6">
-        <Button
-          variant="primary"
-          onClick={() => void start()}
-          busy={starting}
-          busyLabel="Checking Docker and your AI roles…"
-          disabled={!scenario.status.playable}
-        >
-          Start session
-        </Button>
-        {!scenario.status.playable && (
-          <p className="mt-2 text-[13px] text-flag">
-            This scenario can't be played until it passes validation.
+      <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-balance">
+            Set up your session
+          </h1>
+          <p className="mt-1.5 text-[14.5px] text-ink-muted">
+            Choose how strict it is. You can't change these once it starts.
           </p>
-        )}
-        {error && !unfinished && (
-          <div
-            role="alert"
-            className="mt-4 animate-rise-in rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop"
-          >
-            {failures.length === 0 ? (
-              <p>{error}</p>
-            ) : (
-              <ul className="grid gap-1">
-                {failures.map((f) => (
-                  <li key={f.check}>
-                    <span className="font-medium">{f.check}:</span> {f.message}
-                  </li>
-                ))}
-              </ul>
+
+          {unfinished && (
+            <div
+              role="alert"
+              className="mt-6 flex animate-rise-in items-center gap-4 rounded-xl border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
+            >
+              <CircleAlert className="size-4 shrink-0 text-flag" strokeWidth={2} />
+              <p className="flex-1">
+                You have an unfinished session. Only one can be open at a time.
+              </p>
+              <Button onClick={() => router.push(`/sessions/${unfinished}`)}>Resume it</Button>
+              <Button variant="quiet" onClick={() => void abandon()}>
+                Abandon it
+              </Button>
+            </div>
+          )}
+
+          <fieldset className="mt-8">
+            <legend className="mb-3 text-[14px] font-semibold">Mode</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Choice
+                selected={mode === "exam"}
+                Icon={Flag}
+                title="Exam"
+                detail="Like the real test: timers on, no pausing, steps only move forward, Part 2 starts two minutes after Part 1."
+                onSelect={() => setMode("exam")}
+              />
+              <Choice
+                selected={mode === "practice"}
+                Icon={BookOpen}
+                title="Practice"
+                detail="Pause when you need to, revisit earlier steps, and change or turn off the timers."
+                onSelect={() => setMode("practice")}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset className="mt-8 rounded-xl border border-rule bg-sheet p-5 shadow-card">
+            <legend className="sr-only">Timers</legend>
+            <div className="flex items-center justify-between gap-4">
+              <p className="flex items-center gap-2 text-[14px] font-semibold">
+                <Timer className="size-4 text-ink-faint" strokeWidth={1.8} />
+                Timers
+              </p>
+              {mode === "practice" && (
+                <Toggle checked={timersOn} onChange={setTimersOn} label="Use timers" />
+              )}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-8">
+              <MinutesInput
+                label="Part 1"
+                value={part1}
+                onChange={setPart1}
+                disabled={!timersEnabled}
+              />
+              <MinutesInput
+                label="Part 2"
+                value={part2}
+                onChange={setPart2}
+                disabled={!timersEnabled}
+              />
+            </div>
+            {mode === "practice" && timersEnabled && (
+              <div className="mt-4 flex animate-fade-in items-start justify-between gap-6 border-t border-rule pt-4">
+                <span className="text-[14px]">
+                  Don't count AI waits
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-muted">
+                    Waiting for an AI reply beyond 3 seconds moves the deadline later. The session
+                    records that you used this.
+                  </span>
+                </span>
+                <Toggle
+                  checked={ignoreAiWait}
+                  onChange={setIgnoreAiWait}
+                  label="Don't count AI waits"
+                />
+              </div>
             )}
-            <p className="mt-2">
-              <Link href="/settings" className="underline underline-offset-2">
-                Open Settings
-              </Link>
-            </p>
+          </fieldset>
+
+          <fieldset className="mt-4 rounded-xl border border-rule bg-sheet p-5 shadow-card">
+            <legend className="sr-only">Data assistant</legend>
+            <div className="flex items-start justify-between gap-6">
+              <span className="text-[14px]">
+                <span className="flex items-center gap-2 font-semibold">
+                  <Dices className="size-4 text-ink-faint" strokeWidth={1.8} />
+                  Unreliable assistant
+                </span>
+                <span className="mt-1 block text-[13px] leading-relaxed text-ink-muted">
+                  Like a real AI tool, it sometimes returns a subtly wrong count, from a sloppy but
+                  plausible method. You won't be told when. The report shows which errors you
+                  caught.
+                </span>
+              </span>
+              <Toggle checked={unreliable} onChange={setUnreliable} label="Unreliable assistant" />
+            </div>
+            {unreliable && (
+              <label className="mt-4 flex animate-fade-in items-center gap-3 border-t border-rule pt-4 text-[13.5px]">
+                <span className="text-ink-muted">Chance per eligible answer</span>
+                <input
+                  type="range"
+                  min={10}
+                  max={80}
+                  step={10}
+                  value={probability}
+                  onChange={(e) => setProbability(Number(e.target.value))}
+                  className="w-48 accent-[var(--ledger)]"
+                />
+                <span className="w-10 font-mono tabular-nums">{probability}%</span>
+              </label>
+            )}
+          </fieldset>
+
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <Button
+              variant="primary"
+              className="h-10 px-5 text-[14.5px]"
+              onClick={() => void start()}
+              busy={starting}
+              busyLabel="Checking Docker and your AI roles…"
+              disabled={!scenario.status.playable}
+            >
+              <Play className="size-4" strokeWidth={2.2} />
+              Start session
+            </Button>
+            {!scenario.status.playable && (
+              <p className="text-[13px] text-flag">
+                This scenario can't be played until it passes validation.
+              </p>
+            )}
           </div>
-        )}
+          {error && !unfinished && (
+            <div
+              role="alert"
+              className="mt-4 animate-rise-in rounded-xl border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+            >
+              {failures.length === 0 ? (
+                <p>{error}</p>
+              ) : (
+                <ul className="grid gap-1">
+                  {failures.map((f) => (
+                    <li key={f.check}>
+                      <span className="font-medium">{f.check}:</span> {f.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-2">
+                <Link href="/settings" className="underline underline-offset-2">
+                  Open Settings
+                </Link>
+              </p>
+            </div>
+          )}
+        </div>
+
+        <aside className="brand-texture rounded-xl border border-rule bg-sheet p-6 shadow-card lg:sticky lg:top-8">
+          <div className="flex flex-wrap gap-1.5">
+            {scenario.difficulty && (
+              <Pill
+                tone={
+                  scenario.difficulty === "hard"
+                    ? "flag"
+                    : scenario.difficulty === "easy"
+                      ? "ledger"
+                      : "neutral"
+                }
+              >
+                <span className="capitalize">{scenario.difficulty}</span>
+              </Pill>
+            )}
+            {scenario.domain && <Pill>{scenario.domain}</Pill>}
+          </div>
+          <h2 className="mt-3 text-[19px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+            {scenario.title}
+          </h2>
+          {scenario.summary && (
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">{scenario.summary}</p>
+          )}
+          {scenario.persona && (
+            <div className="mt-5 flex items-center gap-3 rounded-lg border border-rule bg-sheet/80 p-3">
+              <Avatar name={scenario.persona.name} size={36} />
+              <span className="min-w-0 text-[13px] leading-tight">
+                <span className="block text-[11px] text-ink-faint">Your client</span>
+                <span className="mt-0.5 block font-medium">{scenario.persona.name}</span>
+                <span className="block truncate text-ink-muted">
+                  {scenario.persona.title}, {scenario.persona.company}
+                </span>
+              </span>
+            </div>
+          )}
+          <ol className="mt-5 grid gap-3 text-[13px]">
+            <li className="flex gap-3">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ledger-soft font-mono text-[11px] text-ledger">
+                1
+              </span>
+              <span>
+                <span className="font-medium">Understand the problem</span>
+                <span className="block text-ink-muted">
+                  Read, ask the client, count with the assistant, write a plan and a note.
+                  {timersEnabled && <span className="font-mono"> {part1} min.</span>}
+                </span>
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ledger-soft font-mono text-[11px] text-ledger">
+                2
+              </span>
+              <span>
+                <span className="font-medium">Build the tool</span>
+                <span className="block text-ink-muted">
+                  Python with a coach, graded against the answer key.
+                  {timersEnabled && <span className="font-mono"> {part2} min.</span>}
+                </span>
+              </span>
+            </li>
+          </ol>
+        </aside>
       </div>
     </main>
+  );
+}
+
+/** A switch for a yes/no setting. */
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200",
+        checked ? "bg-ledger" : "bg-rule-strong"
+      )}
+    >
+      <span
+        className={cn(
+          "inline-block size-4 rounded-full bg-sheet shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-[var(--ease-out)]",
+          checked ? "translate-x-[18px]" : "translate-x-0.5"
+        )}
+      />
+    </button>
   );
 }

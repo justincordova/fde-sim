@@ -72,8 +72,15 @@ function Progress({ job }: { job: GeneratorJob }) {
   );
 }
 
-export function GenerateScenario({ onChanged }: { onChanged: () => void }) {
-  const [open, setOpen] = useState(false);
+export function GenerateScenario({
+  open,
+  onOpenChange: setOpen,
+  onChanged,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean | ((was: boolean) => boolean)) => void;
+  onChanged: () => void;
+}) {
   const [job, setJob] = useState<GeneratorJob | null>(null);
   const [domain, setDomain] = useState("");
   const [difficulty, setDifficulty] = useState<"" | "easy" | "medium" | "hard">("");
@@ -122,7 +129,7 @@ export function GenerateScenario({ onChanged }: { onChanged: () => void }) {
 
   useEffect(() => {
     if (isRunning) setOpen(true);
-  }, [isRunning]);
+  }, [isRunning, setOpen]);
 
   const start = async () => {
     setError(null);
@@ -139,7 +146,12 @@ export function GenerateScenario({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
-    <div className="mb-8 rounded-md border border-rule bg-sheet">
+    <div
+      className={cn(
+        "rounded-xl border border-rule bg-sheet shadow-card transition-[margin,opacity] duration-200",
+        open || job ? "mb-5 opacity-100" : "mb-0 hidden opacity-0"
+      )}
+    >
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
