@@ -6,6 +6,7 @@ export const HASHED_FILES = [
   "scenario.json",
   "generate_data.py",
   "solution.py",
+  "solution_tool.py",
   "answer_key.json",
 ] as const;
 
@@ -40,7 +41,7 @@ export async function contentHash(scenarioDir: string): Promise<string> {
 /** A hash of just the authored inputs, which rebuild mode never rewrites. */
 export async function inputsHash(scenarioDir: string): Promise<string> {
   const hash = createHash("sha256");
-  for (const rel of ["generate_data.py", "scenario.json", "solution.py"]) {
+  for (const rel of ["generate_data.py", "scenario.json", "solution.py", "solution_tool.py"]) {
     let content: string;
     try {
       content = (

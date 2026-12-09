@@ -76,14 +76,6 @@ if NAIVE != "batched_card_deposits":
             matched_bank.add(row.bank_txn_id)
             groups.append((row.bank_txn_id, ids, row.date))
 
-groups.sort(key=lambda grp: (grp[2], grp[0]))
-out = []
-for n, (bank_id, gl_ids, _) in enumerate(groups, start=1):
-    label = f"M{n:03d}"
-    out.append({"source": "bank", "id": bank_id, "match_id": label})
-    out.extend({"source": "gl", "id": gid, "match_id": label} for gid in gl_ids)
-write_csv(pd.DataFrame(out, columns=["source", "id", "match_id"]), "result", target="output")
-
 unmatched_bank = b[~b["bank_txn_id"].isin(matched_bank)]
 unmatched_gl = active_gl[~active_gl["gl_entry_id"].isin(matched_gl)]
 

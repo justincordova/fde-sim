@@ -20,7 +20,7 @@ import {
   SessionRuleError,
   transition,
 } from "@/lib/sessions/engine";
-import { SessionSchema } from "@/lib/sessions/schema";
+import { migrateSession, SessionSchema } from "@/lib/sessions/schema";
 
 const T0 = Date.parse("2026-12-08T15:00:00.000Z");
 const MIN = 60_000;
@@ -35,6 +35,7 @@ const base: NewSessionInput = {
   ignoreAiWait: false,
   unreliable: { enabled: false, probability: 0.3 },
   roles: { client: role, assistant: role, coach: role, grader: role, generator: role },
+  serverPy: "def tool(rows: list[dict]) -> dict:\n    return {}\n",
 };
 
 const exam = () => createSession(base, T0);
@@ -135,7 +136,6 @@ describe("panel access", () => {
     expect(access(part2)).toMatchObject({
       editor: "use",
       coach: "use",
-      summary: "use",
       plan: "read",
     });
   });
@@ -305,5 +305,30 @@ describe("late client message", () => {
     expect(markClientRead(delivered).clientUnread).toBe(false);
     const read = markClientRead(delivered);
     expect(markClientRead(read)).toBe(read);
+  });
+});
+
+describe("createSession", () => {
+  it("starts server.py from the scenario's skeleton, with no hidden test results", () => {
+    const s = exam();
+    expect(s.deliverables.serverPy.text).toBe(base.serverPy);
+    expect(s.hiddenTests).toBeNull();
+    expect(Object.keys(s.deliverables)).toEqual(["plan", "note", "serverPy"]);
+  });
+});
+
+describe("migrateSession", () => {
+  it("turns a version 1 session's main.py into serverPy and drops the summary", () => {
+    const current = exam();
+    const { serverPy, ...rest } = current.deliverables;
+    const v1 = {
+      ...current,
+      schemaVersion: 1,
+      deliverables: { ...rest, summary: serverPy, mainPy: { ...serverPy, text: "import pandas" } },
+    };
+    const migrated = SessionSchema.parse(migrateSession(JSON.parse(JSON.stringify(v1))));
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.deliverables.serverPy.text).toBe("import pandas");
+    expect("summary" in migrated.deliverables).toBe(false);
   });
 });

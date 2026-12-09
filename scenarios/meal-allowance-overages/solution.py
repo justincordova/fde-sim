@@ -87,7 +87,6 @@ daily["total"] = daily["usd"].map(lambda v: round(v, 2))
 flagged = daily[daily["total"] > daily["cap"]].copy()
 flagged["excess_usd"] = (flagged["total"] - flagged["cap"]).map(lambda v: round(v, 2))
 result = flagged.sort_values(["employee_id", "expense_date"])[["employee_id", "expense_date", "excess_usd"]].reset_index(drop=True)
-write_csv(result, "result", target="output")
 
 # Every expense line in USD: Toronto's CAD amounts converted at the policy rate.
 toronto_line = df["eid"].map(lambda e: info.get(e, {"toronto": False})["toronto"])

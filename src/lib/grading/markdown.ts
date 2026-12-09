@@ -40,17 +40,15 @@ export function gradeMarkdown(g: Grade): string {
     }
   }
 
-  const c = g.output.comparison;
-  out.push("## Output accuracy", "");
-  if (g.output.snapshot?.note) out.push(g.output.snapshot.note, "");
-  if (c.error) out.push(`Not scored: ${c.error}`, "");
+  const h = g.hiddenTests;
+  out.push("## Hidden tests", "");
+  if (!h) out.push("Not run.", "");
   else {
-    out.push(
-      `- Matched: precision ${pct(c.scores.precision)}, recall ${pct(c.scores.recall)}, F1 ${pct(c.scores.f1)}`,
-      `- Keys only: precision ${pct(c.keyOnly.precision)}, recall ${pct(c.keyOnly.recall)}, F1 ${pct(c.keyOnly.f1)}`,
-      `- Expected ${c.expectedCount}, got ${c.actualCount}, matched ${c.matchedCount}`,
-      ""
-    );
+    out.push(`${h.passed} of ${h.total} hidden tests passed.`, "");
+    if (h.error) out.push(h.error, "");
+    for (const c of h.cases)
+      out.push(`- ${c.name}: ${c.pass ? "pass" : `fail (${cell(c.reason ?? "no reason")})`}`);
+    out.push("");
   }
 
   out.push("## Numbers", "");
@@ -82,7 +80,7 @@ export function gradeMarkdown(g: Grade): string {
   out.push(
     `- Hidden facts disclosed: ${p.facts.filter((f) => f.disclosed).length} of ${p.facts.length}`
   );
-  out.push(`- Runs: ${p.runs.total} (${p.runs.succeeded} succeeded)`);
+  out.push(`- Sample test runs: ${p.runs.total} (${p.runs.allPassed} with every sample passing)`);
   out.push(
     `- Code from the coach: ${p.coach.coachLines} of ${p.coach.totalLines} lines (${pct(p.coach.share)})`
   );
@@ -95,7 +93,7 @@ export function gradeMarkdown(g: Grade): string {
   );
 
   out.push(
-    "## Reviewed code",
+    "## server.py",
     "",
     g.reviewedCode.note,
     "",

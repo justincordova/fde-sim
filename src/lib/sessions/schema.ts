@@ -2,8 +2,8 @@ import { z } from "zod/v4";
 import { ROLES } from "@/constants/roles";
 import { RoleAssignmentSchema } from "@/lib/config/schema";
 
-export const SESSION_SCHEMA_VERSION = 1;
-export const DELIVERABLES = ["plan", "note", "summary", "mainPy"] as const;
+export const SESSION_SCHEMA_VERSION = 2;
+export const DELIVERABLES = ["plan", "note", "serverPy"] as const;
 export type DeliverableName = (typeof DELIVERABLES)[number];
 
 const Iso = z.string();
@@ -22,6 +22,17 @@ const PartSchema = z.object({
   deadline: Iso.nullable(),
   endedAt: Iso.nullable(),
 });
+
+/** Hidden test results, recorded once Part 2 is over. Case names reach the browser only in the grade. */
+export const HiddenTestsSchema = z.object({
+  ranAt: Iso,
+  passed: z.number().int().min(0),
+  total: z.number().int().min(0),
+  cases: z.array(z.object({ name: z.string(), pass: z.boolean(), reason: z.string().nullable() })),
+  /** Why no case could run (for example server.py doesn't import), if that's what happened. */
+  error: z.string().nullable(),
+});
+export type HiddenTests = z.infer<typeof HiddenTestsSchema>;
 
 export const SessionSchema = z.object({
   schemaVersion: z.literal(SESSION_SCHEMA_VERSION),
@@ -63,21 +74,33 @@ export const SessionSchema = z.object({
   deliverables: z.object({
     plan: DeliverableSchema,
     note: DeliverableSchema,
-    summary: DeliverableSchema,
-    mainPy: DeliverableSchema,
+    serverPy: DeliverableSchema,
   }),
   disclosedFactIds: z.array(z.string()),
   /** When the scenario's late client message was added to the client chat. */
   lateMessageDeliveredAt: Iso.nullable().default(null),
   /** A client message arrived without being asked for and hasn't been seen yet. */
   clientUnread: z.boolean().default(false),
+  /** Sample test runs so far. */
   runCount: z.number().int().min(0),
+  hiddenTests: HiddenTestsSchema.nullable().default(null),
   finishedAt: Iso.nullable(),
 });
 export type Session = z.infer<typeof SessionSchema>;
 
-export const MAIN_PY_TEMPLATE = `import pandas as pd
-
-# Input files are in data/, relative to the working directory.
-# Write your result to output/result.csv (see Output requirements).
-`;
+/**
+ * Version 1 sessions had a CSV-writing main.py and a Part 2 summary. Their main.py becomes the
+ * serverPy deliverable so History can still show them; the summary is dropped.
+ */
+export function migrateSession(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null) return raw;
+  const s = raw as Record<string, unknown> & { deliverables?: Record<string, unknown> };
+  if (s.schemaVersion !== 1 || !s.deliverables) return raw;
+  const { mainPy, summary: _summary, ...rest } = s.deliverables;
+  return {
+    ...s,
+    schemaVersion: SESSION_SCHEMA_VERSION,
+    deliverables: { ...rest, serverPy: mainPy },
+    hiddenTests: null,
+  };
+}

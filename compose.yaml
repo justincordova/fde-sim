@@ -4,7 +4,7 @@ services:
   # Builds the pinned Python image that every run container uses, then exits.
   runner:
     build: ./docker/runner
-    image: fde-sim-runner:2
+    image: fde-sim-runner:3
     command: ["python", "-c", "pass"]
     network_mode: none
     restart: "no"

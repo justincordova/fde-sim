@@ -1,6 +1,6 @@
 // Full sessions with the fake AI adapter and real run containers. Needs `pnpm dev:executor`.
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -162,30 +162,64 @@ describe("a full practice session", () => {
     await expect(service.askAssistant(id, "late question")).rejects.toMatchObject({ code: "time" });
     await service.applyTransition(id, "start-part2");
 
-    const code =
-      "import pandas as pd, os\nos.makedirs('output', exist_ok=True)\n" +
-      "df = pd.read_csv('data/payments.csv', dtype=str, keep_default_na=False)\n" +
-      "df[['payment_id']].head(4).assign(duplicate_group='D1').to_csv('output/result.csv', index=False)\n" +
-      "print(len(df))\n";
-    const run = await part2.runMainPy(id, code);
-    expect(run).toMatchObject({
-      n: 1,
-      exitCode: 0,
-      late: false,
-      outputFiles: ["output/result.csv"],
+    // Part 2 starts from the skeleton generated from the scenario's tool.
+    s = await store.withSessionLock(id, () => store.loadSession(id));
+    const skeleton = s.deliverables.serverPy.text;
+    expect(skeleton).toContain('mcp = FastMCP("duplicate-checker")');
+    expect(skeleton).toContain(
+      "def find_duplicate_payments(payments: list[dict], vendors: list[dict]) -> dict:"
+    );
+    const files = await part2.workspaceFiles(id);
+    expect(files.map((f) => f.path)).toEqual([
+      "server.py",
+      "tests/sample.json",
+      "data/payments.csv",
+      "data/vendors.csv",
+    ]);
+    const sample = JSON.parse(files[1]?.content ?? "{}");
+    expect(sample.tests.map((t: { name: string }) => t.name)).toEqual([
+      "sample_invoice_formats",
+      "sample_amount_formats",
+    ]);
+    expect(files[1]?.content).not.toContain("hidden_");
+
+    const stub = await part2.runSampleTests(id, skeleton);
+    expect(stub).toMatchObject({ n: 1, passed: 0, total: 2, late: false });
+    expect(stub.lint?.message).toBe("No problems Python would stop on");
+    expect(stub.cases[0]?.reason).toBe('result: missing key "groups"');
+
+    const broken = await part2.runSampleTests(id, "def find_duplicate_payments(:\n");
+    expect(broken.lint).toMatchObject({ ok: false, line: 1 });
+    expect(broken.cases.every((c) => !c.pass)).toBe(true);
+
+    const reference = await readFile(
+      path.join(repo, "scenarios", SCENARIO, "solution_tool.py"),
+      "utf8"
+    );
+    const code = `from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP("duplicate-checker")\n${reference.replace(
+      "def find_duplicate_payments(",
+      "@mcp.tool()\ndef find_duplicate_payments("
+    )}\nif __name__ == "__main__":\n    mcp.run()\n`;
+    await service.saveDeliverable(id, "serverPy", {
+      text: code,
+      baseRevision: 0,
+      tabId: "t1",
+      createdAt: Date.now(),
     });
-    expect(run.stdout.trim()).toBe("1148");
-    expect(run.outputs[0]?.csv?.rowCount).toBe(4);
-    const saved = await readdir(path.join(store.sessionDir(id), "runs", "1", "output"));
-    expect(saved).toEqual(["result.csv"]);
+    const run = await part2.runSampleTests(id, code);
+    expect(run).toMatchObject({ n: 3, passed: 2, total: 2, runError: null });
+    expect(run.cases[0]?.actual).toEqual(run.cases[0]?.expected);
+    expect(await part2.readTestRun(id, 3)).toEqual(run);
+    expect(await part2.lintServerPy(id, code)).toMatchObject({ ok: true });
 
     s = await part2.askCoach(id, "Help me print something", code);
-    const coachLog = await store.readLog<{ role: string; mainPy?: string }>(id, "coach");
-    expect(coachLog[0]?.mainPy).toBe(code);
+    const coachLog = await store.readLog<{ role: string; serverPy?: string }>(id, "coach");
+    expect(coachLog[0]?.serverPy).toBe(code);
     const coachCall = fake.calls.filter((c) => c.role === "coach").at(-1);
     expect(coachCall?.system).toContain("Plan v1");
     expect(coachCall?.system).not.toContain("What does VOID mean");
-    expect(coachCall?.system).toContain("Run 1: exit code 0");
+    expect(coachCall?.system).toContain("Run 3: 2 of 2 sample tests passed.");
+    expect(coachCall?.system).not.toContain("hidden_");
 
     s = await service.applyTransition(id, "finish");
     expect(s.state).toBe("finished");
@@ -194,6 +228,14 @@ describe("a full practice session", () => {
       assistant: ["fake-haiku"],
       coach: ["fake-sonnet"],
     });
+    expect((await view.publicSession(s)).hiddenTests).toBeNull();
+    const hidden = await part2.ensureHiddenTests(id);
+    expect(hidden).toMatchObject({ passed: 5, total: 5, error: null });
+    const finalView = await view.publicSession(
+      await store.withSessionLock(id, () => store.loadSession(id))
+    );
+    expect(finalView.hiddenTests).toMatchObject({ passed: 5, total: 5 });
+    expect(JSON.stringify(finalView)).not.toContain("hidden_");
     const snapshot = JSON.parse(
       await readFile(
         path.join(store.sessionDir(id), "scenario-snapshot", "answer_key.json"),

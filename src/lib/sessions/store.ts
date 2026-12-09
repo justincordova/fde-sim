@@ -17,7 +17,7 @@ import { AnswerKeySchema, type Scenario, ScenarioSchema } from "@/lib/scenarios/
 import { scenarioDir } from "@/lib/scenarios/store";
 import { SESSION_ID_RE } from "../../../shared/runner.ts";
 import { advance, lateMessageDue, markLateMessageDelivered } from "./engine";
-import { type Session, SessionSchema } from "./schema";
+import { migrateSession, type Session, SessionSchema } from "./schema";
 import type { ClientLogEntry } from "./service";
 
 const log = childLogger("sessions");
@@ -82,13 +82,13 @@ async function readSessionFile(id: string): Promise<Session> {
   } catch {
     throw new SessionNotFound(`Session ${id} doesn't exist.`);
   }
-  return SessionSchema.parse(JSON.parse(raw));
+  return SessionSchema.parse(migrateSession(JSON.parse(raw)));
 }
 
 export async function saveSession(session: Session): Promise<void> {
   const dir = sessionDir(session.id);
   await writeJsonAtomic(path.join(dir, "session.json"), session);
-  await writeFileAtomic(path.join(dir, "main.py"), session.deliverables.mainPy.text);
+  await writeFileAtomic(path.join(dir, "server.py"), session.deliverables.serverPy.text);
 }
 
 /**
@@ -110,7 +110,7 @@ export async function loadSession(id: string, now = Date.now()): Promise<Session
   const session = await deliverLateMessage(advanced.session, now);
   if (part2Ended) {
     getExecutor()
-      .kill(id, "part2")
+      .kill(id, "tests")
       .catch((error: Error) =>
         log.warn({ err: error, session: id }, "couldn't kill Part 2 runs at the deadline")
       );

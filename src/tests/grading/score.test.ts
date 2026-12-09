@@ -13,7 +13,7 @@ const evenWeights = Object.fromEntries(RUBRIC_DIMENSIONS.map((d) => [d, 1])) as 
 const input = (overrides: Partial<ScoreInput> = {}): ScoreInput => ({
   ai: allFives,
   weights: evenWeights,
-  f1: 1,
+  testPassRate: 1,
   timersEnabled: true,
   planEmpty: false,
   noteEmpty: false,
@@ -22,13 +22,13 @@ const input = (overrides: Partial<ScoreInput> = {}): ScoreInput => ({
 });
 
 describe("scoreDimensions", () => {
-  it("blends code correctness half and half with output accuracy", () => {
-    const { dimensions } = scoreDimensions(input({ f1: 0.75 }));
+  it("blends code correctness half and half with the hidden-test pass rate", () => {
+    const { dimensions } = scoreDimensions(input({ testPassRate: 0.75 }));
     expect(dimensions.code_correctness).toMatchObject({ ai: 5, automated: 4, final: 4.5 });
   });
 
-  it("caps code correctness at 2 when F1 is below 0.5, after blending", () => {
-    const { dimensions } = scoreDimensions(input({ f1: 0.4 }));
+  it("caps code correctness at 2 when under half the hidden tests pass, after blending", () => {
+    const { dimensions } = scoreDimensions(input({ testPassRate: 0.4 }));
     expect(dimensions.code_correctness.final).toBe(2);
     expect(dimensions.code_correctness.adjustments.join(" ")).toContain("Capped at 2");
   });
@@ -54,7 +54,7 @@ describe("scoreDimensions", () => {
   it("computes a weighted overall score and clamps out-of-range AI scores", () => {
     const ai = { ...allFives, client_questioning: { score: 9, evidence: "", suggestion: "" } };
     const weights = { ...evenWeights, code_correctness: 2 };
-    const { dimensions, overall } = scoreDimensions(input({ ai, weights, f1: 0 }));
+    const { dimensions, overall } = scoreDimensions(input({ ai, weights, testPassRate: 0 }));
     expect(dimensions.client_questioning.final).toBe(5);
     // code_correctness: 0.5×5 + 0.5×1 = 3, capped to 2. Overall = (5×5 + 2×2) / 7.
     expect(overall).toBeCloseTo(29 / 7, 2);

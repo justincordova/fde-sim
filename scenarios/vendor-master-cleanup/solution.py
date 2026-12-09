@@ -81,7 +81,6 @@ sizes = v.groupby("root")["vendor_id"].transform("size")
 clustered = v[sizes >= 2].sort_values(["root", "vendor_id"]).copy()
 clustered["group_number"] = clustered.groupby("root", sort=True).ngroup() + 1
 clustered["company_group"] = clustered["group_number"].map(lambda n: f"C{n:03d}")
-write_csv(clustered[["vendor_id", "company_group"]].reset_index(drop=True), "result", target="output")
 
 s = spend.copy()
 s["cents"] = s["amount"].map(lambda a: int(round(float(a) * 100)))

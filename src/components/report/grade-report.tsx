@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { StatusMark } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import type { ClaimStatus } from "@/lib/grading/numbers";
 import { type DimensionScore, DIMENSION_LABELS as LABELS } from "@/lib/grading/score";
@@ -285,77 +286,32 @@ function Numbers({ grade }: { grade: Grade }) {
   );
 }
 
-function Output({ grade }: { grade: Grade }) {
-  const c = grade.output.comparison;
+function HiddenTestsResult({ grade }: { grade: Grade }) {
+  const h = grade.hiddenTests;
+  if (h === undefined)
+    return <p className="text-ink-muted">This older grade predates hidden tests.</p>;
+  if (h === null)
+    return <p className="text-stop">The hidden tests couldn't run. Re-grade to try again.</p>;
   return (
     <div className="grid gap-3 text-[14px]">
-      {grade.output.snapshot?.note && <p className="text-flag">{grade.output.snapshot.note}</p>}
-      {c.error ? (
-        <p className="text-stop">Scored zero: {c.error}</p>
-      ) : (
-        <>
-          <dl className="grid grid-cols-2 gap-x-8 gap-y-1 font-mono text-[13px] sm:grid-cols-4">
-            <div>
-              <dt className="font-sans text-ink-faint">F1</dt>
-              <dd className="text-[20px]">{pct(c.scores.f1)}</dd>
-            </div>
-            <div>
-              <dt className="font-sans text-ink-faint">Precision</dt>
-              <dd className="text-[20px]">{pct(c.scores.precision)}</dd>
-            </div>
-            <div>
-              <dt className="font-sans text-ink-faint">Recall</dt>
-              <dd className="text-[20px]">{pct(c.scores.recall)}</dd>
-            </div>
-            <div>
-              <dt className="font-sans text-ink-faint">Keys only F1</dt>
-              <dd className="text-[20px]">{pct(c.keyOnly.f1)}</dd>
-            </div>
-          </dl>
-          <p className="text-ink-muted">
-            Expected {c.expectedCount} {c.mode === "group" ? "groups" : "rows"}, you wrote{" "}
-            {c.actualCount}, and {c.matchedCount} matched
-            {c.correctlyGroupedKeys !== null
-              ? ` (${c.correctlyGroupedKeys} records grouped correctly)`
-              : ""}
-            .
-            {c.keyOnly.f1 > c.scores.f1 &&
-              " Some keys were right but their values weren't, which points to a value bug rather than a matching bug."}
-          </p>
-          {c.notes.map((n) => (
-            <p key={n} className="text-ink-muted">
-              {n}
-            </p>
-          ))}
-          <Examples title="Missed" items={c.missing} />
-          <Examples title="Extra" items={c.extra} />
-          {c.valueMismatches.length > 0 && (
-            <Examples
-              title="Wrong values"
-              items={c.valueMismatches.map(
-                (m) => `${m.key}: ${m.column} expected ${m.expected}, got ${m.actual}`
+      <p className="font-mono text-[20px] tabular-nums">
+        {h.passed} of {h.total} hidden tests
+      </p>
+      {h.error && <p className="text-stop">{h.error}</p>}
+      <ul className="grid gap-1">
+        {h.cases.map((c, i) => (
+          <li key={c.name} className="flex items-start gap-2">
+            <StatusMark status={c.pass ? "ok" : "fail"} />
+            <span>
+              Hidden test {i + 1}
+              {!c.pass && c.reason && (
+                <span className="block text-[13px] text-ink-muted">{c.reason}</span>
               )}
-            />
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-function Examples({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <details className="disclosure">
-      <summary className="text-ink-muted transition-colors hover:text-ink">
-        {title} (examples, up to 10)
-      </summary>
-      <ul className="mt-1 grid gap-0.5 font-mono text-[12.5px]">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+            </span>
+          </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
 }
 
@@ -467,7 +423,11 @@ function Process({ grade }: { grade: Grade }) {
         </ul>
       </div>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
-        <Stat label="Runs" value={`${p.runs.total}`} detail={`${p.runs.succeeded} succeeded`} />
+        <Stat
+          label="Sample test runs"
+          value={`${p.runs.total}`}
+          detail={`${p.runs.allPassed} with every sample passing`}
+        />
         <Stat
           label="Code from the coach"
           value={pct(p.coach.share)}
@@ -516,28 +476,6 @@ function ReviewedCode({ grade }: { grade: Grade }) {
       <pre className="max-h-[420px] overflow-auto rounded-md bg-code px-4 py-3 font-mono text-[12.5px] leading-snug text-code-ink">
         {reviewedCode.code || "(empty)"}
       </pre>
-      {reviewedCode.laterEdits && (
-        <details className="disclosure">
-          <summary className="text-ink-muted transition-colors hover:text-ink">
-            Changes made after the reviewed run
-          </summary>
-          <pre className="mt-2 max-h-[320px] overflow-auto rounded-md border border-rule bg-sheet px-4 py-3 font-mono text-[12.5px] leading-snug">
-            {reviewedCode.laterEdits.map((line, i) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: diff lines have no identity
-                key={i}
-                className={cn(
-                  "block",
-                  line.op === "+" && "bg-ledger-soft text-ledger",
-                  line.op === "-" && "bg-stop-soft text-stop"
-                )}
-              >
-                {line.op} {line.text}
-              </span>
-            ))}
-          </pre>
-        </details>
-      )}
     </div>
   );
 }
@@ -705,11 +643,13 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
             >
               <p className="font-medium">Incomplete grade: no overall score.</p>
               <p className="mt-1">
-                {grade.error} Output accuracy, timing and process signals are below. Re-grade to
-                retry the AI review.
+                {grade.error} Hidden tests, timing and process signals are below. Re-grade to retry.
               </p>
             </div>
           )}
+          <Section title="Hidden tests">
+            <HiddenTestsResult grade={grade} />
+          </Section>
           {grade.dimensions && (
             <Section title="Rubric">
               <ul className="-my-4">
@@ -725,9 +665,6 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               </ul>
             </Section>
           )}
-          <Section title="Output accuracy">
-            <Output grade={grade} />
-          </Section>
           <Section title="Numbers in your plan and note">
             <Numbers grade={grade} />
           </Section>

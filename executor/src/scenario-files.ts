@@ -146,3 +146,82 @@ export async function readHiddenFactIds(
     .map((f) => (typeof f === "object" && f !== null ? (f as { id?: unknown }).id : undefined))
     .filter((id): id is string => typeof id === "string");
 }
+
+const PY_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const FILE_NAME_RE = /^[a-z0-9][a-z0-9_]{0,63}$/;
+const ROW_ID_MAX = 200;
+
+export interface ToolCaseSpec {
+  name: string;
+  args: Record<string, { file: string; rows: string[] | "all" }>;
+}
+
+export interface ToolCases {
+  function: string;
+  cases: ToolCaseSpec[];
+}
+
+function asRecord(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new ScenarioFileError(`scenario.json: ${what} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+/**
+ * The tool's test cases from scenario.json, as the runner takes them: each param resolved to
+ * its data file and row selection. The app validates the full schema; this re-checks only what
+ * the runner relies on, so a broken file can't stage anything odd.
+ */
+export async function readToolCases(
+  scenariosRoot: string,
+  scenarioId: string,
+  which: "sample" | "hidden" | "all"
+): Promise<ToolCases> {
+  const raw = await readScenarioFile(scenariosRoot, scenarioId, "scenario.json");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.toString("utf8"));
+  } catch {
+    throw new ScenarioFileError("scenario.json is not valid JSON");
+  }
+  const tool = asRecord(asRecord(parsed, "root").tool, "tool");
+  if (typeof tool.name !== "string" || !PY_NAME_RE.test(tool.name))
+    throw new ScenarioFileError("scenario.json: tool.name must be a Python name");
+  if (!Array.isArray(tool.params) || !Array.isArray(tool.cases))
+    throw new ScenarioFileError("scenario.json: tool needs params and cases lists");
+  const files = new Map<string, string>();
+  for (const p of tool.params) {
+    const param = asRecord(p, "tool.params[]");
+    if (typeof param.name !== "string" || !PY_NAME_RE.test(param.name))
+      throw new ScenarioFileError("scenario.json: tool param names must be Python names");
+    if (typeof param.file !== "string" || !FILE_NAME_RE.test(param.file))
+      throw new ScenarioFileError(`scenario.json: tool param ${param.name} has an invalid file`);
+    files.set(param.name, param.file);
+  }
+  const cases: ToolCaseSpec[] = [];
+  for (const c of tool.cases) {
+    const item = asRecord(c, "tool.cases[]");
+    const sample = item.sample === true;
+    if (which === "sample" && !sample) continue;
+    if (which === "hidden" && sample) continue;
+    if (typeof item.name !== "string" || !PY_NAME_RE.test(item.name))
+      throw new ScenarioFileError("scenario.json: tool case names must be Python names");
+    const rows = asRecord(item.rows, `tool case ${item.name} rows`);
+    const args: ToolCaseSpec["args"] = {};
+    for (const [param, file] of files) {
+      const pick = rows[param];
+      const valid =
+        pick === "all" ||
+        (Array.isArray(pick) &&
+          pick.length <= ROW_ID_MAX &&
+          pick.every((id) => typeof id === "string" && id.length <= 200));
+      if (!valid)
+        throw new ScenarioFileError(
+          `scenario.json: tool case ${item.name} needs rows for ${param}: a list of ids or "all"`
+        );
+      args[param] = { file, rows: pick as string[] | "all" };
+    }
+    cases.push({ name: item.name, args });
+  }
+  return { function: tool.name, cases };
+}

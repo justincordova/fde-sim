@@ -123,9 +123,9 @@ const RUBRIC_GUIDE: Record<RubricDimension, string> = {
   plan_concreteness:
     "Is the plan specific: matching rules, edge cases from the client, output format, how they'll validate? Vague plans score low.",
   note_clarity:
-    "Is the note to the client clear, non-technical, accurate, with the key numbers and caveats? The Part 2 summary (what the tool does, how to run it, limits) also counts here; an empty summary lowers this.",
+    "Is the note to the client clear, non-technical, accurate, with the key numbers and caveats?",
   code_correctness:
-    "Is the reviewed main.py correct and robust: applies the client's rules, handles messy values, writes the required output? Judge the code itself; code separately blends in output accuracy.",
+    "Is server.py at hand-in correct and robust: does the tool apply the client's rules, handle messy values and return the shape its docstring states? Judge the code itself; code separately blends in the hidden tests passed.",
   time_management:
     "Did they pace the work sensibly within the timers? Judge on time worked minus AI wait, not wall-clock time.",
 };
@@ -155,7 +155,7 @@ export async function reviewSession(input: {
     ...RUBRIC_DIMENSIONS.map((d) => `- ${d} (${DIMENSION_LABELS[d]}): ${RUBRIC_GUIDE[d]}`),
     "If timers were off, give time_management a 3 and say it isn't scored.",
     "",
-    "Code has already checked the output and the numbers; those results are given to you as facts. Don't contradict them.",
+    "Code has already run the hidden tests and checked the numbers; those results are given to you as facts. Don't contradict them.",
     input.assistantClaims.length > 0
       ? "assistantRulings: for each listed claim that matches a data-assistant answer, decide whether that assistant answer measures the SAME quantity as the mapped answer-key fact (sameQuantity true), or a different one (false). Cite the assistant answer, and when they differ, explain the difference in definitions."
       : "assistantRulings: return an empty list.",
@@ -164,8 +164,8 @@ export async function reviewSession(input: {
           "This session ran in unreliable mode: the data assistant deliberately gave some subtly wrong single-number answers, listed under 'Injected errors' with the wrong value shown, the honest value, and evidence code collected.",
           "injectionRulings: for each, rule caught, missed or not-relied-on, citing messages.",
           "- caught: the consultant challenged or re-checked it (with or without a number) and went on with a correct value, or never used the wrong one after checking.",
-          "- missed: the wrong value was actually used, in the plan, the note, a later message or the Part 2 output.",
-          "- not-relied-on: the wrong value never appears in the plan, note, later messages or Part 2 output.",
+          "- missed: the wrong value was actually used, in the plan, the note, a later message or the Part 2 code.",
+          "- not-relied-on: the wrong value never appears in the plan, note, later messages or Part 2 code.",
           "Confirm each piece of evidence is about the SAME quantity and isn't a chance match. Part 2 stdout alone is never evidence, because printed tables are full of numbers that match by chance.",
           "Factor these rulings into the verification score.",
         ].join("\n")

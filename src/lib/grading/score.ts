@@ -1,5 +1,5 @@
 // Turns the AI review's 1–5 scores into final dimension scores: blends code correctness with
-// output accuracy, applies the caps that keep scores in line with the automated checks, and
+// the hidden tests passed, applies the caps that keep scores in line with the automated checks, and
 // computes the weighted overall score. Pure, so every cap is unit-tested.
 
 import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
@@ -13,7 +13,7 @@ export const DIMENSION_LABELS: Record<RubricDimension, string> = {
   time_management: "Time management",
 };
 
-export const CODE_CAP_F1 = 0.5;
+export const CODE_CAP_PASS_RATE = 0.5;
 export const CAP_SCORE = 2;
 
 export interface AiDimension {
@@ -25,7 +25,7 @@ export interface AiDimension {
 export interface DimensionScore {
   /** The AI review's score, clamped to 1–5. Null when N/A. */
   ai: number | null;
-  /** Code correctness only: 1 + 4 × F1, the scaled output accuracy. */
+  /** Code correctness only: 1 + 4 × the hidden-test pass rate. */
   automated: number | null;
   /** After blending, caps and missing-deliverable rules. Null when N/A. */
   final: number | null;
@@ -39,8 +39,8 @@ export interface DimensionScore {
 export interface ScoreInput {
   ai: Record<RubricDimension, AiDimension>;
   weights: Record<RubricDimension, number>;
-  /** Output F1 on matched rows; 0 when there was no output. */
-  f1: number;
+  /** Hidden tests passed / total; 0 when none passed. */
+  testPassRate: number;
   timersEnabled: boolean;
   planEmpty: boolean;
   noteEmpty: boolean;
@@ -78,12 +78,17 @@ export function scoreDimensions(input: ScoreInput): {
       continue;
     }
     if (id === "code_correctness") {
-      d.automated = round2(1 + 4 * input.f1);
+      const rate = input.testPassRate;
+      d.automated = round2(1 + 4 * rate);
       final = 0.5 * final + 0.5 * d.automated;
-      d.adjustments.push(`Blended half and half with output accuracy (F1 ${input.f1.toFixed(2)}).`);
-      if (input.f1 < CODE_CAP_F1 && final > CAP_SCORE) {
+      d.adjustments.push(
+        `Blended half and half with the hidden tests (${Math.round(rate * 100)}% passed).`
+      );
+      if (rate < CODE_CAP_PASS_RATE && final > CAP_SCORE) {
         final = CAP_SCORE;
-        d.adjustments.push(`Capped at ${CAP_SCORE} because output F1 is below ${CODE_CAP_F1}.`);
+        d.adjustments.push(
+          `Capped at ${CAP_SCORE} because fewer than ${CODE_CAP_PASS_RATE * 100}% of the hidden tests passed.`
+        );
       }
     }
     if (id === "plan_concreteness" && input.planEmpty) {

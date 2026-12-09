@@ -6,6 +6,8 @@ import {
   type RunType,
   SCENARIO_ID_RE,
   SESSION_ID_RE,
+  TEST_SUITES,
+  type TestSuite,
   TIMEOUT_BOUNDS,
 } from "../../shared/runner.ts";
 
@@ -13,7 +15,15 @@ export class RequestError extends Error {}
 
 export type ParsedRunRequest = RunRequest & { timeoutMs: number };
 
-const RUN_KEYS = new Set(["type", "sessionId", "scenarioId", "timeoutMs", "naiveFactId", "code"]);
+const RUN_KEYS = new Set([
+  "type",
+  "sessionId",
+  "scenarioId",
+  "timeoutMs",
+  "naiveFactId",
+  "code",
+  "suite",
+]);
 const KILL_KEYS = new Set(["sessionId", "type"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,7 +38,7 @@ function rejectUnknownKeys(body: Record<string, unknown>, allowed: Set<string>) 
 
 function parseRunType(value: unknown): RunType {
   if (typeof value !== "string" || !(RUN_TYPES as readonly string[]).includes(value)) {
-    throw new RequestError("type must be one of assistant, generate, solution, part2");
+    throw new RequestError(`type must be one of ${RUN_TYPES.join(", ")}`);
   }
   return value as RunType;
 }
@@ -73,7 +83,20 @@ export function parseRunRequest(body: unknown): ParsedRunRequest {
     naiveFactId = parseId(body.naiveFactId, FACT_ID_RE, "naiveFactId");
   }
 
-  const needsCode = type === "assistant" || type === "part2";
+  let suite: TestSuite | undefined;
+  if (type === "tests") {
+    if (
+      typeof body.suite !== "string" ||
+      !(TEST_SUITES as readonly string[]).includes(body.suite)
+    ) {
+      throw new RequestError("suite must be sample or hidden");
+    }
+    suite = body.suite as TestSuite;
+  } else if (body.suite !== undefined) {
+    throw new RequestError("suite is only allowed for tests runs");
+  }
+
+  const needsCode = type === "assistant" || type === "tests" || type === "lint";
   let code: string | undefined;
   if (needsCode) {
     if (typeof body.code !== "string") throw new RequestError("code is required for this run type");
@@ -85,7 +108,7 @@ export function parseRunRequest(body: unknown): ParsedRunRequest {
     throw new RequestError("code is not allowed for this run type");
   }
 
-  return { type, sessionId, scenarioId, timeoutMs, naiveFactId, code };
+  return { type, sessionId, scenarioId, timeoutMs, naiveFactId, code, suite };
 }
 
 export function parseKillRequest(body: unknown): { sessionId: string; type: RunType } {

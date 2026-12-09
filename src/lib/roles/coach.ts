@@ -1,47 +1,54 @@
 import "server-only";
 import type { RoleAssignment } from "@/lib/config/schema";
+import type { TestCaseResult } from "@/lib/grading/tool-compare";
 import { type ChatMessage, chat } from "@/lib/providers";
 import type { Scenario } from "@/lib/scenarios/schema";
+import type { LintResult } from "../../../shared/runner.ts";
 import { UNTRUSTED_RULE, untrusted } from "./untrusted";
 
-export interface LastRun {
+export interface LastTestRun {
   n: number;
-  exitCode: number | null;
-  killReason: string | null;
-  stdout: string;
-  stderr: string;
-  outputFiles: string[];
+  lint: LintResult | null;
+  passed: number;
+  total: number;
+  runError: string | null;
+  cases: TestCaseResult[];
 }
 
 /**
- * The coach sees the brief, the frozen plan, file schemas with sample rows, the current
- * main.py and the last run. Never the client or assistant transcripts, hidden facts, the
- * answer key or the reference solution.
+ * The coach sees the brief, the frozen plan, file schemas with sample rows, the tool spec, the
+ * current server.py and the last sample test run. Never the client or assistant transcripts,
+ * hidden facts, the answer key, hidden tests or the reference solution.
  */
 export function coachSystemPrompt(input: {
   scenario: Scenario;
   plan: string;
   dataDescription: string;
-  mainPy: string;
-  lastRun: LastRun | null;
+  serverPy: string;
+  lastRun: LastTestRun | null;
 }): string {
-  const contract = input.scenario.outputContract;
+  const tool = input.scenario.tool;
   const run = input.lastRun
     ? [
-        `Run ${input.lastRun.n}: exit code ${input.lastRun.exitCode ?? "none"}${input.lastRun.killReason ? `, stopped (${input.lastRun.killReason})` : ""}`,
-        `Files written: ${input.lastRun.outputFiles.join(", ") || "none"}`,
-        `stdout (end):\n${input.lastRun.stdout.slice(-3000)}`,
-        `stderr (end):\n${input.lastRun.stderr.slice(-3000)}`,
-      ].join("\n")
+        `Run ${input.lastRun.n}: ${input.lastRun.passed} of ${input.lastRun.total} sample tests passed.`,
+        input.lastRun.lint ? `Lint: ${input.lastRun.lint.message}` : "",
+        input.lastRun.runError ? `Error: ${input.lastRun.runError}` : "",
+        ...input.lastRun.cases.map(
+          (c) => `- ${c.name}: ${c.pass ? "pass" : `fail (${c.reason ?? c.status})`}`
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n")
     : "Not run yet.";
   return [
-    "You are a coding coach helping a consultant build a small Python data tool during a timed exercise. Be concise and practical.",
-    "Help with what they ask. Prefer small, runnable steps. When you write code, put it in fenced ```python blocks, and say whether it's the whole file or a piece to insert.",
-    "Point out real problems you notice (wrong file paths, dropped rows, silently swallowed errors, logic that doesn't match their plan), but don't rewrite everything unless asked.",
+    "You are a coding coach helping a consultant build one tool of a small Python MCP server during a timed exercise. Be concise and practical.",
+    "Help with what they ask. Prefer small, runnable steps. When you write code, put it in fenced ```python blocks, and say where it goes.",
+    "Point out real problems you notice (wrong column names, dropped rows, silently swallowed errors, logic that doesn't match their plan), but don't rewrite everything unless asked.",
     "You don't know what the client said beyond the brief and the consultant's plan. If the plan is unclear about a rule, ask instead of inventing one.",
     "",
-    "How their code runs: `python src/main.py` from the working folder. Inputs are data/<name>.csv. The result must be written to output/result.csv. pandas and numpy are available; there's no network.",
-    `Required output: ${contract.description} Key column(s): ${contract.keyColumns.map((k) => k.name).join(", ")}.${contract.groupColumn ? ` Group column: ${contract.groupColumn.name}.` : ""}${contract.valueColumns.length ? ` Value columns: ${contract.valueColumns.map((v) => v.name).join(", ")}.` : ""}`,
+    `How their code is checked: server.py is imported (mcp.run() doesn't run) and ${tool.name}(${tool.params.map((p) => p.name).join(", ")}) is called directly. Each argument is a list of dicts of strings, one per CSV row (${tool.params.map((p) => `${p.name} from data/${p.file}.csv`).join(", ")}). Results are compared with the expected ones: numbers within 0.005, dict key order ignored, list order significant. "Run sample tests" runs the cases in tests/sample.json; hidden tests run at the end.`,
+    `What the tool must return:\n${tool.docstring}`,
+    `The steps (TODOs in server.py):\n${tool.todos.map((t, i) => `${i + 1}. ${t}`).join("\n")}`,
     "",
     `The client's brief:\n${untrusted("brief", input.scenario.brief)}`,
     "",
@@ -49,9 +56,9 @@ export function coachSystemPrompt(input: {
     "",
     `The data:\n${untrusted("data_description", input.dataDescription)}`,
     "",
-    `Their current main.py:\n${untrusted("main_py", input.mainPy)}`,
+    `Their current server.py:\n${untrusted("server_py", input.serverPy)}`,
     "",
-    `Their last run:\n${untrusted("last_run", run)}`,
+    `Their last sample test run:\n${untrusted("last_run", run)}`,
     "",
     UNTRUSTED_RULE,
   ].join("\n");
@@ -61,8 +68,8 @@ export async function coachReply(input: {
   scenario: Scenario;
   plan: string;
   dataDescription: string;
-  mainPy: string;
-  lastRun: LastRun | null;
+  serverPy: string;
+  lastRun: LastTestRun | null;
   conversation: ChatMessage[];
   assignment: RoleAssignment;
 }) {

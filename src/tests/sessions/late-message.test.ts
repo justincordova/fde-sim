@@ -18,6 +18,7 @@ const input: Omit<NewSessionInput, "id"> = {
   ignoreAiWait: false,
   unreliable: { enabled: false, probability: 0.3 },
   roles: { client: role, assistant: role, coach: role, grader: role, generator: role },
+  serverPy: "def tool(rows: list[dict]) -> dict:\n    return {}\n",
 };
 
 let root: string;

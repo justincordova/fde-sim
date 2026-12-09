@@ -1,13 +1,20 @@
 // Shared between the Next.js app and the executor service. Node builtins only,
 // erasable TypeScript only, so the executor can run it with type stripping.
 
-export const RUNNER_VERSION = "2";
+export const RUNNER_VERSION = "3";
 export const RUNNER_IMAGE = `fde-sim-runner:${RUNNER_VERSION}`;
 export const RUNNER_VERSION_LABEL = "fde-sim.runner-version";
 export const EXEC_VOLUME = "fde-sim-exec";
 export const MIN_DOCKER_ENGINE_MAJOR = 26;
 
-export const RUN_TYPES = ["assistant", "generate", "solution", "part2"] as const;
+export const RUN_TYPES = [
+  "assistant",
+  "generate",
+  "solution",
+  "reference",
+  "tests",
+  "lint",
+] as const;
 export type RunType = (typeof RUN_TYPES)[number];
 
 export const SESSION_ID_RE = /^[a-z0-9][a-z0-9-]{0,95}$/;
@@ -17,9 +24,11 @@ export const DATA_FILE_RE = /^[a-z0-9][a-z0-9_]{0,63}\.csv$/;
 
 export const TIMEOUT_BOUNDS: Record<RunType, { default: number; min: number; max: number }> = {
   assistant: { default: 10_000, min: 2_000, max: 30_000 },
-  part2: { default: 30_000, min: 2_000, max: 120_000 },
   generate: { default: 60_000, min: 5_000, max: 120_000 },
   solution: { default: 60_000, min: 5_000, max: 120_000 },
+  reference: { default: 60_000, min: 5_000, max: 120_000 },
+  tests: { default: 30_000, min: 2_000, max: 120_000 },
+  lint: { default: 10_000, min: 2_000, max: 30_000 },
 };
 
 export const LIMITS = {
@@ -41,8 +50,12 @@ export const LIMITS = {
 
 /** Runs started from inside a session jump the queue ahead of background validation. */
 export function isInSessionRun(type: RunType): boolean {
-  return type === "assistant" || type === "part2";
+  return type === "assistant" || type === "tests" || type === "lint";
 }
+
+/** Which of a scenario's tool test cases a `tests` run calls. `reference` runs call all of them. */
+export const TEST_SUITES = ["sample", "hidden"] as const;
+export type TestSuite = (typeof TEST_SUITES)[number];
 
 export interface RunRequest {
   type: RunType;
@@ -51,6 +64,8 @@ export interface RunRequest {
   timeoutMs?: number;
   naiveFactId?: string;
   code?: string;
+  /** `tests` runs only. */
+  suite?: TestSuite;
 }
 
 export interface RunOutputFile {
@@ -74,6 +89,35 @@ export interface RunResult {
   stderrTruncated: boolean;
   outputs: RunOutputFile[];
   outputTooLarge: boolean;
+}
+
+/** Printed by `run_tool.py` (after RESULT_MARKER) for `tests`, `reference` and `lint` runs. */
+export const TOOL_RESULT_MARKER = "__FDE_SIM_RESULT__";
+
+export interface LintResult {
+  ok: boolean;
+  /** "No problems Python would stop on", or the first error with its line. */
+  message: string;
+  line: number | null;
+}
+
+export interface ToolCaseOutcome {
+  name: string;
+  /** `setup` means the case itself is broken (a missing row id or file): a scenario problem. */
+  status: "ok" | "error" | "timeout" | "setup";
+  /** The tool's return value as plain JSON; null unless status is ok. */
+  result: unknown;
+  error: string | null;
+}
+
+export interface ToolRunEnvelope {
+  /** Null for reference runs. */
+  lint: LintResult | null;
+  /** server.py (or solution_tool.py) couldn't be imported, or has no such function. */
+  importError: string | null;
+  cases: ToolCaseOutcome[];
+  /** What the code printed, cut to a few KB. */
+  printed: string;
 }
 
 export interface ExecutorStatus {

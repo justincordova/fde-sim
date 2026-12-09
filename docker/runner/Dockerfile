@@ -17,6 +17,6 @@ ENV PYTHON_VERSION= PYTHON_SHA256= GPG_KEY= LANG=C.UTF-8 \
 COPY --from=build /opt/venv /opt/venv
 COPY fde_sim/ /opt/fde-sim/
 RUN python -m compileall -q /opt/fde-sim && mkdir -p /work && command -v timeout
-LABEL fde-sim.runner-version="2"
+LABEL fde-sim.runner-version="3"
 WORKDIR /work
 CMD ["python", "-c", "pass"]

@@ -78,7 +78,7 @@ export function DeliverableEditor({
   checks,
 }: {
   sessionId: string;
-  name: "plan" | "note" | "summary";
+  name: "plan" | "note";
   label: string;
   hint: string;
   placeholder: string;

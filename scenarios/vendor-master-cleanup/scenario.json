@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Vendor master cleanup",
   "domain": "Procurement",
   "difficulty": "medium",
@@ -17,7 +17,7 @@
     "count": "Use the data assistant to count the vendor records, missing tax IDs, likely duplicates and inactive vendors with spend. Check how it counted.",
     "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the matching rules, steps, the output, and how you'll check it.",
     "note": "Write Priya a short note in plain language: what you found, with numbers, what you'll build, and what's still open.",
-    "part2": "Build the vendor matching tool in Python. Read the CSVs from data/, group records that are the same company using the rules you agreed with Priya, and write output/result.csv in the format shown in Output requirements."
+    "part2": "Build the vendor review as the review_vendor_master tool in server.py. Follow the TODOs, apply the rules you agreed with Priya, and check your work with the sample tests."
   },
   "files": [
     {
@@ -57,21 +57,28 @@
     "Why individual vendors were made inactive."
   ],
   "timers": { "part1Minutes": 15, "part2Minutes": 30 },
-  "outputContract": {
-    "mode": "group",
-    "description": "One row per vendor record that belongs to a company with more than one record. Records with no duplicate are left out.",
-    "keyColumns": [
-      {
-        "name": "vendor_id",
-        "meaning": "The record's vendor_id from vendors.csv.",
-        "type": "string"
-      }
+  "tool": {
+    "server": "vendor-cleanup",
+    "name": "review_vendor_master",
+    "params": [
+      {"name": "vendors", "file": "vendors"},
+      {"name": "spend", "file": "spend"}
     ],
-    "groupColumn": {
-      "name": "company_group",
-      "meaning": "Any label you like, shared by all records of the same company (for example C001)."
-    },
-    "valueColumns": []
+    "docstring": "Find vendor records that are the same company, and inactive vendors that were still paid.\n\nReturns {\"duplicate_groups\": [[vendor_id, ...], ...], \"inactive_paid\": [vendor_id, ...], \"inactive_spend_usd\": float}.\nEach duplicate group lists the vendor_ids of one company, sorted; groups are sorted by their first vendor_id. Companies with a single record don't appear.\ninactive_paid lists, sorted, the inactive vendors with spend that counts as paying an inactive vendor; inactive_spend_usd is that spend in total, rounded to cents.",
+    "todos": [
+      "Clean the fields you match on: tax IDs, names and ZIP codes are typed in several ways",
+      "Group records that are the same company, following the rules Priya gave you",
+      "Find the inactive vendors and the spend that counts against them",
+      "Build the result in the shape the docstring states, sorted"
+    ],
+    "cases": [
+      {"name": "sample_tax_id_formats", "sample": true, "rows": {"vendors": ["VN20002", "VN20006", "VN20288", "VN20011", "VN20063"], "spend": ["SI-300001"]}},
+      {"name": "sample_inactive_vendor", "sample": true, "rows": {"vendors": ["VN20013", "VN20010", "VN20062", "VN20271"], "spend": ["SI-301556", "SI-300001"]}},
+      {"name": "hidden_whole_extract", "rows": {"vendors": "all", "spend": "all"}},
+      {"name": "hidden_placeholder_tax_ids", "rows": {"vendors": ["VN20001", "VN20007", "VN20026", "VN20043", "VN20070", "VN20100", "VN20058"], "spend": ["SI-300001"]}},
+      {"name": "hidden_name_and_zip", "rows": {"vendors": ["VN20077", "VN20142", "VN20216", "VN20146", "VN20303", "VN20321", "VN20003", "VN20243"], "spend": ["SI-300001"]}},
+      {"name": "hidden_spend_before_inactive", "rows": {"vendors": ["VN20124", "VN20190", "VN20032", "VN20001"], "spend": ["SI-300001", "SI-300002", "SI-300007", "SI-300112", "SI-300162", "SI-300003", "SI-300047", "SI-300982"]}}
+    ]
   },
   "rubricWeights": {
     "client_questioning": 1,

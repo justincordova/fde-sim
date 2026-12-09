@@ -19,7 +19,7 @@ let store: typeof import("@/lib/sessions/store");
 let grading: typeof import("@/lib/grading/service");
 let view: typeof import("@/lib/sessions/view");
 let providers: typeof import("@/lib/providers");
-let expectedCsv: string;
+let referenceServerPy: string;
 
 const NOTE = "Hi Dana, we found 37 duplicate invoices and 12 extra payments worth about $85k.";
 
@@ -124,7 +124,14 @@ beforeAll(async () => {
     errors: [],
     at: new Date().toISOString(),
   });
-  expectedCsv = (await scenarios.loadAnswerKey(SCENARIO)).expectedOutputCsv;
+  const reference = await readFile(
+    path.join(repo, "scenarios", SCENARIO, "solution_tool.py"),
+    "utf8"
+  );
+  referenceServerPy = `from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP("duplicate-checker")\n${reference.replace(
+    "def find_duplicate_payments(",
+    "@mcp.tool()\ndef find_duplicate_payments("
+  )}`;
   service = await import("@/lib/sessions/service");
   part2 = await import("@/lib/sessions/part2");
   store = await import("@/lib/sessions/store");
@@ -165,43 +172,29 @@ async function finishedSession(code: string | null) {
   await service.applyTransition(id, "finish-part1");
   await service.applyTransition(id, "start-part2");
   if (code !== null) {
-    // Like the browser: save main.py, then run it.
-    const scratch = "print('scratch')\n";
-    await service.saveDeliverable(id, "mainPy", {
+    // Like the browser: save server.py, then run the sample tests.
+    await service.saveDeliverable(id, "serverPy", {
       text: code,
       baseRevision: 0,
       tabId: "t1",
       createdAt: Date.now(),
     });
-    await part2.runMainPy(id, code);
-    // A scratch run afterwards must not replace the graded snapshot.
-    await service.saveDeliverable(id, "mainPy", {
-      text: scratch,
-      baseRevision: 1,
-      tabId: "t1",
-      createdAt: Date.now(),
-    });
-    await part2.runMainPy(id, scratch);
+    await part2.runSampleTests(id, code);
   }
   await service.applyTransition(id, "finish");
   return id;
 }
 
 describe("grading a finished session", () => {
-  it("grades output, numbers, caps and process, and versions re-grades", async () => {
+  it("grades hidden tests, numbers, caps and process, and versions re-grades", async () => {
     providers.setAdapterOverride(() => graderAdapter());
-    const code = `import os\nos.makedirs("output", exist_ok=True)\nopen("output/result.csv", "w").write(${JSON.stringify(expectedCsv)})\n`;
-    const id = await finishedSession(code);
+    const id = await finishedSession(referenceServerPy);
 
     const grade = await grading.gradeSession(id);
     expect(grade).toMatchObject({ n: 1, status: "complete", graderModel: "fake-opus" });
-    expect(grade.output.snapshot).toMatchObject({ kind: "result", runN: 1 });
-    expect(grade.output.f1).toBe(1);
-    expect(grade.reviewedCode).toMatchObject({ source: "graded-run", runN: 1, code });
-    expect(grade.reviewedCode.note).toContain(
-      "ran in run 2, but that run produced no gradable output"
-    );
-    expect(grade.reviewedCode.laterEdits).toContainEqual({ op: "+", text: "print('scratch')" });
+    expect(grade.hiddenTests).toMatchObject({ passed: 5, total: 5, passRate: 1, error: null });
+    expect(grade.hiddenTests?.cases.map((c) => c.name)).toContain("hidden_voided_payments");
+    expect(grade.reviewedCode.code).toBe(referenceServerPy);
 
     const statuses = grade.numbers.claims.map((c) => [c.quote, c.status]);
     expect(statuses).toEqual([
@@ -214,11 +207,13 @@ describe("grading a finished session", () => {
     expect(dims?.code_correctness).toMatchObject({ ai: 4, automated: 5, final: 4.5 });
     expect(dims?.note_clarity.final).toBe(2);
     expect(grade.overall).toBeGreaterThan(3);
-    expect(grade.process.runs).toEqual({ total: 2, onTime: 2, succeeded: 2 });
+    expect(grade.process.runs).toEqual({ total: 1, onTime: 1, allPassed: 1 });
     expect(grade.process.facts).toHaveLength(3);
 
     const files = path.join(store.sessionDir(id), "grades");
-    expect(await readFile(path.join(files, "1.md"), "utf8")).toContain("12 extra payments");
+    const markdown = await readFile(path.join(files, "1.md"), "utf8");
+    expect(markdown).toContain("12 extra payments");
+    expect(markdown).toContain("5 of 5 hidden tests passed.");
 
     const again = await grading.gradeSession(id);
     expect(again.n).toBe(2);
@@ -227,7 +222,7 @@ describe("grading a finished session", () => {
     expect((await grading.readGrade(id, 1))?.n).toBe(1);
   });
 
-  it("saves an incomplete grade with the automated checks when the AI review fails", async () => {
+  it("saves an incomplete grade with the hidden tests when the AI review fails", async () => {
     providers.setAdapterOverride(() => graderAdapter());
     const id = await finishedSession(null);
     providers.setAdapterOverride(() => graderAdapter({ failReview: true }));
@@ -236,8 +231,10 @@ describe("grading a finished session", () => {
     expect(grade).toMatchObject({ status: "incomplete", overall: null, dimensions: null });
     expect(grade.error).toContain("limit reached");
     expect(grade.numbers.status).toBe("pending");
-    expect(grade.output.comparison.error).toContain("No run wrote a CSV");
-    expect(grade.reviewedCode.source).toBe("saved");
+    // The untouched skeleton returns {}, so every hidden test fails with a reason.
+    expect(grade.hiddenTests).toMatchObject({ passed: 0, total: 5 });
+    expect(grade.hiddenTests?.cases[0]?.reason).toBe('result: missing key "groups"');
+    expect(grade.reviewedCode.code).toContain("# TODO 1:");
     expect(grade.process.time.part1.workedMs).toBeGreaterThanOrEqual(0);
   });
 

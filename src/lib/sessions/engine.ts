@@ -5,7 +5,6 @@ import type { RoleAssignment } from "@/lib/config/schema";
 import {
   type Deliverable,
   type DeliverableName,
-  MAIN_PY_TEMPLATE,
   SESSION_SCHEMA_VERSION,
   type Session,
 } from "./schema";
@@ -48,6 +47,8 @@ export interface NewSessionInput {
   ignoreAiWait: boolean;
   unreliable: { enabled: boolean; probability: number };
   roles: Session["roles"];
+  /** The server.py skeleton generated from the scenario's tool. */
+  serverPy: string;
 }
 
 export function createSession(input: NewSessionInput, now: number): Session {
@@ -80,13 +81,13 @@ export function createSession(input: NewSessionInput, now: number): Session {
     deliverables: {
       plan: emptyDeliverable(),
       note: emptyDeliverable(),
-      summary: emptyDeliverable(),
-      mainPy: emptyDeliverable(MAIN_PY_TEMPLATE),
+      serverPy: emptyDeliverable(input.serverPy),
     },
     disclosedFactIds: [],
     lateMessageDeliveredAt: null,
     clientUnread: false,
     runCount: 0,
+    hiddenTests: null,
     finishedAt: null,
   };
 }
@@ -250,7 +251,6 @@ export interface Access {
   note: PanelAccess;
   editor: PanelAccess;
   coach: PanelAccess;
-  summary: PanelAccess;
 }
 
 const NOTHING: Access = {
@@ -260,7 +260,6 @@ const NOTHING: Access = {
   note: "none",
   editor: "none",
   coach: "none",
-  summary: "none",
 };
 
 /** What each panel allows right now. Every Part 1 tool is open from the first minute. */
@@ -279,7 +278,6 @@ export function access(session: Session): Access {
         note: "read",
         editor: "use",
         coach: "use",
-        summary: "use",
       };
     default:
       return {
@@ -289,7 +287,6 @@ export function access(session: Session): Access {
         note: "read",
         editor: "read",
         coach: "read",
-        summary: "read",
       };
   }
 }
@@ -297,8 +294,7 @@ export function access(session: Session): Access {
 const DELIVERABLE_PANEL: Record<DeliverableName, { part: Part; panel: keyof Access }> = {
   plan: { part: "part1", panel: "plan" },
   note: { part: "part1", panel: "note" },
-  summary: { part: "part2", panel: "summary" },
-  mainPy: { part: "part2", panel: "editor" },
+  serverPy: { part: "part2", panel: "editor" },
 };
 
 /** Access as it was when a part ended, used for saves inside the grace period. */

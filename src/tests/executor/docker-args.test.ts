@@ -44,7 +44,9 @@ describe("buildRunArgs", () => {
       assistant: ["src:ro", "data:ro"],
       generate: ["src:ro", "data:rw"],
       solution: ["src:ro", "data:ro", "output:rw"],
-      part2: ["src:ro", "data:ro", "output:rw"],
+      reference: ["src:ro", "data:ro"],
+      tests: ["src:ro", "data:ro"],
+      lint: ["src:ro"],
     };
     for (const type of RUN_TYPES) {
       const mounts = mountsOf(
@@ -62,7 +64,7 @@ describe("buildRunArgs", () => {
   });
 
   it("wraps the command in an in-container timeout backstop", () => {
-    const args = buildRunArgs({ jobId: "j1", type: "part2", sessionId: "s1", timeoutMs: 30_000 });
+    const args = buildRunArgs({ jobId: "j1", type: "tests", sessionId: "s1", timeoutMs: 30_000 });
     const imageAt = args.indexOf(RUNNER_IMAGE);
     expect(args.slice(imageAt + 1)).toEqual([
       "timeout",
@@ -70,7 +72,8 @@ describe("buildRunArgs", () => {
       "KILL",
       "35",
       "python",
-      "src/main.py",
+      "/opt/fde-sim/run_tool.py",
+      "tests",
     ]);
   });
 

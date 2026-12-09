@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { lineDiff } from "@/lib/grading/diff";
 import { coachShare, timeWorkedMs } from "@/lib/grading/process";
 import type { Session } from "@/lib/sessions/schema";
 
@@ -40,16 +39,5 @@ describe("timeWorkedMs", () => {
     } as unknown as Session;
     expect(timeWorkedMs(session, "part1")).toBe(15 * 60_000);
     expect(timeWorkedMs(session, "part2")).toBeNull();
-  });
-});
-
-describe("lineDiff", () => {
-  it("shows removed and added lines", () => {
-    expect(lineDiff("a\nb\nc", "a\nc\nd")).toEqual([
-      { op: " ", text: "a" },
-      { op: "-", text: "b" },
-      { op: " ", text: "c" },
-      { op: "+", text: "d" },
-    ]);
   });
 });

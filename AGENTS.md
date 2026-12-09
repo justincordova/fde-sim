@@ -35,7 +35,7 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 |---|---|
 | Runtime | Node 22 in Docker; app is Next.js 16 standalone with React Compiler |
 | Validation | Zod v4, imported from `zod/v4` |
-| Python runner | Python 3.12, pandas 3 and numpy pinned in `docker/runner/uv.lock` |
+| Python runner | Python 3.12, pandas 3, numpy and `mcp` 1.x (for `from mcp.server.fastmcp import FastMCP`) pinned in `docker/runner/uv.lock` |
 | Lint/format | Biome (excludes `scenarios/` and Markdown) |
 | UI | Tailwind v4 tokens in `src/app/globals.css` (light and dark); IBM Plex Sans and Plex Mono; `lucide-react` icons; `motion` for layout animations |
 
@@ -81,7 +81,8 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - With "Don't count AI waits", AI calls in progress are tracked on the session (`aiPending`, via `trackAiCall`/`endAiCall`), and `advance` won't end a part while one is pending. Every AI flow must untrack on failure and apply `recordAiWait` before deciding `isLate`.
 - Browser editors: saves are queued (one in flight), `flushDeliverables(sessionId)` runs before any step change or transition (`mutate` does it), and edits after the deadline are ignored so the pre-deadline text survives the grace period.
 - CLI calls run in their own process group, and a timeout kills the whole group, because npm-installed CLIs are wrappers whose real binary keeps the pipes open.
-- `runMainPy` doesn't save `main.py`: the browser saves first, then runs. Tests that run code should save the deliverable too, or the grade will report the editor as differing from the graded run.
+- Part 2 is one tool of a FastMCP `server.py` (the `serverPy` deliverable, generated from the scenario's `tool` by `renderServerPy`). `tests` runs import it (never as `__main__`) and call the tool per case; `run_tool.py` only returns results, and the app compares them (`src/lib/grading/tool-compare.ts`), so expected values never enter a container. Hidden tests run once, on the saved `server.py`, after the session ends (`ensureHiddenTests`, called by grading).
+- `runSampleTests` doesn't save `server.py`: the browser saves first, then runs. Tests that run code should save the deliverable too, since hidden tests run on the saved text.
 - Scripts in `scripts/` are `.mts`, run with `tsx --conditions=react-server` so `server-only` imports resolve.
 - Scenario scripts and assistant code pass an AST check (`docker/runner/fde_sim/ast_check.py`): no `open`, no file I/O functions, no `_` attributes, allowlisted imports. Seed scripts write through the `write_csv` helper.
 

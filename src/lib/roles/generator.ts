@@ -15,6 +15,7 @@ export const GeneratedScenarioSchema = z.object({
   scenarioJson: z.string(),
   generateDataPy: z.string(),
   solutionPy: z.string(),
+  solutionToolPy: z.string(),
 });
 export type GeneratedScenario = z.infer<typeof GeneratedScenarioSchema>;
 
@@ -27,19 +28,20 @@ export interface GeneratorRequest {
 const FORMAT = `
 ## What you produce
 
-Three files for one practice scenario, plus an id:
+Four files for one practice scenario, plus an id:
 - id: lowercase words joined by hyphens, at most 50 characters, e.g. "expense-report-policy-breaches".
 - scenarioJson: the full scenario.json as a JSON string.
 - generateDataPy: generate_data.py, which writes the messy input CSVs.
-- solutionPy: solution.py, the reference solution.
+- solutionPy: solution.py, which prints the answer-key facts.
+- solutionToolPy: solution_tool.py, the reference implementation of the Part 2 tool function.
 
 ## The exercise
 
-A consultant gets a short brief from a non-technical client (Part 1, ~15 minutes): they read it, ask the client questions, count things with a data assistant, write a plan and a note. Then (Part 2, ~30 minutes) they build a Python tool that reads the CSVs and writes output/result.csv. It must be solvable in that time by a competent analyst with AI help.
+A consultant gets a short brief from a non-technical client (Part 1, ~15 minutes): they read it, ask the client questions, count things with a data assistant, write a plan and a note. Then (Part 2, ~30 minutes) they build ONE tool of a FastMCP server: they get a server.py skeleton with the tool's signature, docstring and numbered TODO comments, fill in the function, check it with sample tests, and are scored on hidden tests. It must be solvable in that time by a competent analyst with AI help.
 
 ## scenario.json
 
-Follow the example's structure exactly (schemaVersion 1, every field present):
+Follow the example's structure exactly (schemaVersion 2, every field present):
 - title (≤120 chars), domain (≤60), difficulty (easy|medium|hard), summary (≤300).
 - persona: name, title, company, style (how they talk; non-technical).
 - brief: the client's message in their own words. It describes what they need, not the exact columns.
@@ -53,10 +55,19 @@ Follow the example's structure exactly (schemaVersion 1, every field present):
 - lateMessage (optional): { atMinute, content }, a short message the client sends unprompted partway through Part 1 (e.g. minute 8 of 15) that changes or adds a rule.
 - exampleOutput (optional): a few lines showing the result the client expects, which they share when asked for an example.
 - timers: { part1Minutes: 15, part2Minutes: 30 } unless the scenario clearly needs different.
-- outputContract: mode "row-set" (one key per flagged row) or "group" (rows that belong together share a groupColumn label), keyColumns (name, meaning, type string|number), groupColumn (null for row-set), valueColumns ([] or columns with type and tolerance), description.
+- tool: the Part 2 tool.
+  - server: the FastMCP server name, lowercase words joined by hyphens (e.g. "duplicate-checker").
+  - name: the function name in snake_case (e.g. "find_duplicate_payments").
+  - params: one per input, { name, file }. The function gets each as a list of dicts of strings, one per row of data/<file>.csv (like csv.DictReader).
+  - docstring: what the tool returns, with the exact shape and ORDER (e.g. 'Returns {"groups": [[payment_id, ...], ...]}: each group sorted by payment_id, groups sorted by their first id.'). Prefer small results: ids, counts, rounded totals. Never return the input rows.
+  - todos: 3 to 5 one-line steps, in order, that build the function (read and clean, apply each client rule, assemble the result).
+  - cases: test cases, { name (lower_snake_case), sample (true for samples, omit for hidden), rows }. rows maps EVERY param to a list of ids (values of the file's FIRST column; every row with that value is passed) or "all".
+    - At least 2 sample cases: small (a handful of ids, at most 100 rows in total), handpicked, one of them showing a trap.
+    - At least 4 hidden cases: the whole extract ("all" for every param), plus one small case per hidden fact that fails unless that fact's rule is applied.
+    - No hidden case may pick exactly the same rows as a sample case.
 - rubricWeights: client_questioning, verification, plan_concreteness, note_clarity, code_correctness, time_management (numbers; the example's weights are a good default).
 
-## Python rules (both scripts)
+## Python rules (all three scripts)
 
 They run in a sandbox that checks the code first:
 - Allowed imports only: pandas, numpy, math, statistics, re, datetime, json, collections, itertools, functools, operator, random, decimal, fractions, string, difflib, unicodedata, textwrap.
@@ -71,8 +82,12 @@ generate_data.py:
 solution.py:
 - Reads with load_csv (every value is a string; blank means empty or whitespace-only) and applies every hidden fact's rule.
 - When NAIVE equals a hidden fact's id, skip that rule only (e.g. \`if NAIVE != "voided_payments": ...\`).
-- Writes the answer with write_csv(result, "result", target="output"), matching the outputContract exactly.
 - Prints, as the LAST line of stdout, json.dumps({"facts": [...]}) where each fact is {"name", "value", "unit" (count|usd|percent|days|ratio), "tolerance"}. Include the key findings (the ones hidden facts affect) plus context facts: row counts per file, distinct key counts, blank counts in important columns, and totals of money columns. Use plain Python int/float values, rounded (money to cents).
+
+solution_tool.py:
+- A plain module that defines the tool function: same name and params as tool, each param a list of dicts of strings. No FastMCP import, no load_csv: it only uses its arguments.
+- Applies every hidden fact's rule and returns exactly the shape and order the docstring states, as plain JSON values (dicts, lists, str, int, float rounded, bool, None).
+- Deterministic, and must not return {} for any case.
 `;
 
 async function readExample(file: string): Promise<string> {
@@ -80,10 +95,11 @@ async function readExample(file: string): Promise<string> {
 }
 
 export async function generatorPrompt(request: GeneratorRequest, existingTitles: string[]) {
-  const [scenarioJson, generateDataPy, solutionPy] = await Promise.all([
+  const [scenarioJson, generateDataPy, solutionPy, solutionToolPy] = await Promise.all([
     readExample("scenario.json"),
     readExample("generate_data.py"),
     readExample("solution.py"),
+    readExample("solution_tool.py"),
   ]);
   const system = [
     "You write realistic practice scenarios for consultants learning to solve messy client data problems with AI help.",
@@ -92,6 +108,7 @@ export async function generatorPrompt(request: GeneratorRequest, existingTitles:
     `scenario.json:\n\`\`\`json\n${scenarioJson}\n\`\`\``,
     `generate_data.py:\n\`\`\`python\n${generateDataPy}\n\`\`\``,
     `solution.py:\n\`\`\`python\n${solutionPy}\n\`\`\``,
+    `solution_tool.py:\n\`\`\`python\n${solutionToolPy}\n\`\`\``,
     "",
     "Write a NEW scenario, not a variation of the example. Make the hidden facts the kind of thing only someone inside the business would know, and make sure skipping each one gives a clearly different answer.",
     UNTRUSTED_RULE,
@@ -138,7 +155,7 @@ export async function repairScenario(input: {
     { role: "assistant", content: JSON.stringify(input.previous) },
     {
       role: "user",
-      content: `Validation failed:\n${input.errors.map((e) => `- ${e}`).join("\n")}\n\nFix every problem and return all three files again, complete, with the same id.`,
+      content: `Validation failed:\n${input.errors.map((e) => `- ${e}`).join("\n")}\n\nFix every problem and return all four files again, complete, with the same id.`,
     },
   ];
   return chatJson(

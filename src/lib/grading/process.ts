@@ -14,7 +14,7 @@ function meaningfulLines(code: string): string[] {
 }
 
 export interface CoachExchange {
-  /** The main.py snapshot sent with the user's request. */
+  /** The server.py snapshot sent with the user's request. */
   before: string;
   /** Code blocks from the coach's reply. */
   blocks: string[];
@@ -28,7 +28,7 @@ export interface CoachShare {
 
 /**
  * The share of the reviewed code's lines that the coach added. For each reply, only lines
- * that weren't already in the user's main.py at the time count, so "review my code" replies
+ * that weren't already in the user's server.py at the time count, so "review my code" replies
  * don't credit the user's own lines to the coach.
  */
 export function coachShare(code: string, exchanges: CoachExchange[]): CoachShare {

@@ -5,7 +5,7 @@ import { recordEvent } from "@/lib/sessions/service";
 const EventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("paste"),
-    target: z.enum(["mainPy", "plan", "note", "summary"]),
+    target: z.enum(["serverPy", "plan", "note"]),
     length: z.number().int(),
   }),
   z.object({

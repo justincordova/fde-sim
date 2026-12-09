@@ -135,8 +135,13 @@ function Finished({ session }: { session: PublicSession }) {
         <div className="flex flex-wrap gap-1.5">
           <Pill>{session.mode === "exam" ? "Exam" : "Practice"}</Pill>
           <Pill>
-            {session.runs.length} run{session.runs.length === 1 ? "" : "s"}
+            {session.runs.length} sample test run{session.runs.length === 1 ? "" : "s"}
           </Pill>
+          {session.hiddenTests && (
+            <Pill>
+              {session.hiddenTests.passed} of {session.hiddenTests.total} hidden tests
+            </Pill>
+          )}
           {abandoned && (
             <Pill tone="flag" className="cursor-help">
               <span title="Abandoned sessions are still graded, but left out of progress comparisons">
@@ -152,14 +157,13 @@ function Finished({ session }: { session: PublicSession }) {
         <div className="mt-6 grid gap-6">
           <ReadOnlyText title="Plan" text={session.deliverables.plan.text} />
           <ReadOnlyText title="Note to the client" text={session.deliverables.note.text} />
-          <ReadOnlyText title="Summary" text={session.deliverables.summary.text} />
           <section>
             <div className="mb-2 flex items-baseline justify-between">
-              <h2 className="text-[15px] font-semibold">main.py (final editor contents)</h2>
-              <CopyButton text={session.deliverables.mainPy.text} what="main.py copied" />
+              <h2 className="text-[15px] font-semibold">server.py (at hand-in)</h2>
+              <CopyButton text={session.deliverables.serverPy.text} what="server.py copied" />
             </div>
             <pre className="max-h-[640px] overflow-auto rounded-md bg-code px-4 py-3 font-mono text-[12.5px] leading-snug text-code-ink">
-              {session.deliverables.mainPy.text || "(empty)"}
+              {session.deliverables.serverPy.text || "(empty)"}
             </pre>
           </section>
         </div>
@@ -291,8 +295,8 @@ export function SessionWorkspace({ id }: { id: string }) {
           tabId={tabId}
           serverNow={serverNow}
           onConflict={onConflict}
-          sendCoach={(message, mainPy) =>
-            tracked(() => mutate(`/api/sessions/${id}/coach`, { message, mainPy }))
+          sendCoach={(message, serverPy) =>
+            tracked(() => mutate(`/api/sessions/${id}/coach`, { message, serverPy }))
           }
         />
       ) : (

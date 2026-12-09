@@ -1,13 +1,27 @@
 import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { parseCsv } from "@/lib/csv";
 import { getExecutor } from "@/lib/executor";
-import { childLogger } from "@/lib/logger";
-import { coachReply, type LastRun } from "@/lib/roles/coach";
-import { describeData } from "@/lib/roles/data-context";
-import { TIMEOUT_BOUNDS } from "../../../shared/runner.ts";
 import {
+  parseLint,
+  parseToolEnvelope,
+  type ScoredRun,
+  scoreToolRun,
+  type TestCaseResult,
+} from "@/lib/grading/tool-compare";
+import { coachReply, type LastTestRun } from "@/lib/roles/coach";
+import { describeData } from "@/lib/roles/data-context";
+import type { JsonValue, ToolTest } from "@/lib/scenarios/schema";
+import { readDataFiles } from "@/lib/scenarios/store";
+import { buildSampleTests, SAMPLE_TESTS_PATH, SERVER_PY } from "@/lib/scenarios/tool";
+import {
+  type LintResult,
+  type RunResult,
+  type TestSuite,
+  TIMEOUT_BOUNDS,
+} from "../../../shared/runner.ts";
+import {
+  DELIVERABLE_GRACE_MS,
   endAiCall,
   isLate,
   recordAiWait,
@@ -15,6 +29,7 @@ import {
   requireActive,
   SessionRuleError,
 } from "./engine";
+import type { HiddenTests, Session } from "./schema";
 import {
   assertScenarioUnchanged,
   failureMessage,
@@ -24,6 +39,7 @@ import {
 } from "./service";
 import {
   appendLog,
+  loadAnswerKeySnapshot,
   loadScenarioSnapshot,
   loadSession,
   readLog,
@@ -32,36 +48,37 @@ import {
   withSessionLock,
 } from "./store";
 
-const log = childLogger("part2");
-export const PART2_RUN_TIMEOUT_MS = TIMEOUT_BOUNDS.part2.default;
-const PREVIEW_ROWS = 20;
-const SAFE_OUTPUT = /^output\/(?:[A-Za-z0-9._-]+\/){0,3}[A-Za-z0-9._-]+$/;
+export const SAMPLE_TESTS_TIMEOUT_MS = TIMEOUT_BOUNDS.tests.default;
+export const HIDDEN_TESTS_TIMEOUT_MS = 90_000;
+export const LINT_TIMEOUT_MS = TIMEOUT_BOUNDS.lint.default;
 
-export interface RunLogEntry {
+/** One "Run sample tests", as logged in runs.jsonl. Graders use these as evidence of checking work. */
+export interface TestRunLogEntry {
   n: number;
   startedAt: string;
   finishedAt: string;
-  exitCode: number | null;
-  killReason: string | null;
   late: boolean;
-  outputFiles: string[];
-  outputMeta: Array<{ path: string; size: number; mtimeMs: number }>;
-  outputTooLarge: boolean;
-  stdoutTruncated: boolean;
-  stderrTruncated: boolean;
+  killReason: string | null;
+  lint: LintResult | null;
+  passed: number;
+  total: number;
+  /** Why no case could run (import error, crash, timeout), if that's what happened. */
+  runError: string | null;
+  cases: TestCaseResult[];
 }
 
-export interface OutputPreview {
-  path: string;
-  size: number;
-  csv: { columns: string[]; rowCount: number; rows: string[][] } | null;
+/** A sample case with its expected and actual results. Samples are public, so both are shown. */
+export interface SampleCaseResult extends TestCaseResult {
+  expected: JsonValue;
+  /** What the tool returned, or null when it raised or timed out. */
+  actual: unknown;
 }
 
-export interface RunDetail extends RunLogEntry {
+export interface TestRunDetail extends Omit<TestRunLogEntry, "cases"> {
+  cases: SampleCaseResult[];
   code: string;
-  stdout: string;
-  stderr: string;
-  outputs: OutputPreview[];
+  /** What server.py printed while the tests ran, cut to a few KB. */
+  printed: string;
 }
 
 const running = globalThis as unknown as { fdeSimPart2Running?: Set<string> };
@@ -70,29 +87,93 @@ function runDir(sessionId: string, n: number) {
   return path.join(sessionDir(sessionId), "runs", String(n));
 }
 
-function preview(filePath: string, content: Buffer): OutputPreview["csv"] {
-  if (!filePath.toLowerCase().endsWith(".csv")) return null;
-  try {
-    const parsed = parseCsv(content.toString("utf8"));
-    return {
-      columns: parsed.header,
-      rowCount: parsed.rows.length,
-      rows: parsed.rows.slice(0, PREVIEW_ROWS),
-    };
-  } catch {
-    return null;
-  }
+async function sampleTests(sessionId: string): Promise<ToolTest[]> {
+  return (await loadAnswerKeySnapshot(sessionId)).tests.filter((t) => t.sample);
 }
 
 /**
- * Runs main.py in a fresh container. Runs are serialized per session, every finished run is
- * snapshotted to runs/<n>/ (which no container can see), and runs ending after the Part 2
- * deadline are marked late so grading ignores them.
+ * Kills the session's test runs when the Part 2 deadline passes. The deadline can move while a
+ * run is going (a pause, or "Don't count AI waits"), so it's re-read when the timer fires.
+ * Returns a function that cancels the timer.
  */
-export async function runMainPy(sessionId: string, code: string): Promise<RunDetail> {
+function killAtDeadline(sessionId: string, deadline: string | null): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let done = false;
+  const schedule = (at: string | null) => {
+    if (!at || done) return;
+    const untilDeadline = Date.parse(at) - Date.now();
+    if (untilDeadline > SAMPLE_TESTS_TIMEOUT_MS + 5_000) return;
+    timer = setTimeout(
+      async () => {
+        const current = await withSessionLock(sessionId, () => loadSession(sessionId)).catch(
+          () => null
+        );
+        if (done) return;
+        const stillDue =
+          current === null ||
+          current.state !== "part2" ||
+          (!current.pausedAt &&
+            current.part2.deadline !== null &&
+            Date.parse(current.part2.deadline) <= Date.now());
+        if (stillDue) {
+          await getExecutor()
+            .kill(sessionId, "tests")
+            .catch(() => undefined);
+        } else if (!current.pausedAt) {
+          schedule(current.part2.deadline);
+        } else {
+          // Paused: check again shortly; resuming moves the deadline later.
+          setTimeout(() => schedule(current.part2.deadline), 1_000).unref?.();
+        }
+      },
+      Math.max(0, untilDeadline)
+    );
+  };
+  schedule(deadline);
+  return () => {
+    done = true;
+    if (timer) clearTimeout(timer);
+  };
+}
+
+async function runTests(
+  session: Session,
+  code: string,
+  suite: TestSuite,
+  timeoutMs: number
+): Promise<RunResult> {
+  return getExecutor().run({
+    type: "tests",
+    suite,
+    sessionId: session.id,
+    scenarioId: session.scenarioId,
+    code,
+    timeoutMs,
+  });
+}
+
+function withResults(
+  scored: ScoredRun,
+  tests: ToolTest[],
+  outcomes: Map<string, unknown>
+): SampleCaseResult[] {
+  return scored.cases.map((c) => ({
+    ...c,
+    expected: tests.find((t) => t.name === c.name)?.expected ?? null,
+    actual: outcomes.get(c.name) ?? null,
+  }));
+}
+
+/**
+ * "Run sample tests": imports the given server.py in a fresh container and calls the tool on
+ * each sample case. Runs are serialized per session, each is saved to runs/<n>/ (which no
+ * container can see) and logged, and runs ending after the Part 2 deadline are marked late.
+ * The browser saves server.py first, so the snapshot matches what's saved.
+ */
+export async function runSampleTests(sessionId: string, code: string): Promise<TestRunDetail> {
   running.fdeSimPart2Running ??= new Set();
   if (running.fdeSimPart2Running.has(sessionId)) {
-    throw new SessionRuleError("busy", "A run is already in progress.");
+    throw new SessionRuleError("busy", "Tests are already running.");
   }
   running.fdeSimPart2Running.add(sessionId);
   try {
@@ -104,124 +185,170 @@ export async function runMainPy(sessionId: string, code: string): Promise<RunDet
     });
     await updateSession(sessionId, (s) => ({ ...s, runCount: Math.max(s.runCount, n) }));
     const startedAt = new Date().toISOString();
+    const tests = await sampleTests(sessionId);
 
-    // Kill the run at the Part 2 deadline. The deadline can move while the run is going (a
-    // pause, or "Don't count AI waits"), so it's re-read when the timer fires.
-    let deadlineKill: ReturnType<typeof setTimeout> | null = null;
-    let runDone = false;
-    const scheduleKill = (deadline: string | null) => {
-      if (!deadline || runDone) return;
-      const untilDeadline = Date.parse(deadline) - Date.now();
-      if (untilDeadline > PART2_RUN_TIMEOUT_MS + 5_000) return;
-      deadlineKill = setTimeout(
-        async () => {
-          const current = await withSessionLock(sessionId, () => loadSession(sessionId)).catch(
-            () => null
-          );
-          if (runDone) return;
-          const stillDue =
-            current === null ||
-            current.state !== "part2" ||
-            (!current.pausedAt &&
-              current.part2.deadline !== null &&
-              Date.parse(current.part2.deadline) <= Date.now());
-          if (stillDue) {
-            await getExecutor()
-              .kill(sessionId, "part2")
-              .catch(() => undefined);
-          } else if (!current.pausedAt) {
-            scheduleKill(current.part2.deadline);
-          } else {
-            // Paused: check again shortly; resuming moves the deadline later.
-            setTimeout(() => scheduleKill(current.part2.deadline), 1_000).unref?.();
-          }
-        },
-        Math.max(0, untilDeadline)
-      );
-    };
-    scheduleKill(session.part2.deadline);
-    let result: Awaited<ReturnType<ReturnType<typeof getExecutor>["run"]>>;
+    const cancelKill = killAtDeadline(sessionId, session.part2.deadline);
+    let result: RunResult;
     try {
-      result = await getExecutor().run({
-        type: "part2",
-        sessionId,
-        scenarioId: session.scenarioId,
-        code,
-        timeoutMs: PART2_RUN_TIMEOUT_MS,
-      });
+      result = await runTests(session, code, "sample", SAMPLE_TESTS_TIMEOUT_MS);
     } finally {
-      runDone = true;
-      if (deadlineKill) clearTimeout(deadlineKill);
+      cancelKill();
     }
+    const envelope = parseToolEnvelope(result.stdout);
+    const scored = scoreToolRun(envelope, tests, result);
+    const outcomes = new Map((envelope?.cases ?? []).map((c) => [c.name, c.result]));
 
     return await withSessionLock(sessionId, async () => {
       const now = Date.now();
       const s = await loadSession(sessionId, now);
-      const killedAtDeadline = result.killReason === "deadline";
-      const late = killedAtDeadline || isLate(s, "part2", now);
-      const dir = runDir(sessionId, n);
-      await mkdir(path.join(dir, "output"), { recursive: true });
-      await writeFile(path.join(dir, "main.py"), code);
-      await writeFile(path.join(dir, "stdout.txt"), result.stdout);
-      await writeFile(path.join(dir, "stderr.txt"), result.stderr);
-
-      const outputs: OutputPreview[] = [];
-      const meta: RunLogEntry["outputMeta"] = [];
-      for (const file of result.outputs) {
-        if (!SAFE_OUTPUT.test(file.path) || file.path.split("/").includes("..")) {
-          log.warn({ session: sessionId, path: file.path }, "skipping unsafe output path");
-          continue;
-        }
-        const content = Buffer.from(file.contentBase64, "base64");
-        const target = path.join(dir, file.path);
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, content);
-        meta.push({ path: file.path, size: file.size, mtimeMs: file.mtimeMs });
-        outputs.push({ path: file.path, size: file.size, csv: preview(file.path, content) });
-      }
-
-      const entry: RunLogEntry = {
+      const entry: TestRunLogEntry = {
         n,
         startedAt,
         finishedAt: new Date(now).toISOString(),
-        exitCode: result.exitCode,
+        late: result.killReason === "deadline" || isLate(s, "part2", now),
         killReason: result.killReason,
-        late,
-        outputFiles: meta.map((m) => m.path),
-        outputMeta: meta,
-        outputTooLarge: result.outputTooLarge,
-        stdoutTruncated: result.stdoutTruncated,
-        stderrTruncated: result.stderrTruncated,
+        lint: envelope?.lint ?? null,
+        passed: scored.passed,
+        total: scored.total,
+        runError: scored.runError,
+        cases: scored.cases,
       };
+      const detail: TestRunDetail = {
+        ...entry,
+        cases: withResults(scored, tests, outcomes),
+        code,
+        printed: envelope?.printed ?? "",
+      };
+      const dir = runDir(sessionId, n);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, SERVER_PY), code);
       await writeFile(path.join(dir, "meta.json"), `${JSON.stringify(entry, null, 2)}\n`);
+      await writeFile(path.join(dir, "detail.json"), `${JSON.stringify(detail)}\n`);
       await appendLog(sessionId, "runs", entry as unknown as Record<string, unknown>);
-      return { ...entry, code, stdout: result.stdout, stderr: result.stderr, outputs };
+      return detail;
     });
   } finally {
     running.fdeSimPart2Running.delete(sessionId);
   }
 }
 
-export async function readRun(sessionId: string, n: number): Promise<RunDetail> {
-  const dir = runDir(sessionId, n);
-  let entry: RunLogEntry;
+export async function readTestRun(sessionId: string, n: number): Promise<TestRunDetail> {
   try {
-    entry = JSON.parse(await readFile(path.join(dir, "meta.json"), "utf8")) as RunLogEntry;
+    const raw = await readFile(path.join(runDir(sessionId, n), "detail.json"), "utf8");
+    return JSON.parse(raw) as TestRunDetail;
   } catch {
     throw new SessionRuleError("not_found", `Run ${n} doesn't exist.`);
   }
-  const outputs: OutputPreview[] = [];
-  for (const m of entry.outputMeta) {
-    const content = await readFile(path.join(dir, m.path)).catch(() => Buffer.alloc(0));
-    outputs.push({ path: m.path, size: m.size, csv: preview(m.path, content) });
-  }
+}
+
+/** "No problems Python would stop on", or the first syntax error with its line. Not logged. */
+export async function lintServerPy(sessionId: string, code: string): Promise<LintResult> {
+  const session = await withSessionLock(sessionId, async () => {
+    const s = await loadSession(sessionId);
+    requireActive(s, "part2", "editor");
+    return s;
+  });
+  const result = await getExecutor().run({
+    type: "lint",
+    sessionId,
+    scenarioId: session.scenarioId,
+    code,
+    timeoutMs: LINT_TIMEOUT_MS,
+  });
+  const lint = parseLint(result.stdout);
+  if (!lint) throw new Error(`The lint check failed: ${result.stderr.trim().slice(-300)}`);
+  return lint;
+}
+
+/** tests/sample.json for the session: the sample cases' inputs and expected results. */
+export async function sampleTestsFile(session: Session) {
+  const scenario = await loadScenarioSnapshot(session.id);
+  return buildSampleTests(
+    scenario.tool,
+    await sampleTests(session.id),
+    await readDataFiles(session.scenarioId)
+  );
+}
+
+export interface WorkspaceFile {
+  path: string;
+  editable: boolean;
+  /** Null for server.py: its text is the serverPy deliverable, which has its own revisions. */
+  content: string | null;
+}
+
+/**
+ * The Part 2 workspace: server.py (editable), tests/sample.json and data/*.csv (read-only).
+ * Available once Part 2 has started.
+ */
+export async function workspaceFiles(sessionId: string): Promise<WorkspaceFile[]> {
+  const session = await withSessionLock(sessionId, () => loadSession(sessionId));
+  if (session.part2.startedAt === null)
+    throw new SessionRuleError("state", "The Part 2 files open when Part 2 starts.");
+  const sample = await sampleTestsFile(session);
+  const data = await readDataFiles(session.scenarioId);
+  return [
+    { path: SERVER_PY, editable: session.state === "part2", content: null },
+    { path: SAMPLE_TESTS_PATH, editable: false, content: `${JSON.stringify(sample, null, 2)}\n` },
+    ...data.map((f) => ({ path: `data/${f.name}`, editable: false, content: f.content })),
+  ];
+}
+
+// ─── Hidden tests ────────────────────────────────────────────────────────────
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function hiddenRecord(scored: ScoredRun): HiddenTests {
   return {
-    ...entry,
-    code: await readFile(path.join(dir, "main.py"), "utf8").catch(() => ""),
-    stdout: await readFile(path.join(dir, "stdout.txt"), "utf8").catch(() => ""),
-    stderr: await readFile(path.join(dir, "stderr.txt"), "utf8").catch(() => ""),
-    outputs,
+    ranAt: new Date().toISOString(),
+    passed: scored.passed,
+    total: scored.total,
+    cases: scored.cases.map((c) => ({ name: c.name, pass: c.pass, reason: c.reason })),
+    error: scored.runError,
   };
+}
+
+/**
+ * Runs the hidden tests on the server.py saved at hand-in (or when the clock ran out) and
+ * records the result on the session, once. Waits out the save grace period first, so a save
+ * made just before the deadline is the one tested. Throws when the executor is unavailable or
+ * the scenario changed on disk, recording nothing, so a later grade can try again.
+ */
+export async function ensureHiddenTests(sessionId: string): Promise<HiddenTests> {
+  let session = await withSessionLock(sessionId, () => loadSession(sessionId));
+  if (session.hiddenTests) return session.hiddenTests;
+  if (session.state !== "finished" && session.state !== "abandoned")
+    throw new SessionRuleError("state", "Hidden tests run once the session is over.");
+  const tests = (await loadAnswerKeySnapshot(sessionId)).tests.filter((t) => !t.sample);
+
+  let record: HiddenTests;
+  if (session.part2.startedAt === null) {
+    record = hiddenRecord(
+      scoreToolRun(null, tests, { exitCode: null, killReason: null, stderr: "" })
+    );
+    record = {
+      ...record,
+      error: "Part 2 wasn't reached.",
+      cases: record.cases.map((c) => ({ ...c, reason: "Part 2 wasn't reached." })),
+    };
+  } else {
+    const endedAt = Date.parse(session.part2.endedAt ?? session.finishedAt ?? "");
+    const wait = Number.isFinite(endedAt) ? endedAt + DELIVERABLE_GRACE_MS - Date.now() : 0;
+    if (wait > 0) await sleep(wait);
+    session = await withSessionLock(sessionId, () => loadSession(sessionId));
+    if (session.hiddenTests) return session.hiddenTests;
+    await assertScenarioUnchanged(session);
+    const code = session.deliverables.serverPy.text;
+    let result = await runTests(session, code, "hidden", HIDDEN_TESTS_TIMEOUT_MS);
+    // A kill sent at the deadline can race a run started right after it.
+    if (result.killReason === "deadline")
+      result = await runTests(session, code, "hidden", HIDDEN_TESTS_TIMEOUT_MS);
+    record = hiddenRecord(scoreToolRun(parseToolEnvelope(result.stdout), tests, result));
+  }
+  const saved = await updateSession(sessionId, (s) =>
+    s.hiddenTests ? s : { ...s, hiddenTests: record }
+  );
+  return saved.hiddenTests ?? record;
 }
 
 // ─── Coach ───────────────────────────────────────────────────────────────────
@@ -231,14 +358,14 @@ export interface CoachLogEntry {
   text: string;
   at: string;
   late?: boolean;
-  /** The main.py the user had when asking, used to credit only the lines the coach added. */
-  mainPy?: string;
+  /** The server.py the user had when asking, used to credit only the lines the coach added. */
+  serverPy?: string;
   waitMs?: number;
 }
 
 const coachPending = globalThis as unknown as { fdeSimCoachPending?: Set<string> };
 
-export async function askCoach(sessionId: string, message: string, mainPy: string) {
+export async function askCoach(sessionId: string, message: string, serverPy: string) {
   coachPending.fdeSimCoachPending ??= new Set();
   if (coachPending.fdeSimCoachPending.has(sessionId)) {
     throw new SessionRuleError("busy", "Still waiting for the coach's previous reply.");
@@ -259,25 +386,22 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
         role: "user",
         text: message,
         at: new Date().toISOString(),
-        mainPy,
+        serverPy,
       } satisfies CoachLogEntry);
       return { session: s, callId: await trackAiCall(s, "part2") };
     });
 
-    const runs = await readLog<RunLogEntry>(sessionId, "runs");
-    const last = runs.at(-1);
-    let lastRun: LastRun | null = null;
-    if (last) {
-      const detail = await readRun(sessionId, last.n);
-      lastRun = {
-        n: last.n,
-        exitCode: last.exitCode,
-        killReason: last.killReason,
-        stdout: detail.stdout,
-        stderr: detail.stderr,
-        outputFiles: last.outputFiles,
-      };
-    }
+    const last = (await readLog<TestRunLogEntry>(sessionId, "runs")).at(-1);
+    const lastRun: LastTestRun | null = last
+      ? {
+          n: last.n,
+          lint: last.lint,
+          passed: last.passed,
+          total: last.total,
+          runError: last.runError,
+          cases: last.cases,
+        }
+      : null;
     const conversation = (await readLog<CoachLogEntry>(sessionId, "coach"))
       .filter((e) => e.role !== "error")
       .map((e) => ({
@@ -291,7 +415,7 @@ export async function askCoach(sessionId: string, message: string, mainPy: strin
         scenario: await loadScenarioSnapshot(sessionId),
         plan: session.deliverables.plan.text,
         dataDescription: await describeData(session.scenarioId),
-        mainPy,
+        serverPy,
         lastRun,
         conversation,
         assignment: session.roles.coach,

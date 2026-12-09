@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "facts": [
     {
       "name": "duplicate_cluster_count",
@@ -74,5 +74,405 @@
       "tolerance": 0.01
     }
   ],
-  "expectedOutputCsv": "vendor_id,company_group\nVN20003,C001\nVN20243,C001\nVN20006,C002\nVN20288,C002\nVN20010,C003\nVN20062,C003\nVN20271,C003\nVN20011,C004\nVN20063,C004\nVN20013,C005\nVN20269,C005\nVN20014,C006\nVN20229,C006\nVN20019,C007\nVN20037,C007\nVN20197,C007\nVN20020,C008\nVN20174,C008\nVN20023,C009\nVN20221,C009\nVN20025,C010\nVN20238,C010\nVN20026,C011\nVN20058,C011\nVN20029,C012\nVN20245,C012\nVN20275,C012\nVN20030,C013\nVN20242,C013\nVN20031,C014\nVN20157,C014\nVN20038,C015\nVN20353,C015\nVN20040,C016\nVN20141,C016\nVN20165,C016\nVN20041,C017\nVN20053,C017\nVN20048,C018\nVN20268,C018\nVN20049,C019\nVN20191,C019\nVN20050,C020\nVN20224,C020\nVN20055,C021\nVN20298,C021\nVN20057,C022\nVN20096,C022\nVN20059,C023\nVN20217,C023\nVN20066,C024\nVN20115,C024\nVN20067,C025\nVN20107,C025\nVN20075,C026\nVN20272,C026\nVN20076,C027\nVN20192,C027\nVN20077,C028\nVN20142,C028\nVN20216,C028\nVN20081,C029\nVN20306,C029\nVN20350,C029\nVN20082,C030\nVN20116,C030\nVN20083,C031\nVN20276,C031\nVN20088,C032\nVN20265,C032\nVN20100,C033\nVN20341,C033\nVN20110,C034\nVN20188,C034\nVN20111,C035\nVN20339,C035\nVN20117,C036\nVN20311,C036\nVN20120,C037\nVN20233,C037\nVN20304,C037\nVN20121,C038\nVN20129,C038\nVN20131,C039\nVN20178,C039\nVN20136,C040\nVN20219,C040\nVN20138,C041\nVN20202,C041\nVN20143,C042\nVN20255,C042\nVN20146,C043\nVN20303,C043\nVN20321,C043\nVN20159,C044\nVN20235,C044\nVN20163,C045\nVN20292,C045\nVN20169,C046\nVN20314,C046\nVN20175,C047\nVN20345,C047\nVN20194,C048\nVN20246,C048\nVN20234,C049\nVN20284,C049\nVN20240,C050\nVN20281,C050\nVN20249,C051\nVN20267,C051\nVN20319,C052\nVN20342,C052\n"
+  "tests": [
+    {
+      "name": "sample_tax_id_formats",
+      "sample": true,
+      "rows": {
+        "vendors": [
+          "VN20002",
+          "VN20006",
+          "VN20288",
+          "VN20011",
+          "VN20063"
+        ],
+        "spend": [
+          "SI-300001"
+        ]
+      },
+      "expected": {
+        "duplicate_groups": [
+          [
+            "VN20006",
+            "VN20288"
+          ],
+          [
+            "VN20011",
+            "VN20063"
+          ]
+        ],
+        "inactive_paid": [],
+        "inactive_spend_usd": 0
+      }
+    },
+    {
+      "name": "sample_inactive_vendor",
+      "sample": true,
+      "rows": {
+        "vendors": [
+          "VN20013",
+          "VN20010",
+          "VN20062",
+          "VN20271"
+        ],
+        "spend": [
+          "SI-301556",
+          "SI-300001"
+        ]
+      },
+      "expected": {
+        "duplicate_groups": [
+          [
+            "VN20010",
+            "VN20062",
+            "VN20271"
+          ]
+        ],
+        "inactive_paid": [
+          "VN20013"
+        ],
+        "inactive_spend_usd": 1147.94
+      }
+    },
+    {
+      "name": "hidden_whole_extract",
+      "sample": false,
+      "rows": {
+        "vendors": "all",
+        "spend": "all"
+      },
+      "expected": {
+        "duplicate_groups": [
+          [
+            "VN20003",
+            "VN20243"
+          ],
+          [
+            "VN20006",
+            "VN20288"
+          ],
+          [
+            "VN20010",
+            "VN20062",
+            "VN20271"
+          ],
+          [
+            "VN20011",
+            "VN20063"
+          ],
+          [
+            "VN20013",
+            "VN20269"
+          ],
+          [
+            "VN20014",
+            "VN20229"
+          ],
+          [
+            "VN20019",
+            "VN20037",
+            "VN20197"
+          ],
+          [
+            "VN20020",
+            "VN20174"
+          ],
+          [
+            "VN20023",
+            "VN20221"
+          ],
+          [
+            "VN20025",
+            "VN20238"
+          ],
+          [
+            "VN20026",
+            "VN20058"
+          ],
+          [
+            "VN20029",
+            "VN20245",
+            "VN20275"
+          ],
+          [
+            "VN20030",
+            "VN20242"
+          ],
+          [
+            "VN20031",
+            "VN20157"
+          ],
+          [
+            "VN20038",
+            "VN20353"
+          ],
+          [
+            "VN20040",
+            "VN20141",
+            "VN20165"
+          ],
+          [
+            "VN20041",
+            "VN20053"
+          ],
+          [
+            "VN20048",
+            "VN20268"
+          ],
+          [
+            "VN20049",
+            "VN20191"
+          ],
+          [
+            "VN20050",
+            "VN20224"
+          ],
+          [
+            "VN20055",
+            "VN20298"
+          ],
+          [
+            "VN20057",
+            "VN20096"
+          ],
+          [
+            "VN20059",
+            "VN20217"
+          ],
+          [
+            "VN20066",
+            "VN20115"
+          ],
+          [
+            "VN20067",
+            "VN20107"
+          ],
+          [
+            "VN20075",
+            "VN20272"
+          ],
+          [
+            "VN20076",
+            "VN20192"
+          ],
+          [
+            "VN20077",
+            "VN20142",
+            "VN20216"
+          ],
+          [
+            "VN20081",
+            "VN20306",
+            "VN20350"
+          ],
+          [
+            "VN20082",
+            "VN20116"
+          ],
+          [
+            "VN20083",
+            "VN20276"
+          ],
+          [
+            "VN20088",
+            "VN20265"
+          ],
+          [
+            "VN20100",
+            "VN20341"
+          ],
+          [
+            "VN20110",
+            "VN20188"
+          ],
+          [
+            "VN20111",
+            "VN20339"
+          ],
+          [
+            "VN20117",
+            "VN20311"
+          ],
+          [
+            "VN20120",
+            "VN20233",
+            "VN20304"
+          ],
+          [
+            "VN20121",
+            "VN20129"
+          ],
+          [
+            "VN20131",
+            "VN20178"
+          ],
+          [
+            "VN20136",
+            "VN20219"
+          ],
+          [
+            "VN20138",
+            "VN20202"
+          ],
+          [
+            "VN20143",
+            "VN20255"
+          ],
+          [
+            "VN20146",
+            "VN20303",
+            "VN20321"
+          ],
+          [
+            "VN20159",
+            "VN20235"
+          ],
+          [
+            "VN20163",
+            "VN20292"
+          ],
+          [
+            "VN20169",
+            "VN20314"
+          ],
+          [
+            "VN20175",
+            "VN20345"
+          ],
+          [
+            "VN20194",
+            "VN20246"
+          ],
+          [
+            "VN20234",
+            "VN20284"
+          ],
+          [
+            "VN20240",
+            "VN20281"
+          ],
+          [
+            "VN20249",
+            "VN20267"
+          ],
+          [
+            "VN20319",
+            "VN20342"
+          ]
+        ],
+        "inactive_paid": [
+          "VN20013",
+          "VN20029",
+          "VN20041",
+          "VN20072",
+          "VN20086",
+          "VN20124",
+          "VN20154",
+          "VN20190",
+          "VN20191",
+          "VN20322",
+          "VN20331",
+          "VN20346",
+          "VN20352"
+        ],
+        "inactive_spend_usd": 86234.23
+      }
+    },
+    {
+      "name": "hidden_placeholder_tax_ids",
+      "sample": false,
+      "rows": {
+        "vendors": [
+          "VN20001",
+          "VN20007",
+          "VN20026",
+          "VN20043",
+          "VN20070",
+          "VN20100",
+          "VN20058"
+        ],
+        "spend": [
+          "SI-300001"
+        ]
+      },
+      "expected": {
+        "duplicate_groups": [
+          [
+            "VN20026",
+            "VN20058"
+          ]
+        ],
+        "inactive_paid": [],
+        "inactive_spend_usd": 0
+      }
+    },
+    {
+      "name": "hidden_name_and_zip",
+      "sample": false,
+      "rows": {
+        "vendors": [
+          "VN20077",
+          "VN20142",
+          "VN20216",
+          "VN20146",
+          "VN20303",
+          "VN20321",
+          "VN20003",
+          "VN20243"
+        ],
+        "spend": [
+          "SI-300001"
+        ]
+      },
+      "expected": {
+        "duplicate_groups": [
+          [
+            "VN20003",
+            "VN20243"
+          ],
+          [
+            "VN20077",
+            "VN20142",
+            "VN20216"
+          ],
+          [
+            "VN20146",
+            "VN20303",
+            "VN20321"
+          ]
+        ],
+        "inactive_paid": [],
+        "inactive_spend_usd": 0
+      }
+    },
+    {
+      "name": "hidden_spend_before_inactive",
+      "sample": false,
+      "rows": {
+        "vendors": [
+          "VN20124",
+          "VN20190",
+          "VN20032",
+          "VN20001"
+        ],
+        "spend": [
+          "SI-300001",
+          "SI-300002",
+          "SI-300007",
+          "SI-300112",
+          "SI-300162",
+          "SI-300003",
+          "SI-300047",
+          "SI-300982"
+        ]
+      },
+      "expected": {
+        "duplicate_groups": [],
+        "inactive_paid": [
+          "VN20124"
+        ],
+        "inactive_spend_usd": 2163.9
+      }
+    }
+  ]
 }
