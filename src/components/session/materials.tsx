@@ -36,8 +36,8 @@ export function DataTable({ preview }: { preview: DataPreview }) {
     <div>
       <p className="mb-2 text-[13px] text-ink-muted">
         <span className="font-mono text-ink">{preview.name}.csv</span>:{" "}
-        {preview.rowCount.toLocaleString()} rows, {preview.columns.length} columns. Showing the
-        first {Math.min(preview.rows.length, preview.rowCount)}.
+        {preview.rowCount.toLocaleString()} rows, {preview.columns.length} columns.
+        {preview.rows.length < preview.rowCount && ` Showing the first ${preview.rows.length}.`}
       </p>
       <div className="overflow-auto rounded-lg border border-rule bg-sheet">
         <table className="border-collapse font-mono text-[12px] leading-tight">

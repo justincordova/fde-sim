@@ -35,9 +35,9 @@ export class ProviderError extends Error {
 
 const LOGIN_STEP: Record<ProviderId, string> = {
   "claude-cli":
-    "Run `docker compose exec -it app fde-sim-login claude` and put the token in .env.local (in dev mode, run `claude` and log in).",
+    "Use Sign in next to Claude Code CLI in Settings, or run `docker compose exec -it app fde-sim-login claude` (in dev mode, run `claude` and log in).",
   "codex-cli":
-    "Run `docker compose exec -it app fde-sim-login codex` (in dev mode, run `codex login`).",
+    "Use Sign in next to Codex CLI in Settings, or run `docker compose exec -it app fde-sim-login codex` (in dev mode, run `codex login`).",
   "anthropic-api": "Check ANTHROPIC_API_KEY in .env.local, then run `docker compose up -d`.",
   "openai-api": "Check OPENAI_API_KEY in .env.local, then run `docker compose up -d`.",
 };

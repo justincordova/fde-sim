@@ -356,9 +356,6 @@ function HiddenTestsResult({ grade }: { grade: Grade }) {
     return <p className="text-stop">The hidden tests couldn't run. Re-grade to try again.</p>;
   return (
     <div className="grid gap-3 text-[14px]">
-      <p className="font-mono text-[20px] tabular-nums">
-        {h.passed} of {h.total} hidden tests
-      </p>
       {h.error && <p className="text-stop">{h.error}</p>}
       <ul className="grid gap-1">
         {h.cases.map((c, i) => (

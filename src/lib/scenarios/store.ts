@@ -298,7 +298,8 @@ export interface DataPreview {
   rows: string[][];
 }
 
-export const PREVIEW_ROWS = 50;
+/** Enough to show every row of a typical extract, as the real assessment lets you scroll the file. */
+export const PREVIEW_ROWS = 2000;
 
 export async function dataPreviews(id: string): Promise<DataPreview[]> {
   return (await readDataFiles(id)).map(({ name, content }) => {

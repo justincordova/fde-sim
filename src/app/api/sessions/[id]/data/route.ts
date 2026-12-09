@@ -4,7 +4,7 @@ import { loadSession, withSessionLock } from "@/lib/sessions/store";
 
 export const dynamic = "force-dynamic";
 
-/** First 50 rows, row count and columns of each file. No search, sort or filter. */
+/** Rows (up to PREVIEW_ROWS), row count and columns of each file. No search, sort or filter. */
 export const GET = jsonRoute<{ params: Promise<{ id: string }> }>(async (_request, { params }) => {
   const { id } = await params;
   const session = await withSessionLock(id, () => loadSession(id));
