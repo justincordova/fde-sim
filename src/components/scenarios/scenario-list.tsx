@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Timer } from "lucide-react";
+import { ArrowRight, LayoutGrid, List, Timer } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,6 +12,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { Status } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/utils/api-client";
+import { cn } from "@/utils/cn";
 import { GenerateScenario } from "./generate-scenario";
 
 interface ScenarioItem {
@@ -44,6 +46,51 @@ interface ListResponse {
 }
 
 const POLL_MS = 2000;
+const VIEW_KEY = "fde-sim:scenario-view";
+
+type View = "grid" | "list";
+
+/** Cards slide to their new place; sizes snap, so text never stretches mid-move. */
+const LAYOUT_SPRING = { type: "spring", duration: 0.38, bounce: 0 } as const;
+
+function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  const options = [
+    { id: "grid" as const, label: "Grid view", Icon: LayoutGrid },
+    { id: "list" as const, label: "List view", Icon: List },
+  ];
+  return (
+    <fieldset className="m-0 flex h-9 min-w-0 items-center rounded-lg border border-rule bg-sheet p-0.5">
+      <legend className="sr-only">Scenario layout</legend>
+      {options.map(({ id, label, Icon }) => {
+        const active = view === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            aria-label={label}
+            title={label}
+            onClick={() => onChange(id)}
+            className={cn(
+              "relative flex h-full w-8 items-center justify-center rounded-md transition-[color,transform] duration-150 active:scale-[0.94]",
+              active ? "text-ink" : "text-ink-faint hover:text-ink"
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId="scenario-view"
+                aria-hidden="true"
+                className="absolute inset-0 rounded-md bg-ink/[0.07]"
+                transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
+              />
+            )}
+            <Icon className="relative size-4" strokeWidth={1.8} />
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
 
 function describeStatus(item: ScenarioItem, validating: boolean): { status: Status; text: string } {
   if (item.status.generating) return { status: "pending", text: "Being generated…" };
@@ -63,9 +110,13 @@ function ScenarioRow({
   validating,
   onRevalidate,
   onVerify,
+  view,
+  animateLayout,
 }: {
   item: ScenarioItem;
   index: number;
+  view: View;
+  animateLayout: boolean;
   validating: boolean;
   onRevalidate: () => Promise<void>;
   onVerify: () => Promise<void>;
@@ -95,35 +146,24 @@ function ScenarioRow({
           : "neutral";
   const busyStatus = validating || item.status.generating;
 
-  return (
-    <li
-      className="group relative flex animate-rise-in flex-col rounded-xl border border-rule bg-sheet p-5 transition-[border-color,box-shadow] duration-200 hover:border-rule-strong hover:shadow-card"
-      // One entrance for the grid: cards settle in quick succession, only on first load.
-      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
-    >
-      <div className="flex flex-wrap items-center gap-1.5">
-        {item.difficulty && (
-          <Pill tone={DIFFICULTY_TONE[item.difficulty]}>
-            <span className="capitalize">{item.difficulty}</span>
-          </Pill>
-        )}
-        {item.domain && <Pill>{item.domain}</Pill>}
-        {item.status.local && <Pill>Local</Pill>}
-        <span className="flex-1" />
-        <Pill tone={tone} dot live={busyStatus}>
-          {busyStatus ? <Shimmer className="text-[11.5px]">{text}</Shimmer> : text}
+  const pills = (
+    <>
+      {item.difficulty && (
+        <Pill tone={DIFFICULTY_TONE[item.difficulty]}>
+          <span className="capitalize">{item.difficulty}</span>
         </Pill>
-      </div>
-
-      <h3 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
-        {item.title}
-      </h3>
-      {item.summary && (
-        <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
-          {item.summary}
-        </p>
       )}
-
+      {item.domain && <Pill>{item.domain}</Pill>}
+      {item.status.local && <Pill>Local</Pill>}
+    </>
+  );
+  const statusPill = (
+    <Pill tone={tone} dot live={busyStatus}>
+      {busyStatus ? <Shimmer className="text-[11.5px]">{text}</Shimmer> : text}
+    </Pill>
+  );
+  const notices = (
+    <>
       {errors.length > 0 && !validating && (
         <details className="disclosure mt-4 rounded-lg bg-stop-soft px-3.5 py-2.5 text-[13px] text-stop">
           <summary className="font-medium">
@@ -146,63 +186,117 @@ function ScenarioRow({
           <code className="font-mono">git checkout scenarios/{item.id}</code>.
         </p>
       )}
-
-      <div className="flex-1" />
-      <div className="mt-5 flex items-center gap-3 border-t border-rule pt-4">
-        {item.persona ? (
-          <span className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Avatar name={item.persona.name} size={30} />
-            <span className="min-w-0 text-[12.5px] leading-tight">
-              <span className="block truncate font-medium text-ink">{item.persona.name}</span>
-              <span className="block truncate text-ink-faint">
-                {item.persona.title}, {item.persona.company}
-              </span>
-            </span>
-          </span>
-        ) : (
-          <span className="flex-1" />
-        )}
-        {item.timers && (
-          <span
-            className="flex items-center gap-1 font-mono text-[12px] text-ink-faint tabular-nums"
-            title="Default timers: Part 1 + Part 2"
-          >
-            <Timer className="size-3.5" strokeWidth={1.8} />
-            {item.timers.part1Minutes}+{item.timers.part2Minutes}m
-          </span>
-        )}
-      </div>
-      <div className="mt-4 flex items-center gap-2">
-        <Button
-          variant="quiet"
-          onClick={run("revalidate", onRevalidate)}
-          busy={busy === "revalidate"}
-          disabled={validating || item.status.generating}
-          title="Run validation again"
-          className="px-2.5 text-[13px]"
-        >
-          Re-validate
+    </>
+  );
+  const persona = item.persona && (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <Avatar name={item.persona.name} size={30} />
+      <span className="min-w-0 text-[12.5px] leading-tight">
+        <span className="block truncate font-medium text-ink">{item.persona.name}</span>
+        <span className="block truncate text-ink-faint">
+          {item.persona.title}, {item.persona.company}
+        </span>
+      </span>
+    </span>
+  );
+  const timers = item.timers && (
+    <span
+      className="flex shrink-0 items-center gap-1 font-mono text-[12px] text-ink-faint tabular-nums"
+      title="Default timers: Part 1 + Part 2"
+    >
+      <Timer className="size-3.5" strokeWidth={1.8} />
+      {item.timers.part1Minutes}+{item.timers.part2Minutes}m
+    </span>
+  );
+  const actions = (
+    <>
+      <Button
+        variant="quiet"
+        onClick={run("revalidate", onRevalidate)}
+        busy={busy === "revalidate"}
+        disabled={validating || item.status.generating}
+        title="Run validation again"
+        className="px-2.5 text-[13px]"
+      >
+        Re-validate
+      </Button>
+      {view === "grid" && <span className="flex-1" />}
+      {canVerify && (
+        <Button busy={busy === "verify"} onClick={run("verify", onVerify)}>
+          Mark verified
         </Button>
-        <span className="flex-1" />
-        {canVerify && (
-          <Button busy={busy === "verify"} onClick={run("verify", onVerify)}>
-            Mark verified
-          </Button>
-        )}
-        {item.status.playable && !validating && (
-          <Link
-            href={`/scenarios/${item.id}`}
-            className={buttonClass("primary", "group/start pr-3")}
-          >
-            Start
-            <ArrowRight
-              className="size-3.5 transition-transform duration-200 group-hover/start:translate-x-0.5"
-              strokeWidth={2.2}
-            />
-          </Link>
-        )}
-      </div>
-    </li>
+      )}
+      {item.status.playable && !validating && (
+        <Link href={`/scenarios/${item.id}`} className={buttonClass("primary", "group/start pr-3")}>
+          Start
+          <ArrowRight
+            className="size-3.5 transition-transform duration-200 group-hover/start:translate-x-0.5"
+            strokeWidth={2.2}
+          />
+        </Link>
+      )}
+    </>
+  );
+
+  return (
+    <motion.li
+      layout={animateLayout ? "position" : false}
+      transition={LAYOUT_SPRING}
+      className={cn(
+        "group relative flex min-w-0 animate-rise-in flex-col rounded-xl border border-rule bg-sheet transition-[border-color,box-shadow] duration-200 hover:border-rule-strong hover:shadow-card",
+        view === "grid" ? "p-5" : "px-5 py-4"
+      )}
+      // One entrance for the grid: cards settle in quick succession, only on first load.
+      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+    >
+      {view === "grid" ? (
+        <div key="grid" className="flex flex-1 animate-fade-in flex-col">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {pills}
+            <span className="flex-1" />
+            {statusPill}
+          </div>
+          <h3 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+            {item.title}
+          </h3>
+          {item.summary && (
+            <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
+              {item.summary}
+            </p>
+          )}
+          {notices}
+          <div className="flex-1" />
+          <div className="mt-5 flex items-center gap-3 border-t border-rule pt-4">
+            <span className="min-w-0 flex-1">{persona}</span>
+            {timers}
+          </div>
+          <div className="mt-4 flex items-center gap-2">{actions}</div>
+        </div>
+      ) : (
+        <div key="list" className="min-w-0 animate-fade-in">
+          <div className="flex items-center gap-5">
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-[15.5px] leading-snug font-semibold tracking-[-0.015em]">
+                {item.title}
+              </h3>
+              <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+                <span className="flex shrink-0 items-center gap-1.5">{pills}</span>
+                {item.summary && (
+                  <p className="ml-1.5 min-w-0 truncate text-[13.5px] text-ink-muted">
+                    {item.summary}
+                  </p>
+                )}
+              </div>
+            </div>
+            <span className="hidden w-[220px] shrink-0 lg:block">{persona}</span>
+            <span className="hidden md:block">{timers}</span>
+            <span className="shrink-0">{statusPill}</span>
+            <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          </div>
+          {notices}
+        </div>
+      )}
+    </motion.li>
   );
 }
 
@@ -245,6 +339,19 @@ export function ScenarioList() {
   const [data, setData] = useState<ListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [view, setView] = useState<View>("grid");
+  // Restoring the saved view on load shouldn't animate; only the user's own switches do.
+  const [animateLayout, setAnimateLayout] = useState(false);
+
+  useEffect(() => {
+    if (localStorage.getItem(VIEW_KEY) === "list") setView("list");
+  }, []);
+
+  const changeView = (next: View) => {
+    setAnimateLayout(true);
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -296,9 +403,12 @@ export function ScenarioList() {
             {data ? `${ready} of ${count} ready to play` : "Checking scenarios…"}
           </p>
         </div>
-        <Button onClick={() => setGenerateOpen((o) => !o)} aria-expanded={generateOpen}>
-          Generate a scenario
-        </Button>
+        <div className="flex items-center gap-2">
+          <ViewToggle view={view} onChange={changeView} />
+          <Button onClick={() => setGenerateOpen((o) => !o)} aria-expanded={generateOpen}>
+            Generate a scenario
+          </Button>
+        </div>
       </div>
       {error && (
         <div
@@ -333,12 +443,14 @@ export function ScenarioList() {
         </div>
       )}
       {data && data.scenarios.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className={cn("grid", view === "grid" ? "gap-4 md:grid-cols-2" : "gap-2.5")}>
           {data.scenarios.map((item, index) => (
             <ScenarioRow
               key={item.id}
               item={item}
               index={index}
+              view={view}
+              animateLayout={animateLayout}
               validating={validating.has(item.id)}
               onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
               onVerify={() =>
@@ -350,7 +462,11 @@ export function ScenarioList() {
               }
             />
           ))}
-          <li>
+          <motion.li
+            layout={animateLayout ? "position" : false}
+            transition={LAYOUT_SPRING}
+            className="min-w-0"
+          >
             <button
               type="button"
               onClick={() => {
@@ -359,15 +475,27 @@ export function ScenarioList() {
                   .getElementById("scenarios-heading")
                   ?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="flex h-full min-h-[200px] w-full flex-col justify-end rounded-xl border border-dashed border-rule-strong p-5 text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet"
+              className={cn(
+                "flex w-full rounded-xl border border-dashed border-rule-strong text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet",
+                view === "grid"
+                  ? "h-full min-h-[200px] flex-col justify-end p-5"
+                  : "items-baseline gap-3 px-5 py-3.5"
+              )}
             >
-              <span className="text-[15px] font-semibold tracking-[-0.015em]">New scenario</span>
-              <span className="mt-1 max-w-[42ch] text-[13px] leading-relaxed text-ink-muted">
+              <span className="shrink-0 text-[15px] font-semibold tracking-[-0.015em]">
+                New scenario
+              </span>
+              <span
+                className={cn(
+                  "text-[13px] leading-relaxed text-ink-muted",
+                  view === "grid" ? "mt-1 max-w-[42ch]" : "truncate"
+                )}
+              >
                 Describe an area or a situation and an AI writes one. Docker checks it before you
                 can play it.
               </span>
             </button>
-          </li>
+          </motion.li>
         </ul>
       )}
     </section>
