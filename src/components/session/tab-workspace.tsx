@@ -13,8 +13,6 @@ export interface WorkspaceTab {
   render: () => ReactNode;
 }
 
-const SPLIT_KEY = "fde-sim:split";
-
 function readJson(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
@@ -32,18 +30,22 @@ export function TabWorkspace({
   tabs,
   storageKey,
   defaultOpen,
+  defaultSplit = SPLIT_DEFAULT,
   onOpenChange,
 }: {
   tabs: WorkspaceTab[];
   /** Where the open tabs are remembered, per session and part. */
   storageKey: string;
   defaultOpen: string[];
+  /** Where the divider starts, in percent of the width for the left pane. */
+  defaultSplit?: number;
   onOpenChange?: (open: string[]) => void;
 }) {
   const ids = tabs.map((t) => t.id);
   const [open, setOpen] = useState<string[]>(defaultOpen);
   const [mounted, setMounted] = useState<Set<string>>(() => new Set(defaultOpen));
-  const [split, setSplit] = useState(SPLIT_DEFAULT);
+  const [split, setSplit] = useState(defaultSplit);
+  const splitKey = `${storageKey}:split`;
   const [dragging, setDragging] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const idsKey = ids.join(",");
@@ -55,7 +57,7 @@ export function TabWorkspace({
       setOpen(saved);
       setMounted((m) => new Set([...m, ...saved]));
     }
-    const savedSplit = readJson(SPLIT_KEY);
+    const savedSplit = readJson(`${storageKey}:split`);
     if (typeof savedSplit === "number") setSplit(clampSplit(savedSplit));
   }, [storageKey, idsKey]);
 
@@ -108,7 +110,7 @@ export function TabWorkspace({
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onUp);
       setDragging(false);
-      localStorage.setItem(SPLIT_KEY, JSON.stringify(last));
+      localStorage.setItem(splitKey, JSON.stringify(last));
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
@@ -116,8 +118,8 @@ export function TabWorkspace({
   };
 
   const resetSplit = () => {
-    setSplit(SPLIT_DEFAULT);
-    localStorage.setItem(SPLIT_KEY, JSON.stringify(SPLIT_DEFAULT));
+    setSplit(defaultSplit);
+    localStorage.setItem(splitKey, JSON.stringify(defaultSplit));
   };
 
   const onDividerKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -125,12 +127,12 @@ export function TabWorkspace({
     let next: number | null = null;
     if (e.key === "ArrowLeft") next = split - step;
     else if (e.key === "ArrowRight") next = split + step;
-    else if (e.key === "Home") next = SPLIT_DEFAULT;
+    else if (e.key === "Home") next = defaultSplit;
     if (next === null) return;
     e.preventDefault();
     const clamped = clampSplit(next);
     setSplit(clamped);
-    localStorage.setItem(SPLIT_KEY, JSON.stringify(clamped));
+    localStorage.setItem(splitKey, JSON.stringify(clamped));
   };
 
   const [left, right] = open;

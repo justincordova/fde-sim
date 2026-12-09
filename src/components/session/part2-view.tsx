@@ -320,7 +320,9 @@ export function Part2View({
         <div className="flex h-full min-h-0 flex-col">
           <div className="flex h-14 shrink-0 items-center gap-3 border-b border-rule px-4">
             {runButton}
-            <LintLine lint={run?.lint ?? lint} />
+            <span className="text-[12.5px] text-ink-faint">
+              Runs tests/sample.json against server.py
+            </span>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {runError && (
@@ -366,6 +368,7 @@ export function Part2View({
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part2`}
         defaultOpen={["files", "coach"]}
+        defaultSplit={60}
       />
     </div>
   );

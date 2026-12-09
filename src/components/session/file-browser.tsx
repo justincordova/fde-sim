@@ -33,7 +33,7 @@ export function FileBrowser({
     <div className="flex h-full min-h-0">
       <nav
         aria-label={label}
-        className="flex w-[200px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-rule bg-sheet-2/40 p-2"
+        className="flex w-[188px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-rule bg-sheet-2/40 p-2"
       >
         {files.map((file) => {
           const Icon = ICONS[file.kind];
