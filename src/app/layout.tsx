@@ -25,6 +25,9 @@ export const metadata: Metadata = {
     template: "%s | fde sim",
   },
   description: "Local practice simulator for AI-assisted Forward Deployed Engineer interviews.",
+  // The app has its own dark theme. This tells Dark Reader to leave the page alone, so it
+  // doesn't rewrite the HTML before React hydrates (which causes hydration mismatches).
+  other: { "darkreader-lock": "true" },
 };
 
 export default function RootLayout({
