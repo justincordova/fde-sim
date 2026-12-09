@@ -14,7 +14,7 @@ export function OutputRequirements({ scenario }: { scenario: PublicScenario }) {
   return (
     <details
       open
-      className="disclosure rounded-md border border-rule bg-sheet px-4 py-3 text-[13px]"
+      className="disclosure rounded-xl border border-rule bg-sheet px-4 py-3 text-[13px] shadow-card"
     >
       <summary className="text-[14px] font-semibold">Output requirements</summary>
       <div className="mt-2 grid gap-2 leading-relaxed">

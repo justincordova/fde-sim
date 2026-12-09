@@ -75,7 +75,7 @@ function CoachMessage({
           ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: parts are a fixed split of immutable text
             <div key={i} className="overflow-hidden rounded-md border border-rule">
-              <pre className="max-h-80 overflow-auto bg-ink px-3 py-2 font-mono text-[12.5px] leading-snug text-paper">
+              <pre className="max-h-80 overflow-auto bg-code px-3 py-2 font-mono text-[12.5px] leading-snug text-code-ink">
                 {part.code}
               </pre>
               {canInsert && (

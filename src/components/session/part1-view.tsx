@@ -59,13 +59,13 @@ export function Part1View({
   const current = visible.find((t) => t.id === tab) ? tab : (visible[0]?.id ?? null);
 
   return (
-    <div className="mx-auto grid h-[calc(100vh-56px-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-6 px-6 pt-5 pb-4">
+    <div className="mx-auto grid h-[calc(100vh-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,44fr)_minmax(0,56fr)] gap-6 px-6 pt-5 pb-4">
       <Materials sessionId={session.id} scenario={session.scenario} />
 
       <section aria-label="Your work" className="flex min-h-0 flex-col">
         <div
           key={session.step}
-          className="mb-4 animate-rise-in rounded-md border-l-[3px] border-ledger bg-sheet px-4 py-3"
+          className="relative mb-4 animate-rise-in overflow-hidden rounded-xl border border-rule bg-sheet py-3 pr-4 pl-5 shadow-card before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-ledger"
         >
           <p className="text-[12px] text-ink-faint">
             Step {session.step} of 5: {STEP_LABELS[session.step - 1]}
@@ -84,9 +84,9 @@ export function Part1View({
             items={visible.map((t) => ({ id: t.id, label: t.label }))}
             value={current}
             onChange={setTab}
-            className="flex-1"
+            className="flex-1 rounded-xl border border-rule bg-sheet shadow-card [&>[role=tablist]]:px-3"
           >
-            <div className="h-full pt-4">
+            <div className="h-full px-4 pt-4 pb-4">
               {current === "client" && <ClientChat session={session} send={sendClient} />}
               {current === "assistant" && <AssistantChat session={session} ask={askAssistant} />}
               {current === "plan" && (

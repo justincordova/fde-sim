@@ -4,6 +4,7 @@ import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import * as monaco from "monaco-editor/editor/editor.api";
 import "monaco-editor/languages/definitions/python/register";
 import { useEffect, useRef } from "react";
+import { useResolvedTheme } from "@/components/shell/theme";
 
 // Monaco is bundled locally; it never loads from a CDN.
 if (typeof window !== "undefined") {
@@ -49,6 +50,39 @@ if (typeof window !== "undefined") {
       focusBorder: "#00000000",
     },
   });
+  monaco.editor.defineTheme("fde-paper-dark", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "6f7b89", fontStyle: "italic" },
+      { token: "string", foreground: "62d39a" },
+      { token: "number", foreground: "f0a94b" },
+      { token: "keyword", foreground: "e6ebf1", fontStyle: "bold" },
+    ],
+    colors: {
+      "editor.background": "#111821",
+      "editor.foreground": "#e6ebf1",
+      "editorLineNumber.foreground": "#3a4757",
+      "editorLineNumber.activeForeground": "#9ba6b3",
+      "editor.lineHighlightBackground": "#17202b",
+      "editor.lineHighlightBorder": "#00000000",
+      "editor.selectionBackground": "#3fbf7f33",
+      "editor.inactiveSelectionBackground": "#3fbf7f1f",
+      "editorCursor.foreground": "#3fbf7f",
+      "editorIndentGuide.background1": "#1f2935",
+      "editorIndentGuide.activeBackground1": "#2c3846",
+      "editorBracketMatch.background": "#3fbf7f22",
+      "editorBracketMatch.border": "#00000000",
+      "scrollbar.shadow": "#00000000",
+      "scrollbarSlider.background": "#2c384688",
+      "scrollbarSlider.hoverBackground": "#3a4757aa",
+      "scrollbarSlider.activeBackground": "#6f7b89aa",
+      "editorWidget.background": "#17202b",
+      "editorWidget.border": "#2c3846",
+      "editorSuggestWidget.selectedBackground": "#3fbf7f22",
+      focusBorder: "#00000000",
+    },
+  });
 }
 
 export interface EditorHandle {
@@ -71,6 +105,7 @@ export function CodeEditor({
   onPaste: (length: number) => void;
   onReady: (handle: EditorHandle) => void;
 }) {
+  const theme = useResolvedTheme();
   const runRef = useRef(onRun);
   const pasteRef = useRef(onPaste);
   useEffect(() => {
@@ -106,7 +141,7 @@ export function CodeEditor({
       value={value}
       onChange={(v) => onChange(v ?? "")}
       onMount={mount}
-      theme="fde-paper"
+      theme={theme === "dark" ? "fde-paper-dark" : "fde-paper"}
       loading={<div />}
       options={{
         readOnly,

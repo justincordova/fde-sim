@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import type { PublicSession } from "@/lib/sessions/view";
 import { cn } from "@/utils/cn";
 import { Countdown } from "./countdown";
@@ -94,7 +94,10 @@ function StepStrip({
 }) {
   const exam = session.mode === "exam";
   return (
-    <ol className="flex items-center gap-0.5" aria-label="Part 1 steps">
+    <ol
+      className="flex items-center gap-0.5 rounded-lg border border-rule bg-sheet-2/70 p-0.5"
+      aria-label="Part 1 steps"
+    >
       {STEP_LABELS.map((label, i) => {
         const step = i + 1;
         const current = step === session.step;
@@ -108,9 +111,9 @@ function StepStrip({
               aria-current={current ? "step" : undefined}
               onClick={() => void onStep(step)}
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] transition-[background-color,color] duration-150",
-                current && "bg-ink text-paper",
-                !current && reachable && "text-ink hover:bg-ink/[0.06]",
+                "flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] transition-[background-color,color,box-shadow] duration-150",
+                current && "bg-sheet font-medium text-ink shadow-card ring-1 ring-rule",
+                !current && reachable && "text-ink hover:bg-sheet/70",
                 !current && !reachable && (done ? "text-ink-muted" : "text-ink-faint")
               )}
             >
@@ -168,11 +171,13 @@ export function SessionHeader({
     <div className="relative border-b border-rule bg-sheet">
       <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] text-ink-faint">
-            <Link href="/" className="transition-colors hover:text-ink">
-              Practice
-            </Link>{" "}
-            / {s.mode === "exam" ? "Exam" : "Practice"} session
+          <p className="flex items-center gap-2 truncate text-[12px] text-ink-faint">
+            <Pill
+              tone={s.mode === "exam" ? "flag" : "neutral"}
+              className="h-[18px] px-1.5 text-[10.5px]"
+            >
+              {s.mode === "exam" ? "Exam" : "Practice"}
+            </Pill>
           </p>
           <h1
             className="truncate text-[17px] font-semibold tracking-[-0.01em]"
@@ -183,15 +188,17 @@ export function SessionHeader({
         </div>
         {s.state === "part1" && !s.pausedAt && <StepStrip session={s} onStep={step} />}
         {part && (
-          <Countdown
-            label={part}
-            deadline={deadline}
-            serverNow={serverNow}
-            frozenAt={s.pausedAt}
-            limitMs={s.timers.enabled ? limitMinutes * 60_000 : null}
-            held={s.ignoreAiWait && aiInFlight}
-            rule
-          />
+          <span className="flex h-10 items-center rounded-lg border border-rule bg-sheet-2/50 px-3">
+            <Countdown
+              label={part}
+              deadline={deadline}
+              serverNow={serverNow}
+              frozenAt={s.pausedAt}
+              limitMs={s.timers.enabled ? limitMinutes * 60_000 : null}
+              held={s.ignoreAiWait && aiInFlight}
+              rule
+            />
+          </span>
         )}
         <div className="flex items-center gap-2">
           {nextStep && (

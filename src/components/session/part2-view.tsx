@@ -134,7 +134,7 @@ export function Part2View({
   ];
 
   return (
-    <div className="mx-auto grid h-[calc(100vh-56px-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-6 px-6 pt-5 pb-4">
+    <div className="mx-auto grid h-[calc(100vh-65px)] max-w-[1600px] animate-fade-in grid-cols-[minmax(0,58fr)_minmax(0,42fr)] gap-6 px-6 pt-5 pb-4">
       <section aria-label="Code" className="flex min-h-0 flex-col">
         <div className="mb-2 flex items-center justify-between">
           <p className="flex items-baseline gap-3">
@@ -154,15 +154,15 @@ export function Part2View({
           >
             Run
             <span className="flex gap-0.5" aria-hidden="true">
-              <Kbd className="border-white/20 bg-white/15 text-white/85">{mod}</Kbd>
-              <Kbd className="border-white/20 bg-white/15 text-white/85">↵</Kbd>
+              <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">{mod}</Kbd>
+              <Kbd className="border-on-accent/20 bg-on-accent/15 text-on-accent/85">↵</Kbd>
             </span>
           </Button>
         </div>
         {main.message && (
           <p className="mb-2 animate-fade-in text-[13px] text-flag">{main.message}</p>
         )}
-        <div className="min-h-0 flex-[3] overflow-hidden rounded-md border border-rule-strong bg-sheet transition-[border-color,box-shadow] duration-150 focus-within:border-ledger focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-ledger)_16%,transparent)]">
+        <div className="min-h-0 flex-[3] overflow-hidden rounded-xl border border-rule bg-sheet shadow-card transition-[border-color,box-shadow] duration-150 focus-within:border-ledger focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ledger)_16%,transparent)]">
           <CodeEditor
             value={main.text}
             readOnly={!editable}
@@ -179,7 +179,7 @@ export function Part2View({
             }}
           />
         </div>
-        <div className="mt-3 min-h-0 flex-[2] overflow-auto rounded-md border border-rule bg-sheet">
+        <div className="mt-3 min-h-0 flex-[2] overflow-auto rounded-xl border border-rule bg-sheet shadow-card">
           {runError && (
             <p
               role="alert"
@@ -194,8 +194,14 @@ export function Part2View({
 
       <section aria-label="Tools" className="flex min-h-0 flex-col gap-3">
         <OutputRequirements scenario={session.scenario} />
-        <Tabs label="Tools" items={tabs} value={tab} onChange={setTab} className="flex-1">
-          <div className="h-full pt-3">
+        <Tabs
+          label="Tools"
+          items={tabs}
+          value={tab}
+          onChange={setTab}
+          className="flex-1 rounded-xl border border-rule bg-sheet shadow-card [&>[role=tablist]]:px-3"
+        >
+          <div className="h-full px-4 pt-3 pb-4">
             {tab === "coach" && (
               <CoachChat
                 session={session}

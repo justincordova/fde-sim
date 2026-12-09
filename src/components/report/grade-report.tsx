@@ -1,7 +1,9 @@
 "use client";
 
+import { Bot, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/ui/pill";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -32,12 +34,84 @@ function scoreTone(score: number | null) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-12">
-      <h2 className="border-b border-rule pb-2 text-[17px] font-semibold tracking-tight">
+    <section className="mt-5 rounded-xl border border-rule bg-sheet shadow-card">
+      <h2 className="border-b border-rule px-5 py-3.5 text-[15px] font-semibold tracking-[-0.015em]">
         {title}
       </h2>
-      <div className="mt-4">{children}</div>
+      <div className="px-5 py-4">{children}</div>
     </section>
+  );
+}
+
+const RING = 132;
+const STROKE = 9;
+
+/** The overall score as a ring that fills to score / 5, with the number in the middle. */
+function ScoreRing({
+  value,
+  final,
+  dim,
+  reveal,
+}: {
+  value: number | null;
+  final: number | null;
+  dim: boolean;
+  reveal: boolean;
+}) {
+  const r = (RING - STROKE) / 2;
+  const fraction = value === null ? 0 : Math.min(1, Math.max(0, value / 5));
+  const tone =
+    final === null
+      ? "var(--rule-strong)"
+      : final >= 3.5
+        ? "var(--ledger)"
+        : final >= 2.5
+          ? "var(--flag)"
+          : "var(--stop)";
+  return (
+    <div
+      className={cn(
+        "relative shrink-0 transition-opacity duration-300",
+        dim && "opacity-40",
+        reveal && "animate-rise-in"
+      )}
+      style={{ width: RING, height: RING }}
+    >
+      <svg width={RING} height={RING} className="-rotate-90" aria-hidden="true">
+        <circle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={r}
+          fill="none"
+          stroke="var(--rule)"
+          strokeWidth={STROKE}
+        />
+        <circle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={r}
+          fill="none"
+          stroke={tone}
+          strokeWidth={STROKE}
+          strokeLinecap="round"
+          pathLength={100}
+          strokeDasharray="100"
+          strokeDashoffset={100 - fraction * 100}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span
+          className={cn(
+            "font-mono text-[34px] leading-none font-medium tracking-[-0.04em] tabular-nums",
+            scoreTone(final)
+          )}
+        >
+          {value != null ? value.toFixed(1) : "—"}
+        </span>
+        <span className="mt-1 font-mono text-[11px] text-ink-faint">out of 5</span>
+      </div>
+      {final !== null && <span className="sr-only">Overall score {final.toFixed(1)} out of 5</span>}
+    </div>
   );
 }
 
@@ -440,7 +514,7 @@ function ReviewedCode({ grade }: { grade: Grade }) {
   return (
     <div className="grid gap-3 text-[14px]">
       <p className="text-ink-muted">{reviewedCode.note}</p>
-      <pre className="max-h-[420px] overflow-auto rounded-md bg-ink px-4 py-3 font-mono text-[12.5px] leading-snug text-paper">
+      <pre className="max-h-[420px] overflow-auto rounded-md bg-code px-4 py-3 font-mono text-[12.5px] leading-snug text-code-ink">
         {reviewedCode.code || "(empty)"}
       </pre>
       {reviewedCode.laterEdits && (
@@ -552,57 +626,67 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-6 border-b border-rule pb-6">
-        <div>
-          <p className="text-[13px] text-ink-faint">Overall</p>
-          <p
-            className={cn(
-              "font-mono text-[44px] leading-none font-medium tracking-[-0.02em] tabular-nums transition-colors duration-300",
-              scoreTone(grade?.overall ?? null),
-              reveal && "animate-rise-in",
-              // A re-grade is running: the old score stays, faded, until the new one lands.
-              grading && "opacity-35"
-            )}
-          >
-            {overall != null ? overall.toFixed(1) : "—"}
-            <span className="text-[20px] text-ink-faint"> / 5</span>
-            {grade?.overall != null && (
-              <span className="sr-only">Overall score {grade.overall.toFixed(1)} out of 5</span>
-            )}
+      <section className="brand-texture flex flex-wrap items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6 shadow-card">
+        <ScoreRing value={overall} final={grade?.overall ?? null} dim={grading} reveal={reveal} />
+        <div className="min-w-[280px] flex-1">
+          <p className="font-mono text-[10.5px] tracking-[0.08em] text-ink-faint uppercase">
+            Overall score
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-[13px] text-ink-muted">
-          {grade && (
-            <span>
-              Graded by <span className="font-mono">{grade.graderModel ?? "no model"}</span>
-            </span>
+          {grade?.summary ? (
+            <p
+              className={cn(
+                "mt-2 max-w-[68ch] text-[15px] leading-relaxed text-pretty",
+                reveal && "animate-fade-in [animation-delay:250ms]",
+                grading && "opacity-50"
+              )}
+            >
+              {grade.summary}
+            </p>
+          ) : (
+            <p className="mt-2 text-[15px] text-ink-muted">
+              {grading
+                ? "Grading in progress."
+                : grade?.status === "incomplete"
+                  ? "Incomplete grade: no overall score."
+                  : "No grade yet."}
+            </p>
           )}
-          {data && data.versions.length > 1 && (
-            <label className="flex items-center gap-1.5">
-              Version
-              <select
-                value={version ?? latest ?? ""}
-                onChange={(e) => setVersion(Number(e.target.value))}
-                className="field px-1.5 py-0.5 font-mono"
-              >
-                {data.versions.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                    {n === latest ? " (latest)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <Button
-            onClick={() => void regrade()}
-            busy={grading}
-            disabled={!data || data.state === "not-finished"}
-          >
-            Re-grade
-          </Button>
+          <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[12.5px] text-ink-muted">
+            {grade && (
+              <Pill>
+                <Bot className="size-3" strokeWidth={2} />
+                <span className="font-mono">{grade.graderModel ?? "no model"}</span>
+              </Pill>
+            )}
+            {data && data.versions.length > 1 && (
+              <label className="flex items-center gap-1.5">
+                Version
+                <select
+                  value={version ?? latest ?? ""}
+                  onChange={(e) => setVersion(Number(e.target.value))}
+                  className="field h-[26px] px-1.5 font-mono text-[12px]"
+                >
+                  {data.versions.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                      {n === latest ? " (latest)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <span className="flex-1" />
+            <Button
+              onClick={() => void regrade()}
+              busy={grading}
+              disabled={!data || data.state === "not-finished"}
+            >
+              {!grading && <RotateCw className="size-3.5" strokeWidth={2} />}
+              Re-grade
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {error && (
         <p role="alert" className="mt-4 text-[14px] text-stop">
@@ -633,19 +717,9 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               </p>
             </div>
           )}
-          {grade.summary && (
-            <p
-              className={cn(
-                "mt-6 max-w-[70ch] text-[15px] leading-relaxed",
-                reveal && "animate-fade-in [animation-delay:150ms]"
-              )}
-            >
-              {grade.summary}
-            </p>
-          )}
           {grade.dimensions && (
             <Section title="Rubric">
-              <ul>
+              <ul className="-my-4">
                 {RUBRIC_DIMENSIONS.map((id, order) => (
                   <DimensionRow
                     key={id}
@@ -691,7 +765,7 @@ function Grading() {
   }, []);
   const seconds = Math.floor((now - startedAt) / 1000);
   return (
-    <div className="mt-6 animate-fade-in" aria-busy="true">
+    <div className="mt-5 animate-fade-in" aria-busy="true">
       <p className="flex items-baseline gap-3">
         <Shimmer className="text-[15px]">The grader is reviewing your session…</Shimmer>
         <span className="font-mono text-[12px] text-ink-faint tabular-nums">
@@ -709,9 +783,9 @@ function Grading() {
 
 function RubricSkeleton() {
   return (
-    <div className="mt-10">
-      <Skeleton className="h-5 w-20" />
-      <ul className="mt-4">
+    <div className="mt-5 rounded-xl border border-rule bg-sheet px-5 py-4">
+      <Skeleton className="h-4 w-20" />
+      <ul className="mt-3">
         {RUBRIC_DIMENSIONS.map((id) => (
           <li key={id} className="border-b border-rule py-4 last:border-b-0">
             <div className="flex items-center gap-4">
@@ -734,14 +808,14 @@ function ReportSkeleton() {
       <span className="sr-only" role="status">
         Loading the report
       </span>
-      <div className="flex items-end justify-between border-b border-rule pb-6">
-        <div>
-          <Skeleton className="h-3 w-14" />
-          <Skeleton className="mt-2 h-11 w-36" />
+      <div className="flex items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6">
+        <Skeleton className="size-[132px] rounded-full" />
+        <div className="flex-1">
+          <Skeleton className="h-3 w-24" />
+          <SkeletonText lines={3} className="mt-3 max-w-[68ch]" />
+          <Skeleton className="mt-4 h-7 w-48" />
         </div>
-        <Skeleton className="h-8 w-56" />
       </div>
-      <SkeletonText lines={3} className="mt-6 max-w-[70ch]" />
       <RubricSkeleton />
     </div>
   );

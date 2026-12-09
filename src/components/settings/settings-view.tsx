@@ -46,7 +46,7 @@ export function SettingsView() {
   }, [runCheck, loadConfig]);
 
   return (
-    <div className="mt-12 grid gap-16">
+    <div className="mt-8 grid gap-6">
       <SetupCheck report={report} error={reportError} checking={checking} onRecheck={runCheck} />
       <RoleModels
         response={config}

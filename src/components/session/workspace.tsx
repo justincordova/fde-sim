@@ -1,10 +1,12 @@
 "use client";
 
+import { Check, ChevronLeft, Code2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { GradeReport } from "@/components/report/grade-report";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import type { PublicSession } from "@/lib/sessions/view";
@@ -16,12 +18,12 @@ import { useSession } from "./use-session";
 
 function ReadOnlyText({ title, text }: { title: string; text: string }) {
   return (
-    <section>
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+    <section className="rounded-xl border border-rule bg-sheet shadow-card">
+      <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
+        <h2 className="text-[13.5px] font-semibold">{title}</h2>
         {text.trim() && <CopyButton text={text} what={`${title} copied`} />}
       </div>
-      <div className="min-h-24 rounded-md border border-rule bg-sheet px-4 py-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap">
+      <div className="min-h-24 px-4 py-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap">
         {text.trim() ? (
           text
         ) : (
@@ -51,25 +53,33 @@ function BetweenParts({
   onStart: () => Promise<void>;
 }) {
   return (
-    <Page width="max-w-[900px]">
-      <h2 className="text-[24px] font-semibold tracking-[-0.015em]">Part 1 is done</h2>
-      <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-ink-muted">
-        Your plan carries into Part 2, where you'll build the tool in Python with a coach. Part 1 is
-        now read-only.
-      </p>
-      <div className="mt-6 flex items-center gap-6">
-        <Button variant="primary" onClick={() => void onStart()}>
-          Start Part 2
-        </Button>
-        {session.part2AutoStartAt && (
-          <Countdown
-            label="Starts by itself in"
-            deadline={session.part2AutoStartAt}
-            serverNow={serverNow}
-          />
-        )}
-      </div>
-      <div className="mt-10 grid gap-6">
+    <Page width="mx-auto max-w-[920px]">
+      <section className="brand-texture flex flex-wrap items-center gap-6 rounded-2xl border border-rule bg-sheet px-7 py-7 shadow-card">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full border border-ledger/30 bg-ledger-soft text-ledger">
+          <Check className="size-6" strokeWidth={2.2} />
+        </span>
+        <div className="min-w-[260px] flex-1">
+          <h2 className="text-[22px] font-semibold tracking-[-0.025em]">Part 1 is done</h2>
+          <p className="mt-1 max-w-[56ch] text-[14.5px] leading-relaxed text-ink-muted">
+            Next you build the tool in Python with a coach. Your plan comes with you; Part 1 is now
+            read-only.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <Button variant="primary" className="h-10 px-5" onClick={() => void onStart()}>
+            <Code2 className="size-4" strokeWidth={2} />
+            Start Part 2
+          </Button>
+          {session.part2AutoStartAt && (
+            <Countdown
+              label="Starts by itself in"
+              deadline={session.part2AutoStartAt}
+              serverNow={serverNow}
+            />
+          )}
+        </div>
+      </section>
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
         <ReadOnlyText title="Your plan" text={session.deliverables.plan.text} />
         <ReadOnlyText title="Your note to the client" text={session.deliverables.note.text} />
       </div>
@@ -80,7 +90,7 @@ function BetweenParts({
 function Paused({ onResume }: { onResume: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   return (
-    <main className="mx-auto flex max-w-[900px] animate-fade-in flex-col items-center px-8 pt-28 text-center">
+    <main className="mx-auto mt-24 flex max-w-[520px] animate-rise-in flex-col items-center rounded-2xl border border-rule bg-sheet px-10 py-10 text-center shadow-card">
       <span aria-hidden="true" className="flex gap-1.5">
         <span className="h-5 w-1.5 rounded-full bg-ink-faint" />
         <span className="h-5 w-1.5 rounded-full bg-ink-faint" />
@@ -110,27 +120,35 @@ function Paused({ onResume }: { onResume: () => Promise<void> }) {
 function Finished({ session }: { session: PublicSession }) {
   const abandoned = session.state === "abandoned";
   return (
-    <main className="mx-auto max-w-[1180px] animate-rise-in px-8 pt-12 pb-24">
-      <p className="text-[13px] text-ink-faint">
-        <Link href="/history" className="transition-colors hover:text-ink">
-          History
-        </Link>
-      </p>
-      <h2 className="mt-1 text-[24px] font-semibold tracking-[-0.015em] text-pretty">
-        {session.scenario.title}
-        {abandoned && (
-          <span className="ml-3 align-middle text-[13px] font-medium text-flag">Abandoned</span>
-        )}
-      </h2>
-      <p className="mt-1 mb-8 text-[14px] text-ink-muted">
-        {session.mode === "exam" ? "Exam" : "Practice"} mode · {session.runs.length} run
-        {session.runs.length === 1 ? "" : "s"}
-        {abandoned &&
-          " · abandoned sessions are still graded, but left out of progress comparisons"}
-      </p>
+    <main className="mx-auto max-w-[1120px] animate-rise-in px-8 pt-8 pb-24">
+      <Link
+        href="/history"
+        className="inline-flex items-center gap-1 text-[13px] text-ink-faint transition-colors hover:text-ink"
+      >
+        <ChevronLeft className="size-3.5" />
+        History
+      </Link>
+      <div className="mt-3 mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-pretty">
+          {session.scenario.title}
+        </h1>
+        <div className="flex flex-wrap gap-1.5">
+          <Pill>{session.mode === "exam" ? "Exam" : "Practice"}</Pill>
+          <Pill>
+            {session.runs.length} run{session.runs.length === 1 ? "" : "s"}
+          </Pill>
+          {abandoned && (
+            <Pill tone="flag" className="cursor-help">
+              <span title="Abandoned sessions are still graded, but left out of progress comparisons">
+                Abandoned
+              </span>
+            </Pill>
+          )}
+        </div>
+      </div>
       <GradeReport sessionId={session.id} />
-      <details className="disclosure mt-12 border-t border-rule pt-6">
-        <summary className="text-[17px] font-semibold tracking-[-0.01em]">Your work</summary>
+      <details className="disclosure mt-5 rounded-xl border border-rule bg-sheet px-5 py-4 shadow-card">
+        <summary className="text-[15px] font-semibold tracking-[-0.015em]">Your work</summary>
         <div className="mt-6 grid gap-6">
           <ReadOnlyText title="Plan" text={session.deliverables.plan.text} />
           <ReadOnlyText title="Note to the client" text={session.deliverables.note.text} />
@@ -140,7 +158,7 @@ function Finished({ session }: { session: PublicSession }) {
               <h2 className="text-[15px] font-semibold">main.py (final editor contents)</h2>
               <CopyButton text={session.deliverables.mainPy.text} what="main.py copied" />
             </div>
-            <pre className="max-h-[640px] overflow-auto rounded-md bg-ink px-4 py-3 font-mono text-[12.5px] leading-snug text-paper">
+            <pre className="max-h-[640px] overflow-auto rounded-md bg-code px-4 py-3 font-mono text-[12.5px] leading-snug text-code-ink">
               {session.deliverables.mainPy.text || "(empty)"}
             </pre>
           </section>

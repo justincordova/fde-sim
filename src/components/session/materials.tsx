@@ -8,7 +8,7 @@ import { api } from "@/utils/api-client";
 
 export function Brief({ scenario }: { scenario: PublicScenario }) {
   return (
-    <article className="rounded-md border border-rule bg-sheet px-7 py-6">
+    <article className="px-3 py-2">
       <header className="border-b border-rule pb-3 text-[13px] text-ink-muted">
         <p>
           <span className="text-ink-faint">From</span> {scenario.persona.name},{" "}
@@ -40,7 +40,7 @@ function DataTable({ preview }: { preview: DataPreview }) {
         {preview.rowCount.toLocaleString()} rows, {preview.columns.length} columns. Showing the
         first {Math.min(preview.rows.length, preview.rowCount)}.
       </p>
-      <div className="max-h-[calc(100vh-260px)] overflow-auto rounded-md border border-rule bg-sheet">
+      <div className="overflow-auto rounded-lg border border-rule bg-sheet">
         <table className="border-collapse font-mono text-[12px] leading-tight">
           <thead className="sticky top-0 bg-paper">
             <tr>
@@ -107,8 +107,14 @@ export function Materials({
 
   return (
     <section aria-label="Materials" className="flex min-h-0 flex-col">
-      <Tabs label="Materials" items={tabs} value={tab} onChange={setTab} className="flex-1">
-        <div className="h-full overflow-auto pt-4 pr-1">
+      <Tabs
+        label="Materials"
+        items={tabs}
+        value={tab}
+        onChange={setTab}
+        className="flex-1 rounded-xl border border-rule bg-sheet shadow-card [&>[role=tablist]]:px-3"
+      >
+        <div className="h-full overflow-auto p-4">
           {tab === "brief" ? (
             <Brief scenario={scenario} />
           ) : error ? (

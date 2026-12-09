@@ -62,7 +62,7 @@ function Answer({ entry, animate }: { entry: PublicAssistantAnswer; animate: boo
               Code that produced this
             </summary>
             <div className="relative mt-1">
-              <pre className="max-h-72 overflow-auto rounded-md bg-ink px-3 py-2 font-mono text-[12.5px] leading-snug text-paper">
+              <pre className="max-h-72 overflow-auto rounded-md bg-code px-3 py-2 font-mono text-[12.5px] leading-snug text-code-ink">
                 {entry.code}
               </pre>
               <CopyButton

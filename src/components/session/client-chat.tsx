@@ -36,6 +36,7 @@ export function ClientChat({
                       : persona.name
                 }
                 late={m.late}
+                avatar={m.role === "client" ? persona.name : undefined}
                 // Your own messages were already shown while sending; only replies arrive.
                 animate={m.role !== "user" && isNew(i)}
               >
@@ -47,7 +48,11 @@ export function ClientChat({
                 <Bubble from="user" who="You" sending>
                   {pending}
                 </Bubble>
-                <Replying who={persona.name} text={`${firstName} is replying…`} />
+                <Replying
+                  who={persona.name}
+                  avatar={persona.name}
+                  text={`${firstName} is replying…`}
+                />
               </>
             )}
           </>

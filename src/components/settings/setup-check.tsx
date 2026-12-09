@@ -21,7 +21,7 @@ const GROUPS: Array<{ id: CheckItem["group"]; title: string; placeholder: string
 
 function Row({ item }: { item: CheckItem }) {
   return (
-    <li className="grid animate-fade-in grid-cols-[20px_200px_1fr] items-start gap-x-4 py-3.5">
+    <li className="grid animate-fade-in grid-cols-[20px_150px_1fr] items-start gap-x-4 py-3.5">
       <StatusMark status={item.status} className="mt-px" />
       <span className="text-[14px] font-medium">{item.label}</span>
       <div className="min-w-0">
@@ -42,7 +42,7 @@ function Row({ item }: { item: CheckItem }) {
 
 function PendingRow({ label }: { label: string }) {
   return (
-    <li className="grid grid-cols-[20px_200px_1fr] items-center gap-x-4 py-3.5">
+    <li className="grid grid-cols-[20px_150px_1fr] items-center gap-x-4 py-3.5">
       <StatusMark status="pending" />
       <span className="text-[14px] font-medium text-ink-muted">{label}</span>
       <Skeleton className="h-2.5 w-40" />
@@ -62,9 +62,12 @@ export function SetupCheck({
   onRecheck: () => void;
 }) {
   return (
-    <section aria-labelledby="setup-heading">
-      <div className="flex items-baseline justify-between border-b border-rule-strong pb-3">
-        <h2 id="setup-heading" className="text-[18px] font-semibold">
+    <section
+      aria-labelledby="setup-heading"
+      className="rounded-xl border border-rule bg-sheet shadow-card"
+    >
+      <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
+        <h2 id="setup-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
           Setup check
         </h2>
         <div className="flex items-center gap-4">
@@ -80,17 +83,22 @@ export function SetupCheck({
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-md bg-stop-soft px-4 py-3 text-[14px] text-stop">
+        <p
+          role="alert"
+          className="mx-5 mt-4 rounded-lg bg-stop-soft px-4 py-3 text-[14px] text-stop"
+        >
           The setup check couldn't run: {error}
         </p>
       )}
 
-      <div className="mt-2 grid gap-8 lg:grid-cols-2 lg:gap-12">
+      <div className="grid gap-x-10 px-5 pb-2 lg:grid-cols-2">
         {GROUPS.map((group) => {
           const items = report?.items.filter((i) => i.group === group.id) ?? [];
           return (
             <div key={group.id}>
-              <h3 className="pt-5 pb-1 text-[13px] font-medium text-ink-muted">{group.title}</h3>
+              <h3 className="pt-4 pb-1 font-mono text-[10.5px] tracking-[0.06em] text-ink-faint uppercase">
+                {group.title}
+              </h3>
               <ul className="divide-y divide-rule" aria-busy={checking}>
                 {checking && !report
                   ? group.placeholder.map((label) => <PendingRow key={label} label={label} />)
@@ -101,7 +109,7 @@ export function SetupCheck({
         })}
       </div>
 
-      <p className="mt-6 max-w-[70ch] text-[13px] leading-relaxed text-ink-muted">
+      <p className="border-t border-rule bg-sheet-2/40 px-5 py-3 text-[12.5px] leading-relaxed text-ink-muted">
         After editing <code className="font-mono">.env.local</code>, run{" "}
         <code className="font-mono">docker compose up -d</code>. A plain restart doesn't reload it.
       </p>

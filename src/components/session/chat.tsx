@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Shimmer } from "@/components/ui/shimmer";
 import { cn } from "@/utils/cn";
@@ -113,10 +114,13 @@ export function LateTag() {
 }
 
 /** The reply that's on its way: where it will appear, with a shimmering line in place of text. */
-export function Replying({ who, text }: { who: string; text: string }) {
+export function Replying({ who, text, avatar }: { who: string; text: string; avatar?: string }) {
   return (
     <div className="mb-4 flex animate-fade-in flex-col items-start [animation-delay:120ms]">
-      <span className="mb-1 text-[12px] text-ink-faint">{who}</span>
+      <span className="mb-1.5 flex items-center gap-1.5 text-[12px] text-ink-faint">
+        {avatar && <Avatar name={avatar} size={18} />}
+        {who}
+      </span>
       <Shimmer className="px-0.5 py-1 text-[14px]">{text}</Shimmer>
     </div>
   );
@@ -129,9 +133,12 @@ export function Bubble({
   late,
   animate = false,
   sending = false,
+  avatar,
 }: {
   from: "user" | "other" | "error";
   who: string;
+  /** A name to show initials for, beside the sender label. */
+  avatar?: string;
   children: ReactNode;
   late?: boolean;
   animate?: boolean;
@@ -146,7 +153,8 @@ export function Bubble({
         animate && "animate-rise-in"
       )}
     >
-      <span className="mb-1 text-[12px] text-ink-faint">
+      <span className="mb-1.5 flex items-center gap-1.5 text-[12px] text-ink-faint">
+        {avatar && <Avatar name={avatar} size={18} />}
         {who}
         {late && <LateTag />}
       </span>
