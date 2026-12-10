@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Mark, Wordmark } from "@/components/brand/logo";
 import { useModKey } from "@/components/ui/kbd";
 import { formatClock } from "@/lib/ui/countdown";
+import { DEMO_EVENT, type DemoState } from "@/lib/ui/demo";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import {
@@ -209,6 +210,45 @@ function ResizeHandle({ folded }: { folded: boolean }) {
   );
 }
 
+/** Whether demo mode is on: read once, then kept in step with the Settings switch. */
+function useDemoMode(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    api<DemoState>("/api/setup/demo")
+      .then((s) => setOn(s.enabled))
+      .catch(() => undefined);
+    const onChange = (e: Event) => setOn((e as CustomEvent<boolean>).detail);
+    window.addEventListener(DEMO_EVENT, onChange);
+    return () => window.removeEventListener(DEMO_EVENT, onChange);
+  }, []);
+  return on;
+}
+
+function DemoBadge() {
+  return (
+    <>
+      <Link
+        href="/settings"
+        className="sidebar-label mx-3 mb-3 flex animate-fade-in items-start gap-2 rounded-lg border border-flag/30 bg-flag-soft px-3 py-2 text-[12.5px] text-flag transition-colors hover:border-flag/50"
+      >
+        <span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-flag" />
+        <span className="min-w-0">
+          <span className="font-medium">Demo mode</span>
+          <span className="block text-flag/80">Canned AI replies. Change in Settings.</span>
+        </span>
+      </Link>
+      <Link
+        href="/settings"
+        aria-label="Demo mode is on"
+        title="Demo mode is on: canned AI replies"
+        className="sidebar-rail-only mx-auto mb-3 flex size-8 animate-fade-in items-center justify-center rounded-lg bg-flag-soft font-mono text-[11px] font-medium text-flag"
+      >
+        D
+      </Link>
+    </>
+  );
+}
+
 /**
  * The app shell's navigation. It can be folded to an icon rail (button or ⌘\) and resized by
  * dragging its edge. Inside a live session it starts folded, so the workspace keeps its width.
@@ -217,6 +257,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const folded = useFolded(pathname);
   const mod = useModKey();
+  const demo = useDemoMode();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -295,6 +336,7 @@ export function Sidebar() {
       <div className="sidebar-label">
         <SessionCard pathname={pathname} />
       </div>
+      {demo && <DemoBadge />}
 
       <div className="sidebar-footer flex items-center gap-2 border-t border-rule px-3 py-3">
         <div className="sidebar-label min-w-0 flex-1">

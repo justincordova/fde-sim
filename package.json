@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
+    "dev:demo": "FDE_SIM_DEMO=1 next dev -H 127.0.0.1",
     "dev:executor": "mkdir -p scenarios.local && docker compose --env-file .env.local -f compose.yaml -f compose.dev.yaml up --build executor runner",
     "build": "next build",
     "start": "next start -H 127.0.0.1",

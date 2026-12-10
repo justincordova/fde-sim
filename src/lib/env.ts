@@ -20,6 +20,11 @@ const envSchema = z.object({
   FDE_SIM_LOCAL_SCENARIOS_DIR: optionalString,
   FDE_SIM_UID_SOURCE: optionalString,
   FDE_SIM_RUNTIME_UID: optionalString,
+  /** Forces demo mode on: canned AI replies, no sign-in needed. */
+  FDE_SIM_DEMO: z
+    .string()
+    .optional()
+    .transform((v) => v === "1" || v === "true"),
   ANTHROPIC_API_KEY: optionalString,
   OPENAI_API_KEY: optionalString,
   CLAUDE_CODE_OAUTH_TOKEN: optionalString,

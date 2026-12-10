@@ -11,6 +11,7 @@ import { describeData } from "@/lib/roles/data-context";
 import { contentHash } from "@/lib/scenarios/hash";
 import { loadScenario, scenarioDir, scenarioStatus } from "@/lib/scenarios/store";
 import { renderServerPy } from "@/lib/scenarios/tool";
+import { demoRoleConfig, isDemoMode } from "@/lib/setup/demo-mode";
 import { RUNNER_VERSION } from "../../../shared/runner.ts";
 import {
   applySave,
@@ -116,7 +117,7 @@ export async function startSession(input: StartInput): Promise<Session> {
   const status = await scenarioStatus(input.scenarioId);
   if (!status.playable)
     throw new SessionRuleError("scenario", "This scenario hasn't passed validation yet.");
-  const config = await loadRoleConfig();
+  const config = isDemoMode() ? demoRoleConfig() : await loadRoleConfig();
   if (!config)
     throw new ConfigError("No AI provider is configured yet. Open Settings to set one up.");
 

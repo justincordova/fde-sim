@@ -43,7 +43,8 @@ const LOGIN_STEP: Record<ProviderId, string> = {
 };
 
 function fixItMessage(provider: ProviderId | "fake", kind: ProviderErrorKind, detail: string) {
-  if (provider === "fake") return `fake provider: ${kind}: ${detail}`;
+  if (provider === "fake")
+    return detail.startsWith("Demo mode") ? detail : `fake provider: ${kind}: ${detail}`;
   switch (kind) {
     case "not_installed":
       return `The ${provider === "claude-cli" ? "claude" : "codex"} CLI isn't installed.`;

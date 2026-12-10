@@ -31,6 +31,10 @@ Pick at least one. The Settings page shows what's detected.
 
 After editing `.env.local`, run `docker compose up -d` (a plain `restart` doesn't reload it).
 
+### Try it without signing in
+
+Turn on **Demo mode** at the top of Settings (or set `FDE_SIM_DEMO=1` in `.env.local`, or run `pnpm dev:demo`). The client, assistant, coach and grader then give canned replies, so you can click through every screen with no login or API key. Docker still runs your code, so the sample and hidden tests are real. The grade is marked as a demo, and scenario generation is off.
+
 ## Security model
 
 fde-sim runs AI-written Python, so it's built to stay local and contained:
@@ -47,6 +51,7 @@ pnpm install
 cp .env.example .env.local   # set FDE_SIM_EXECUTOR_SECRET (openssl rand -hex 32)
 pnpm dev:executor            # executor + runner in Docker, published on 127.0.0.1:3100
 pnpm dev                     # Next.js on 127.0.0.1:3000
+pnpm dev:demo                # the same, in demo mode (canned AI replies, no sign-in)
 ```
 
 In dev mode the app uses your host's `claude`/`codex` with your normal user privileges.

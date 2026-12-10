@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RoleConfig } from "@/lib/config/schema";
 import type { SetupReport } from "@/lib/setup/check";
 import { api } from "@/utils/api-client";
+import { DemoMode } from "./demo-mode";
 import { RoleModels } from "./role-models";
 import { SetupCheck } from "./setup-check";
 
@@ -47,6 +48,7 @@ export function SettingsView() {
 
   return (
     <div className="mt-8 grid gap-6">
+      <DemoMode onChanged={runCheck} />
       <SetupCheck report={report} error={reportError} checking={checking} onRecheck={runCheck} />
       <RoleModels
         response={config}

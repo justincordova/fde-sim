@@ -19,6 +19,7 @@ A local practice simulator for AI-assisted Forward Deployed Engineer interviews.
 ```bash
 pnpm dev:executor        # executor + runner in Docker, on 127.0.0.1:3100 (needs FDE_SIM_EXECUTOR_SECRET in .env.local)
 pnpm dev                 # Next.js on 127.0.0.1:3000, using the host's claude/codex
+pnpm dev:demo            # the same with canned AI replies (demo mode), no sign-in needed
 docker compose up --build  # the full stack, as users run it
 
 pnpm test                # unit tests (Vitest, project "unit")
@@ -49,6 +50,7 @@ The pre-commit gate is: `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm buil
 - **Trust state belongs to the app.** Validation and "verified" are recorded in `data/state/` against a scenario's content hash and the runner version. Seeds are identified by `scenarios/seeds.lock.json`. Editing any hashed scenario file resets trust.
 - **Local scenarios** live in `scenarios.local/<id>/` (same format as seeds, git-ignored) and are merged into the scenario list by `listScenarioIds`; `scenarioDir`/`scenarioSource` resolve an id to its folder. On an id clash the `scenarios/` copy wins and the local one is ignored (logged once). Local scenarios are never seeds (`scenarios:lock` refuses them), count as verified (the user wrote them), so they validate in strict mode and play once that passes, and show a "Local" tag. To author one, write the four input files and run `pnpm scenarios:validate --rebuild <id>` to produce `data/` and `answer_key.json`, then validate it again without the flag. The executor mounts the folder read-only at `/scenarios.local` and looks ids up in `/scenarios` first (`resolveScenarioRoot`). The default path is `scenarios.local` next to `FDE_SIM_SCENARIOS_DIR`; override with `FDE_SIM_LOCAL_SCENARIOS_DIR` (both app and executor).
 - **AI calls go through `chat`/`chatJson` in `src/lib/providers`.** Structured output is a Zod schema converted to a strict JSON schema: every property required, optional ones nullable. CLIs get an allowlisted environment (`cli-env.ts`) so API keys never reach them.
+- **Demo mode** (`src/lib/setup/demo-mode.ts`: a marker file in `data/state/`, or `FDE_SIM_DEMO=1`) makes `getAdapter` return the demo adapter (`src/lib/providers/demo.ts`) for every role. Its canned replies are keyed by the `chatJson` schema name, so a new structured call needs a demo reply there (the demo test parses each one with the role's schema). It's not cached on `globalThis`, so dev reloads pick up changes.
 - **Mutable process state lives on `globalThis`** (launch token, adapter cache, validation queue, session locks), so route handlers share it and it survives dev hot reloads.
 
 ## UI conventions

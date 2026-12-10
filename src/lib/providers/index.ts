@@ -5,10 +5,12 @@ import type { RoleAssignment } from "@/lib/config/schema";
 import { ConfigError, loadRoleConfig } from "@/lib/config/store";
 import { env } from "@/lib/env";
 import { childLogger } from "@/lib/logger";
+import { isDemoMode } from "@/lib/setup/demo-mode";
 import { createAnthropicApiAdapter } from "./anthropic-api";
 import { createClaudeCliAdapter } from "./claude-cli";
 import { createCodexCliAdapter } from "./codex-cli";
 import { getCodexVerification } from "./codex-verify";
+import { createDemoAdapter, DEMO_MODEL } from "./demo";
 import { ProviderError } from "./errors";
 import { toStrictJsonSchema } from "./json-schema";
 import { createOpenAiApiAdapter } from "./openai-api";
@@ -53,6 +55,8 @@ function createAdapter(provider: ProviderId): Adapter {
 
 function getAdapter(provider: ProviderId): Adapter {
   if (store.fdeSimAdapterOverride) return store.fdeSimAdapterOverride(provider);
+  // Not cached: it holds no state, and a cached copy would outlive dev hot reloads.
+  if (isDemoMode()) return createDemoAdapter();
   store.fdeSimAdapters ??= new Map();
   let adapter = store.fdeSimAdapters.get(provider);
   if (!adapter) {
@@ -64,6 +68,9 @@ function getAdapter(provider: ProviderId): Adapter {
 
 export async function getRoleAssignment(role: Role): Promise<RoleAssignment> {
   const config = await loadRoleConfig();
+  if (!config && isDemoMode() && !store.fdeSimAdapterOverride) {
+    return { provider: "claude-cli", model: DEMO_MODEL };
+  }
   if (!config) {
     throw new ConfigError("No AI provider is configured yet. Open Settings to set one up.");
   }
