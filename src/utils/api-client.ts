@@ -8,6 +8,9 @@ import {
   TOKEN_HEADER,
 } from "@/constants/security";
 
+/** Fired on window after a session starts or ends here, so widgets showing it reload. */
+export const SESSIONS_CHANGED_EVENT = "fde-sim:sessions-changed";
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string | undefined;
@@ -33,8 +36,22 @@ function readTokenCookie(): string {
   return match ? decodeURIComponent(match.slice(TOKEN_COOKIE.length + 1)) : "";
 }
 
+/** fetch, with the browser's bare "Failed to fetch" turned into something actionable. */
+async function fetchOrExplain(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init);
+  } catch (error) {
+    if ((error as Error).name === "AbortError") throw error;
+    throw new ApiClientError(
+      0,
+      "Can't reach fde-sim. Check that it's still running and try again.",
+      "network"
+    );
+  }
+}
+
 async function send(path: string, init: RequestInit): Promise<Response> {
-  return fetch(path, {
+  return fetchOrExplain(path, {
     ...init,
     credentials: "same-origin",
     headers: {

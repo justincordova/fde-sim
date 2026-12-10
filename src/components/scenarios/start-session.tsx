@@ -11,7 +11,7 @@ import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { type ApiClientError, api } from "@/utils/api-client";
+import { type ApiClientError, api, SESSIONS_CHANGED_EVENT } from "@/utils/api-client";
 
 interface ScenarioSummary {
   id: string;
@@ -39,7 +39,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failures, setFailures] = useState<PreflightFailure[]>([]);
-  const [unfinished, setUnfinished] = useState<string | null>(null);
+  const [unfinished, setUnfinished] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     api<{ scenarios: ScenarioSummary[] }>("/api/scenarios")
@@ -49,8 +49,8 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         setScenario(found);
       })
       .catch((err: Error) => setLoadError(err.message));
-    api<{ current: { id: string } | null }>("/api/sessions")
-      .then(({ current }) => setUnfinished(current?.id ?? null))
+    api<{ current: { id: string; title: string } | null }>("/api/sessions")
+      .then(({ current }) => setUnfinished(current))
       .catch(() => undefined);
   }, [scenarioId]);
 
@@ -74,10 +74,10 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
       setError(e.message);
       setFailures((e.details?.failures as PreflightFailure[] | undefined) ?? []);
       if (e.code === "unfinished") {
-        const current = await api<{ current: { id: string } | null }>("/api/sessions").catch(
-          () => null
-        );
-        setUnfinished(current?.current?.id ?? null);
+        const current = await api<{ current: { id: string; title: string } | null }>(
+          "/api/sessions"
+        ).catch(() => null);
+        setUnfinished(current?.current ?? null);
       }
       setStarting(false);
     }
@@ -86,7 +86,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   const abandon = async () => {
     if (!unfinished) return;
     try {
-      await api(`/api/sessions/${unfinished}/transition`, {
+      await api(`/api/sessions/${unfinished.id}/transition`, {
         method: "POST",
         body: { action: "abandon" },
       });
@@ -95,6 +95,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
       });
       setUnfinished(null);
       setError(null);
+      window.dispatchEvent(new Event(SESSIONS_CHANGED_EVENT));
     } catch (err) {
       toast.error("Couldn't abandon the session", { description: (err as Error).message });
     }
@@ -160,9 +161,10 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             >
               <CircleAlert className="size-4 shrink-0 text-flag" strokeWidth={2} />
               <p className="flex-1">
-                You have an unfinished session. Only one can be open at a time.
+                <span className="font-medium">{unfinished.title}</span> is still in progress. Only
+                one session can be open at a time.
               </p>
-              <Button onClick={() => router.push(`/sessions/${unfinished}`)}>Resume it</Button>
+              <Button onClick={() => router.push(`/sessions/${unfinished.id}`)}>Resume it</Button>
               <ConfirmButton
                 label="Abandon it"
                 variant="quiet"
@@ -240,7 +242,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               onClick={() => setConfirmStart(true)}
               busy={starting}
               busyLabel="Checking Docker and your AI roles…"
-              disabled={!scenario.status.playable}
+              disabled={!scenario.status.playable || unfinished !== null}
             >
               Start session
             </Button>
@@ -341,10 +343,12 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               </span>
               <span>
                 <span className="font-medium">Understand the problem</span>
+                <span className="ml-2 font-mono text-[12px] whitespace-nowrap text-ink-faint">
+                  {part1} min
+                </span>
                 <span className="block text-ink-muted">
                   Read the data, ask the client, profile it with the assistant, then write a plan
                   and a note.
-                  <span className="font-mono"> {part1} min.</span>
                 </span>
               </span>
             </li>
@@ -354,9 +358,11 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               </span>
               <span>
                 <span className="font-medium">Build the tool</span>
+                <span className="ml-2 font-mono text-[12px] whitespace-nowrap text-ink-faint">
+                  {part2} min
+                </span>
                 <span className="block text-ink-muted">
                   Fill in one FastMCP tool with a coach, scored on hidden tests.
-                  <span className="font-mono"> {part2} min.</span>
                 </span>
               </span>
             </li>

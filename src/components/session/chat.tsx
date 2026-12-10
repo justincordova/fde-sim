@@ -228,7 +228,8 @@ export function ChatError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
     <p role="alert" className="mb-2 animate-fade-in text-[13px] text-stop">
-      {error} Your message is back in the box, so you can send it again.
+      {/[.!?]$/.test(error.trim()) ? error : `${error}.`} Your message is back in the box, so you
+      can send it again.
     </p>
   );
 }

@@ -17,7 +17,7 @@ import { Mark, Wordmark } from "@/components/brand/logo";
 import { useModKey } from "@/components/ui/kbd";
 import { formatClock } from "@/lib/ui/countdown";
 import { DEMO_EVENT, type DemoState } from "@/lib/ui/demo";
-import { api } from "@/utils/api-client";
+import { api, SESSIONS_CHANGED_EVENT } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import {
   currentWidth,
@@ -70,9 +70,11 @@ function SessionCard({ pathname }: { pathname: string }) {
         .catch(() => undefined);
     void load();
     const poll = setInterval(load, 20_000);
+    window.addEventListener(SESSIONS_CHANGED_EVENT, load);
     return () => {
       alive = false;
       clearInterval(poll);
+      window.removeEventListener(SESSIONS_CHANGED_EVENT, load);
     };
   }, [pathname]);
 
