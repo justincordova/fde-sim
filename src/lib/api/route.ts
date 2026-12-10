@@ -76,8 +76,7 @@ export async function readJsonBody<S extends z.ZodType>(
 ): Promise<z.infer<S>> {
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_JSON_BODY_BYTES) throw tooLarge();
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_JSON_BODY_BYTES) throw tooLarge();
+  const text = await readCapped(request);
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -98,4 +97,23 @@ export async function readJsonBody<S extends z.ZodType>(
 
 function tooLarge() {
   return new ApiError(413, "Request body is larger than 1 MB", "bad_request");
+}
+
+/** Reads the body as text, stopping as soon as it passes the cap (a missing or false length). */
+async function readCapped(request: NextRequest): Promise<string> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_JSON_BODY_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
