@@ -76,6 +76,30 @@ known-good solution should make its hints more accurate.
 - [ ] Tag `v0.1.0` (`git tag -a v0.1.0 -m "..."`) once everything above is green, and write short
       GitHub release notes: what it is, requirements, quick start.
 
+### 5. Security hardening left from the final QA round (2026-12-10)
+These are deliberate deferrals, not open holes. Each is low impact for a single-user local app, and
+several need a runner image change, so they ship together as **runner 5**.
+- [ ] **Runner 5** (bump `RUNNER_VERSION` in all three places):
+  - Run each test case in a forked child that imports `server.py` itself, with its stdout and
+    stderr redirected. The parent never runs user code, emits the envelope and enforces the 5 s
+    case limit. Today a `server.py` written to cheat can patch the timer or print a fake result
+    line (documented in the README).
+  - Assistant AST check: ban `operator.attrgetter`/`methodcaller` (or drop `operator`), numpy
+    `fromregex`, `DataSource`, `ctypeslib`, `load_library`, any `.open` attribute, and pandas
+    `ExcelFile`, `HDFStore`, `ExcelWriter`. Add each to the AST cases in `isolation.test.ts`.
+    The container remains the real boundary.
+  - Pin base images by digest (see Release hygiene).
+- [ ] **Pairing link** (Jupyter-style): print `http://127.0.0.1:3000/?t=<token>` at startup and
+      have `/api/bootstrap` hand out the cookie only for that token, so other local programs and
+      users can't use the app. Today this is documented as "use it on a computer only you use".
+      Persist the token in `data/state/` (0600) so restarts don't need a new link.
+- [ ] **CSP nonces:** replace `script-src 'unsafe-inline'` with a per-request nonce set in
+      `src/proxy.ts`, and pass the nonce to the theme script. No exploitable script sink was
+      found, so this is defense in depth.
+- [ ] The executor secret file is world-readable (0644) inside its volume. Have the executor
+      `chown` it to the app's runtime uid and use 0640.
+- [ ] The coach's own sample-test run can overlap with the candidate's (it only wastes a slot).
+
 ## Nice to have (after v0.1.0)
 
 - [ ] **More scenarios.** There are 7 full-length assessments and 3 warm-ups. A few more domains
