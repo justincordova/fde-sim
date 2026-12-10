@@ -178,6 +178,7 @@ async function claudeCheck(): Promise<{ item: CheckItem; availability: ProviderA
         label: "Claude Code CLI",
         status: "fail",
         detail: "Not installed",
+        fix: "npm i -g @anthropic-ai/claude-code",
       },
       availability: { available: false, detail: "Not installed" },
     };
@@ -220,6 +221,7 @@ async function codexCheck(): Promise<{ item: CheckItem; availability: ProviderAv
         label: "Codex CLI",
         status: "fail",
         detail: "Not installed",
+        fix: "npm i -g @openai/codex",
       },
       availability: { available: false, detail: "Not installed" },
     };

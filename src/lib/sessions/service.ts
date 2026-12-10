@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { ROLE_LABELS, type Role } from "@/constants/roles";
-import { ConfigError, loadRoleConfig } from "@/lib/config/store";
+import { ConfigError, loadRoleConfig, NO_PROVIDER_MESSAGE } from "@/lib/config/store";
 import { getExecutor } from "@/lib/executor";
 import { childLogger } from "@/lib/logger";
 import { type ChatMessage, chat, ProviderError } from "@/lib/providers";
@@ -118,8 +118,7 @@ export async function startSession(input: StartInput): Promise<Session> {
   if (!status.playable)
     throw new SessionRuleError("scenario", "This scenario hasn't passed validation yet.");
   const config = isDemoMode() ? demoRoleConfig() : await loadRoleConfig();
-  if (!config)
-    throw new ConfigError("No AI provider is configured yet. Open Settings to set one up.");
+  if (!config) throw new ConfigError(NO_PROVIDER_MESSAGE);
 
   await preflight(config.roles);
 

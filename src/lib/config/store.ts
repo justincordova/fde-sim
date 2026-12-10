@@ -10,6 +10,9 @@ export function configPath(): string {
 
 export class ConfigError extends Error {}
 
+export const NO_PROVIDER_MESSAGE =
+  "No AI provider is configured yet. Open Settings to set one up, or turn on Demo mode there to try it without one.";
+
 /** Null when there's no config yet (first run). Throws ConfigError when the file is invalid. */
 export async function loadRoleConfig(): Promise<RoleConfig | null> {
   const raw = await readJsonIfExists(configPath());

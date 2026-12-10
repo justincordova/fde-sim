@@ -1,7 +1,7 @@
 import "server-only";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ConfigError, loadRoleConfig } from "@/lib/config/store";
+import { ConfigError, loadRoleConfig, NO_PROVIDER_MESSAGE } from "@/lib/config/store";
 import { childLogger } from "@/lib/logger";
 import type { ChatMessage } from "@/lib/providers";
 import {
@@ -110,8 +110,7 @@ async function existingTitles(): Promise<string[]> {
 
 async function run(request: GeneratorRequest) {
   const config = await loadRoleConfig();
-  if (!config)
-    throw new ConfigError("No AI provider is configured yet. Open Settings to set one up.");
+  if (!config) throw new ConfigError(NO_PROVIDER_MESSAGE);
   const assignment = config.roles.generator;
 
   const first = await generateScenario({

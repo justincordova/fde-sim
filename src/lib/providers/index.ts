@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod/v4";
 import { type ProviderId, ROLE_TIMEOUT_MS, type Role } from "@/constants/roles";
 import type { RoleAssignment } from "@/lib/config/schema";
-import { ConfigError, loadRoleConfig } from "@/lib/config/store";
+import { ConfigError, loadRoleConfig, NO_PROVIDER_MESSAGE } from "@/lib/config/store";
 import { env } from "@/lib/env";
 import { childLogger } from "@/lib/logger";
 import { isDemoMode } from "@/lib/setup/demo-mode";
@@ -72,7 +72,7 @@ export async function getRoleAssignment(role: Role): Promise<RoleAssignment> {
     return { provider: "claude-cli", model: DEMO_MODEL };
   }
   if (!config) {
-    throw new ConfigError("No AI provider is configured yet. Open Settings to set one up.");
+    throw new ConfigError(NO_PROVIDER_MESSAGE);
   }
   return config.roles[role];
 }
