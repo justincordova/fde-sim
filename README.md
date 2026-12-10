@@ -14,12 +14,16 @@ You get a messy client problem, interview a simulated client, use an AI data ass
 ## Quick start
 
 ```bash
-git clone <repo-url> fde-sim
+git clone https://github.com/justincordova/fde-sim.git
 cd fde-sim
-docker compose up --build
+mkdir -p scenarios.local     # before the first `up`, or Docker creates it owned by root on Linux
+cp .env.example .env.local   # optional: only needed for API keys, a Claude token or demo mode
+docker compose up --build -d # the first build takes a few minutes
 ```
 
-Open <http://127.0.0.1:3000>.
+Open <http://127.0.0.1:3000>, then go to **Settings** and check that every Docker row is green. The `runner` service exits as soon as its image is built, so `runner-1 exited with code 0` is expected.
+
+Run one copy at a time: the Compose project and the run volume have fixed names, so starting a second clone replaces the first one's containers.
 
 ### Sign in to an AI provider
 
@@ -27,13 +31,40 @@ Pick at least one. The Settings page shows what's detected.
 
 - **Claude Pro/Max:** in Settings, use **Sign in** next to Claude Code CLI. Approve on Anthropic's page and paste the code it shows back into fde-sim. The Claude CLI creates a one-year token, stored in `data/state/claude-oauth-token` (owner-only, git-ignored) and passed only to the CLI. From a terminal instead: `docker compose exec -it app fde-sim-login claude`, then put the printed token in `.env.local` as `CLAUDE_CODE_OAUTH_TOKEN=...` (an `.env.local` token takes precedence).
 - **ChatGPT:** in Settings, use **Sign in** next to Codex CLI, open OpenAI's page and enter the code shown. The login is kept in a Docker volume. From a terminal instead: `docker compose exec -it app fde-sim-login codex`.
-- **API keys:** add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to `.env.local`.
+- **API keys:** add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to `.env.local` (create it with `cp .env.example .env.local`).
 
 After editing `.env.local`, run `docker compose up -d` (a plain `restart` doesn't reload it).
 
 ### Try it without signing in
 
-Turn on **Demo mode** at the top of Settings (or set `FDE_SIM_DEMO=1` in `.env.local`, or run `pnpm dev:demo`). The client, assistant, coach and grader then give canned replies, so you can click through every screen with no login or API key. Docker still runs your code, so the sample and hidden tests are real. The grade is marked as a demo, and scenario generation is off.
+Turn on **Demo mode** at the top of Settings (or set `FDE_SIM_DEMO=1` in `.env.local`; in dev mode, `pnpm dev:demo`). The client, assistant, coach and grader then give canned replies, so you can click through every screen with no login or API key. Docker still runs your code, so the sample and hidden tests are real. The grade is marked as a demo, and scenario generation is off.
+
+### Troubleshooting
+
+- **Port 3000 is taken:** `FDE_SIM_PORT=3001 docker compose up -d`, or put `FDE_SIM_PORT=3001` in a `.env` file next to `compose.yaml` (`.env.local` doesn't set the port).
+- **Settings says the runner image is missing or out of date:** `docker compose up --build -d`.
+- **"Can't reach the executor" or the executor is unhealthy:** check that Docker is running and `/var/run/docker.sock` exists (Docker Desktop: Settings → Advanced → "Allow the default Docker socket to be used"). See `docker compose logs executor`.
+- **"The app can't write to data/" (uid-remapped Linux):** set `FDE_SIM_UID` and `FDE_SIM_GID` in `.env.local` to the output of `id -u` and `id -g`, then `docker compose up -d`.
+- **Changed `.env.local` and nothing happened:** use `docker compose up -d`, not `restart`.
+- **Logs:** `docker compose logs -f app`.
+
+## Your data
+
+Everything stays on your machine:
+
+- `data/config.json`: which provider and model each AI role uses.
+- `data/sessions/`: your sessions (transcripts, code, test runs, grades).
+- `data/state/`: setup state, the Claude sign-in token and scenario validation results.
+- Docker volumes `fde-sim_claude-home` and `fde-sim_codex-home` (CLI logins) and `fde-sim-exec` (temporary run folders).
+- Scenarios you generate are written to `scenarios/<id>/` as untracked folders.
+
+What you type, your code and the scenario data are sent to the AI provider you picked.
+
+## Updating and removing
+
+- **Update:** `git pull && docker compose up --build -d`
+- **Stop:** `docker compose down`. The services restart with Docker until you do.
+- **Remove everything, including CLI logins:** `docker compose down -v --rmi local`, then delete the folder.
 
 ## Security model
 
@@ -41,10 +72,14 @@ fde-sim runs AI-written Python, so it's built to stay local and contained:
 
 - The app is published on `127.0.0.1` only, and every API request needs a matching Host/Origin and a per-launch token, so other web pages can't drive it.
 - The `app` container has **no Docker socket**. Only the small `executor` service has it, and it can only start the pinned runner image in a fixed set of ways. It accepts no images, flags, commands or paths from requests.
+- The Docker socket is root-level control of Docker on most systems. That's why the executor is kept small, takes no free-form input, and is reachable only on an internal Compose network: not from your browser or your LAN.
+- Never publish the app on a network address or put it behind a public proxy. It's a single-user local tool with no accounts.
 - Every Python run is a fresh container with no network, a read-only root filesystem, no capabilities, a non-root user, resource limits, and only its own job folder. Nothing from your machine is mounted into it.
 - The CLIs run with an allowlisted environment, so API keys never reach them and they can't silently bill an API key instead of your subscription.
 
 ## Development
+
+Needs Node 22+ and pnpm 11 (`corepack enable` picks the version in `package.json`), plus Docker, and the `claude` and/or `codex` CLIs on your host for real AI replies.
 
 ```bash
 pnpm install

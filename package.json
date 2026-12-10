@@ -2,10 +2,11 @@
   "name": "fde-sim",
   "version": "0.0.0",
   "private": true,
+  "repository": "github:justincordova/fde-sim",
   "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": ">=22",
-    "pnpm": ">=9"
+    "pnpm": ">=11"
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",

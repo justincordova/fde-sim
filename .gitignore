@@ -15,11 +15,17 @@
 .DS_Store
 *.pem
 
+# editors and agents
+.vscode/
+.idea/
+/.claude/
+
 # debug
 .pnpm-debug.log*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
 
 # env files
 .env*
