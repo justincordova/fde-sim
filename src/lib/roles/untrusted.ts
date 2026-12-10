@@ -1,4 +1,5 @@
 import "server-only";
+import { neutralizeFenceTags } from "@/lib/security/markup";
 
 /**
  * Wraps user- or data-supplied text in a clearly marked block. Every role's system prompt
@@ -6,8 +7,7 @@ import "server-only";
  */
 export function untrusted(label: string, text: string): string {
   const tag = `untrusted_${label.replace(/[^a-z0-9_]/gi, "_")}`;
-  const safe = text.replaceAll(`</${tag}>`, `<\\/${tag}>`);
-  return `<${tag}>\n${safe}\n</${tag}>`;
+  return `<${tag}>\n${neutralizeFenceTags(text)}\n</${tag}>`;
 }
 
 export const UNTRUSTED_RULE =

@@ -128,6 +128,20 @@ describe("coach reply guard", () => {
     expect(coachReplyProblems("x = df[df.amount > 0]  # right?", locked)).not.toEqual([]);
   });
 
+  it("catches a whole step written as one inline expression", () => {
+    const locked = { ...rules, codeAllowed: false };
+    const comprehension =
+      "Return `{t: sum(float(r['amount']) for r in rows if r['team'] == t) for t in teams}`";
+    expect(coachReplyProblems(comprehension, locked)).not.toEqual([]);
+    expect(
+      coachReplyProblems("The answer is `dict(Counter(r['team'] for r in rows))`.", locked)
+    ).not.toEqual([]);
+    expect(coachReplyProblems("Sort with `sorted(rows, key=lambda r: r[0])`.", locked)).not.toEqual(
+      []
+    );
+    expect(coachReplyProblems("Which rows should `for_each_team` skip?", locked)).toEqual([]);
+  });
+
   it("leaves prose, nested lists and names in backticks alone", () => {
     const locked = { ...rules, codeAllowed: false };
     const prose = [

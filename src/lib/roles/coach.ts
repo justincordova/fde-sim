@@ -307,7 +307,10 @@ function isInlineStatement(span: string): boolean {
   let outer = span;
   for (let i = 0; i < 5 && /\([^()]*\)/.test(outer); i++)
     outer = outer.replace(/\([^()]*\)/g, "()");
-  return /(?:^|[^=!<>])=(?!=)/.test(outer) || /^\s*(?:for|if|return|import|from)\s/.test(span);
+  if (/(?:^|[^=!<>])=(?!=)/.test(outer) || /^\s*(?:for|if|return|import|from)\s/.test(span))
+    return true;
+  // A comprehension or a lambda is a whole step of logic in one expression, not a name or call.
+  return /\bfor\b.+\bin\b/.test(span) || /\blambda\b/.test(span);
 }
 
 /** Lines of Python written outside code fences. */

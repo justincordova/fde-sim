@@ -1,11 +1,6 @@
 import "server-only";
+import { neutralizeFenceTags } from "@/lib/security/markup";
 import type { ChatMessage } from "./types";
-
-function escapeTags(text: string): string {
-  return text
-    .replaceAll("</message>", "<\\/message>")
-    .replaceAll("</conversation>", "<\\/conversation>");
-}
 
 /**
  * Renders a stateless conversation for CLI stdin. Each call carries the full history,
@@ -13,7 +8,7 @@ function escapeTags(text: string): string {
  */
 export function renderConversation(messages: ChatMessage[]): string {
   const body = messages
-    .map((m) => `<message role="${m.role}">\n${escapeTags(m.content)}\n</message>`)
+    .map((m) => `<message role="${m.role}">\n${neutralizeFenceTags(m.content)}\n</message>`)
     .join("\n");
   return `<conversation>\n${body}\n</conversation>\n\nWrite the next assistant message in this conversation, following your instructions.`;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { neutralizeSystemTag } from "@/lib/security/markup";
 import { buildCliEnv } from "./cli-env";
 import { renderConversation } from "./conversation";
 import { classifyCliError, ProviderError } from "./errors";
@@ -59,7 +60,7 @@ export function buildCodexArgs(
 }
 
 export function renderCodexStdin(request: ChatRequest): string {
-  return `<system_instructions>\n${request.system}\n</system_instructions>\n\n${renderConversation(request.messages)}`;
+  return `<system_instructions>\n${neutralizeSystemTag(request.system)}\n</system_instructions>\n\n${renderConversation(request.messages)}`;
 }
 
 interface CodexEvent {
