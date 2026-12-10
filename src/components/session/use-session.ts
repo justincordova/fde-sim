@@ -321,7 +321,10 @@ export function useDeliverable(options: SaverOptions) {
       retries.current = 0;
       setText(next);
       setState("unsaved");
-      localStorage.setItem(storageKey, JSON.stringify({ text: next, at: Date.now() }));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ text: next, at: Date.now(), base: revisionRef.current })
+      );
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(), DEBOUNCE_MS);
     },
@@ -336,12 +339,18 @@ export function useDeliverable(options: SaverOptions) {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return;
     try {
-      const backup = JSON.parse(raw) as { text: string };
-      if (backup.text !== textRef.current) {
+      const backup = JSON.parse(raw) as { text: string; base?: number };
+      if (backup.text === textRef.current) {
+        localStorage.removeItem(storageKey);
+      } else if (backup.base !== undefined && revisionRef.current > backup.base) {
+        // Saved again elsewhere since these edits were made: restoring would overwrite that.
+        localStorage.removeItem(storageKey);
+        setMessage(
+          "Older unsaved edits weren't restored, because this was saved again since then."
+        );
+      } else {
         change(backup.text);
         setMessage("Restored edits that hadn't been saved yet.");
-      } else {
-        localStorage.removeItem(storageKey);
       }
     } catch {
       localStorage.removeItem(storageKey);
