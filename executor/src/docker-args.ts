@@ -96,6 +96,11 @@ function hardenedRunPrefix(jobId: string): string[] {
     LIMITS.cpus,
     "--user",
     `${LIMITS.runUid}:${LIMITS.runGid}`,
+    // A per-file size cap stops a run filling the job volume between the executor's disk checks.
+    "--ulimit",
+    `fsize=${LIMITS.maxWritableBytes}`,
+    "--ulimit",
+    "nofile=1024",
     "--label",
     `fde-sim.job=${jobId}`,
   ];

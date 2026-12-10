@@ -102,7 +102,7 @@ async function dockerChecks(): Promise<{ items: CheckItem[]; ready: boolean }> {
       ? "Rootless Docker isn't supported in v1"
       : status.dockerVersionOk
         ? `Version ${status.dockerVersion}`
-        : `Version ${status.dockerVersion}; ${MIN_DOCKER_ENGINE_MAJOR} or later is required`,
+        : `Version ${status.dockerVersion}; ${status.dockerVersionRequired ?? MIN_DOCKER_ENGINE_MAJOR} or later is required`,
     fix: status.rootless
       ? "Use a rootful Docker Engine"
       : status.dockerVersionOk

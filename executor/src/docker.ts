@@ -4,6 +4,7 @@ import type { ExecutorStatus } from "../../shared/runner.ts";
 import {
   LIMITS,
   MIN_DOCKER_ENGINE_MAJOR,
+  minDockerEngineMajor,
   RUNNER_IMAGE,
   RUNNER_VERSION,
   RUNNER_VERSION_LABEL,
@@ -75,6 +76,7 @@ export async function getStatus(): Promise<ExecutorStatus> {
   const status: ExecutorStatus = {
     dockerVersion: null,
     dockerVersionOk: false,
+    dockerVersionRequired: MIN_DOCKER_ENGINE_MAJOR,
     rootless: false,
     runnerImagePresent: false,
     runnerVersion: null,
@@ -84,7 +86,9 @@ export async function getStatus(): Promise<ExecutorStatus> {
   try {
     status.dockerVersion = await docker(["version", "--format", "{{.Server.Version}}"]);
     const major = Number.parseInt(status.dockerVersion.split(".")[0] ?? "", 10);
-    status.dockerVersionOk = Number.isFinite(major) && major >= MIN_DOCKER_ENGINE_MAJOR;
+    const operatingSystem = await docker(["info", "--format", "{{.OperatingSystem}}"]);
+    status.dockerVersionRequired = minDockerEngineMajor(operatingSystem);
+    status.dockerVersionOk = Number.isFinite(major) && major >= status.dockerVersionRequired;
     const securityOptions = await docker(["info", "--format", "{{json .SecurityOptions}}"]);
     status.rootless = securityOptions.includes("name=rootless");
   } catch (error) {
@@ -122,7 +126,7 @@ export function infraProblem(status: ExecutorStatus): string | null {
   if (status.error) return "Docker isn't reachable. Start OrbStack or Docker, then try again.";
   if (status.rootless) return "Rootless Docker isn't supported in v1.";
   if (!status.dockerVersionOk) {
-    return `Docker Engine ${MIN_DOCKER_ENGINE_MAJOR} or later is required (found ${status.dockerVersion}).`;
+    return `Docker Engine ${status.dockerVersionRequired} or later is required (found ${status.dockerVersion}).`;
   }
   if (!status.runnerImagePresent)
     return "The runner image is missing. Run `docker compose up --build`.";

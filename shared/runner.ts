@@ -6,6 +6,18 @@ export const RUNNER_IMAGE = `fde-sim-runner:${RUNNER_VERSION}`;
 export const RUNNER_VERSION_LABEL = "fde-sim.runner-version";
 export const EXEC_VOLUME = "fde-sim-exec";
 export const MIN_DOCKER_ENGINE_MAJOR = 26;
+/**
+ * Native Linux engines before 28 let hosts on the same network segment reach ports published on
+ * 127.0.0.1 (moby/moby#45610). Docker Desktop and OrbStack run the engine in a VM, so they aren't.
+ */
+export const MIN_DOCKER_ENGINE_MAJOR_NATIVE_LINUX = 28;
+
+/** The oldest engine major allowed for a `docker info` OperatingSystem value. */
+export function minDockerEngineMajor(operatingSystem: string): number {
+  return /docker desktop|orbstack/i.test(operatingSystem)
+    ? MIN_DOCKER_ENGINE_MAJOR
+    : MIN_DOCKER_ENGINE_MAJOR_NATIVE_LINUX;
+}
 
 export const RUN_TYPES = [
   "assistant",
@@ -123,6 +135,8 @@ export interface ToolRunEnvelope {
 export interface ExecutorStatus {
   dockerVersion: string | null;
   dockerVersionOk: boolean;
+  /** The oldest engine major this host needs (higher on native Linux). */
+  dockerVersionRequired: number;
   rootless: boolean;
   runnerImagePresent: boolean;
   runnerVersion: string | null;

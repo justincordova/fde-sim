@@ -12,6 +12,8 @@ const HARDENING = [
   ["--memory-swap", "1g"],
   ["--pull", "never"],
   ["--cpus", "1"],
+  ["--ulimit", "fsize=52428800"],
+  ["--ulimit", "nofile=1024"],
 ];
 
 function hasPair(args: string[], flag: string, value: string) {
