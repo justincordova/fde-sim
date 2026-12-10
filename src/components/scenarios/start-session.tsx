@@ -168,7 +168,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 variant="quiet"
                 tone="danger"
                 title="Abandon the unfinished session?"
-                description="It stops where it is and won't be graded. It stays in History as abandoned."
+                description="It stops where it is and is graded as it stands, marked abandoned in History."
                 confirmLabel="Abandon session"
                 cancelLabel="Keep it"
                 onConfirm={abandon}

@@ -88,7 +88,7 @@ export function SessionHeader({
               variant="quiet"
               tone="danger"
               title="Abandon this session?"
-              description="It stops here and won't be graded. It stays in History as abandoned."
+              description="It stops here and is graded as it stands, marked abandoned in History."
               confirmLabel="Abandon session"
               cancelLabel="Keep going"
               onConfirm={() => onTransition("abandon")}
