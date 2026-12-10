@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "title": "Duplicate invoice payments",
+  "domain": "Accounts payable",
+  "difficulty": "medium",
+  "summary": "A marine supply distributor thinks it has paid some vendor invoices twice this year. Find out how many, how much, and build a monthly check.",
+  "persona": {
+    "name": "Dana Whitfield",
+    "title": "Accounts Payable Manager",
+    "company": "Halvorsen Marine Supply",
+    "style": "Busy, practical and a little worried about the audit. Knows the AP process and the vendors well, but isn't technical. Speaks in short, direct sentences and uses AP terms like 'remit', 'void' and 'vendor master'."
+  },
+  "brief": "Hi,\n\nOur auditors found two invoices we paid twice last quarter, and now my CFO wants to know how big the problem is. I've exported every payment we made from January through June, plus our vendor master.\n\nI need to know how many invoices we paid more than once and how much money went out the door twice, so we can ask vendors for it back. After that I'd like something my team can run every month before the payment run, so this stops happening.\n\nFair warning: the export is messy. People key invoice numbers however they like, and the amounts and dates came out in a few different formats.\n\nThanks,\nDana",
+  "steps": {
+    "read": "Read Dana's message and skim payments.csv and vendors.csv. Note what she needs and anything in the data that looks off.",
+    "ask": "Ask Dana what you need to know before you count. What exactly counts as paying an invoice twice? Are there cases that look like duplicates but aren't?",
+    "count": "Use the data assistant to count what matters: payments, vendors, duplicates by Dana's rule, and the money involved. Check how it counted.",
+    "plan": "Write a short plan for the tool you'll build in Part 2: inputs, the exact duplicate rule, steps, the output, and how you'll check it.",
+    "note": "Write Dana a short note in plain language: what you found, with numbers, what you'll build, and what's still open.",
+    "part2": "Build the duplicate-payment check in Python. Read the two CSVs from data/, apply the rule you agreed with Dana, and write output/result.csv in the format shown in Output requirements."
+  },
+  "files": [
+    {
+      "name": "payments",
+      "description": "Every vendor payment from January to June 2026: one row per payment, with the invoice it paid."
+    },
+    {
+      "name": "vendors",
+      "description": "The vendor master: one row per vendor ID."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "vendor_merge",
+      "content": "Northwind Fasteners was set up twice. When we moved to the new ERP on May 1, the team created it again as V1187 instead of reusing V1043, which is now inactive. They're the same supplier, and I'm fairly sure a few of their old invoices were paid again under the new ID.",
+      "revealCondition": "The user asks whether one supplier can have more than one vendor ID, about duplicate or re-created vendor records, about the ERP migration or system change, about inactive vendors, or specifically about Northwind Fasteners, V1043 or V1187.",
+      "affects": ["duplicate_group_count", "duplicate_payment_count", "duplicate_amount_usd"]
+    },
+    {
+      "id": "voided_payments",
+      "content": "A payment with status VOID was cancelled before any money went out, usually because we caught the mistake. Voided payments shouldn't count as paying an invoice twice.",
+      "revealCondition": "The user asks what the payment_status values mean, what VOID means, whether all payments actually went out, or whether cancelled or reversed payments should be counted.",
+      "affects": ["duplicate_group_count", "duplicate_payment_count", "duplicate_amount_usd"]
+    },
+    {
+      "id": "recurring_invoices",
+      "content": "Two vendors bill us the same invoice number every month: Harbor Point Properties sends 'RENT' for the warehouse lease and Cobalt Telecom sends 'MONTHLY-SVC'. Paying those once a month is correct. It's only a duplicate if the same month gets paid twice.",
+      "revealCondition": "The user asks whether the same invoice number can legitimately be paid more than once, about recurring or monthly charges like rent, leases or subscriptions, or specifically about Harbor Point Properties, Cobalt Telecom, 'RENT' or 'MONTHLY-SVC'.",
+      "affects": ["duplicate_group_count", "duplicate_payment_count", "duplicate_amount_usd"]
+    }
+  ],
+  "dontKnow": [
+    "Exact counts or totals of duplicates. That's what Dana needs you to find.",
+    "How the ERP stores or validates invoice numbers internally.",
+    "Payments before January 2026 or after June 2026.",
+    "Whether any vendor has already refunded a duplicate.",
+    "Anything about the vendors' own systems."
+  ],
+  "timers": { "part1Minutes": 15, "part2Minutes": 30 },
+  "outputContract": {
+    "mode": "group",
+    "description": "One row per payment that belongs to a set of duplicate payments. Payments that aren't duplicated are left out.",
+    "keyColumns": [
+      { "name": "payment_id", "meaning": "The payment's ID from payments.csv.", "type": "string" }
+    ],
+    "groupColumn": {
+      "name": "duplicate_group",
+      "meaning": "Any label you like, shared by all payments of the same invoice (for example D001)."
+    },
+    "valueColumns": []
+  },
+  "rubricWeights": {
+    "client_questioning": 1,
+    "verification": 1,
+    "plan_concreteness": 1,
+    "note_clarity": 1,
+    "code_correctness": 1.5,
+    "time_management": 0.5
+  }
+}

@@ -1,7 +1,7 @@
 import { jsonRoute, readJsonBody } from "@/lib/api/route";
 import { StartSessionRequestSchema } from "@/lib/sessions/schema";
 import { startSession } from "@/lib/sessions/service";
-import { findUnfinishedSession, loadScenarioSnapshot } from "@/lib/sessions/store";
+import { findUnfinishedSession, loadPublicSnapshot } from "@/lib/sessions/store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const GET = jsonRoute(async () => {
   const session = await findUnfinishedSession();
   if (!session) return { current: null };
-  const scenario = await loadScenarioSnapshot(session.id).catch(() => null);
+  const scenario = await loadPublicSnapshot(session.id, session.scenarioId).catch(() => null);
   const deadline =
     session.state === "part1"
       ? session.part1.deadline

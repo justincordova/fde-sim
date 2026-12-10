@@ -255,8 +255,10 @@ export async function readTestRun(sessionId: string, n: number): Promise<TestRun
   try {
     const raw = await readFile(path.join(runDir(sessionId, n), "detail.json"), "utf8");
     return JSON.parse(raw) as TestRunDetail;
-  } catch {
-    throw new SessionRuleError("not_found", `Run ${n} doesn't exist.`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      throw new SessionRuleError("not_found", `Run ${n} doesn't exist.`);
+    throw new Error(`Run ${n}'s results can't be read: ${(error as Error).message}`);
   }
 }
 

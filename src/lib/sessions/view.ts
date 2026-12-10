@@ -5,7 +5,7 @@ import { type Access, access, type Checkpoint, checkpoints } from "./engine";
 import type { CoachLogEntry, TestRunLogEntry } from "./part2";
 import type { DeliverableName, Session } from "./schema";
 import type { AssistantLogEntry, ClientLogEntry } from "./service";
-import { loadScenarioSnapshot, readLog } from "./store";
+import { loadPublicSnapshot, readLog } from "./store";
 
 export interface PublicClientMessage {
   role: "user" | "client" | "error";
@@ -96,7 +96,7 @@ export async function publicSession(
   readAt: Date = new Date()
 ): Promise<PublicSession> {
   const serverNow = readAt.toISOString();
-  const scenario = await loadScenarioSnapshot(session.id);
+  const scenario = await loadPublicSnapshot(session.id, session.scenarioId);
   const clientLog = await readLog<ClientLogEntry>(session.id, "client");
   const assistantLog = await readLog<AssistantLogEntry>(session.id, "assistant");
   const coachLog = await readLog<CoachLogEntry>(session.id, "coach");
@@ -105,7 +105,7 @@ export async function publicSession(
   const d = session.deliverables;
   return {
     id: session.id,
-    scenario: toPublicScenario(session.scenarioId, scenario),
+    scenario,
     mode: session.mode,
     timers: session.timers,
     ignoreAiWait: session.ignoreAiWait,

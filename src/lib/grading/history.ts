@@ -4,7 +4,7 @@ import type { ScenarioTrack } from "@/lib/scenarios/schema";
 import type { Session } from "@/lib/sessions/schema";
 import {
   listSessionIds,
-  loadScenarioSnapshot,
+  loadPublicSnapshot,
   loadSession,
   withSessionLock,
 } from "@/lib/sessions/store";
@@ -37,7 +37,7 @@ export async function listHistory(): Promise<HistoryItem[]> {
       const session = await withSessionLock(id, () => loadSession(id));
       // A session finalized just now by loadSession (its deadline passed) gets graded too.
       await ensureGraded(session);
-      const scenario = await loadScenarioSnapshot(id);
+      const scenario = await loadPublicSnapshot(id, session.scenarioId);
       const grade = await readGrade(id);
       items.push({
         id,

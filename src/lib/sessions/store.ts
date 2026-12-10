@@ -9,12 +9,13 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod/v4";
 import { env } from "@/lib/env";
 import { getExecutor } from "@/lib/executor";
 import { assertRegularFile, writeFileAtomic, writeJsonAtomic } from "@/lib/fs/atomic";
 import { childLogger } from "@/lib/logger";
 import { AnswerKeySchema, type Scenario, ScenarioSchema } from "@/lib/scenarios/schema";
-import { scenarioDir } from "@/lib/scenarios/store";
+import { type PublicScenario, scenarioDir, toPublicScenario } from "@/lib/scenarios/store";
 import { SESSION_ID_RE } from "../../../shared/runner.ts";
 import { advance, lateMessageDue, markLateMessageDelivered } from "./engine";
 import { migrateSession, type Session, SessionSchema } from "./schema";
@@ -206,6 +207,54 @@ export async function loadScenarioSnapshot(id: string): Promise<Scenario> {
   return ScenarioSchema.parse(JSON.parse(raw));
 }
 
+/** What an older snapshot (scenario schema 1, before Part 2 tools) still has to show. */
+const LegacySnapshotSchema = z.object({
+  title: z.string().catch("Older session"),
+  domain: z.string().catch(""),
+  difficulty: z.enum(["easy", "medium", "hard"]).catch("medium"),
+  summary: z.string().catch(""),
+  persona: z
+    .object({ name: z.string(), title: z.string(), company: z.string() })
+    .catch({ name: "Client", title: "", company: "" }),
+  brief: z.string().catch(""),
+  steps: z
+    .object({
+      read: z.string().catch(""),
+      ask: z.string().catch(""),
+      count: z.string().catch(""),
+      plan: z.string().catch(""),
+      note: z.string().catch(""),
+      part2: z.string().catch(""),
+    })
+    .catch({ read: "", ask: "", count: "", plan: "", note: "", part2: "" }),
+  files: z.array(z.object({ name: z.string(), description: z.string() })).catch([]),
+  timers: z
+    .object({ part1Minutes: z.number(), part2Minutes: z.number() })
+    .catch({ part1Minutes: 15, part2Minutes: 30 }),
+});
+
+/**
+ * A session's scenario as the browser may see it. Sessions from before Part 2 tools have an
+ * older snapshot the current schema refuses; they still show (in History and their report) with
+ * an empty tool spec, since they're over and can't be played.
+ */
+export async function loadPublicSnapshot(id: string, scenarioId: string): Promise<PublicScenario> {
+  try {
+    return toPublicScenario(scenarioId, await loadScenarioSnapshot(id));
+  } catch (error) {
+    if (error instanceof SessionNotFound || (error as NodeJS.ErrnoException).code) throw error;
+    const raw = JSON.parse(
+      await readFile(path.join(sessionDir(id), "scenario-snapshot", "scenario.json"), "utf8")
+    );
+    return {
+      id: scenarioId,
+      ...LegacySnapshotSchema.parse(raw),
+      track: "assessment",
+      tool: { server: "", name: "", params: [], docstring: "", todos: [] },
+    };
+  }
+}
+
 export async function loadAnswerKeySnapshot(id: string) {
   const raw = await readFile(
     path.join(sessionDir(id), "scenario-snapshot", "answer_key.json"),
@@ -251,7 +300,13 @@ export async function readLog<T = Record<string, unknown>>(
 // ─── Listing ─────────────────────────────────────────────────────────────────
 
 export async function listSessionIds(): Promise<string[]> {
-  const entries = await readdir(sessionsRoot(), { withFileTypes: true }).catch(() => []);
+  // No sessions folder yet means no sessions; any other error must not look like an empty list.
+  const entries = await readdir(sessionsRoot(), { withFileTypes: true }).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    }
+  );
   return entries
     .filter((e) => e.isDirectory() && SESSION_ID_RE.test(e.name))
     .map((e) => e.name)
@@ -259,7 +314,6 @@ export async function listSessionIds(): Promise<string[]> {
     .reverse();
 }
 
-/** The one unfinished session, if any (after applying deadlines). */
 /** The stored state, read without migrating or advancing; null when unreadable. */
 async function storedState(id: string): Promise<string | null> {
   try {
@@ -270,6 +324,7 @@ async function storedState(id: string): Promise<string | null> {
   }
 }
 
+/** The one unfinished session, if any (after applying deadlines). */
 export async function findUnfinishedSession(): Promise<Session | null> {
   for (const id of await listSessionIds()) {
     // Over is final, so finished sessions are skipped without locking or loading them.

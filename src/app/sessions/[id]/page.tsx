@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { SessionWorkspace } from "@/components/session/workspace";
-import { loadScenarioSnapshot, SessionNotFound } from "@/lib/sessions/store";
+import { loadPublicSnapshot, SessionNotFound } from "@/lib/sessions/store";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string }> };
  */
 const sessionTitle = cache(async (id: string): Promise<string | null> => {
   try {
-    return (await loadScenarioSnapshot(id)).title;
+    return (await loadPublicSnapshot(id, id)).title;
   } catch (error) {
     const missing =
       error instanceof SessionNotFound || (error as NodeJS.ErrnoException).code === "ENOENT";
