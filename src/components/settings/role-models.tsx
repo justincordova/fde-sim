@@ -74,6 +74,14 @@ export function RoleModels({
     if (response?.config && !dirty) setDraft(response.config);
   }, [response, dirty]);
 
+  // Closing or reloading the page with unsaved model choices asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const update = (role: Role, next: RoleAssignment) => {
     if (!draft) return;
     setDraft({ ...draft, roles: { ...draft.roles, [role]: next } });
