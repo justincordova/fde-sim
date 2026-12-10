@@ -4,6 +4,7 @@ import {
   appendFile,
   copyFile,
   mkdir,
+  open,
   readdir,
   readFile,
   writeFile,
@@ -272,7 +273,31 @@ export async function appendLog(
   name: LogName,
   entry: Record<string, unknown>
 ): Promise<void> {
-  await appendFile(path.join(sessionDir(id), `${name}.jsonl`), `${JSON.stringify(entry)}\n`);
+  const file = path.join(sessionDir(id), `${name}.jsonl`);
+  // After a crash mid-append the file ends in a torn line; start on a fresh line so this entry
+  // isn't glued onto it and lost with it.
+  const torn = !(await endsWithNewline(file));
+  await appendFile(file, `${torn ? "\n" : ""}${JSON.stringify(entry)}\n`);
+}
+
+/** True for a missing or empty file, or one whose last byte is a newline. */
+async function endsWithNewline(file: string): Promise<boolean> {
+  let handle: Awaited<ReturnType<typeof open>>;
+  try {
+    handle = await open(file, "r");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw error;
+  }
+  try {
+    const { size } = await handle.stat();
+    if (size === 0) return true;
+    const last = Buffer.alloc(1);
+    await handle.read(last, 0, 1, size - 1);
+    return last[0] === 0x0a;
+  } finally {
+    await handle.close();
+  }
 }
 
 export async function readLog<T = Record<string, unknown>>(

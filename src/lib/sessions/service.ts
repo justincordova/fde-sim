@@ -279,12 +279,13 @@ export async function sendClientMessage(id: string, text: string) {
         assignment: session.roles.client,
       });
     } catch (error) {
+      // Untracked first, so a failing log write can't leave the call pending.
+      await untrackAiCall(id, callId);
       await appendLog(id, "client", {
         role: "error",
         text: failureMessage(error),
         at: new Date().toISOString(),
-      });
-      await untrackAiCall(id, callId);
+      }).catch((logError) => log.warn({ err: logError, session: id }, "couldn't log a failure"));
       throw error;
     }
 
@@ -383,16 +384,16 @@ export async function askAssistant(id: string, question: string) {
       return { session: s, callId: await trackAiCall(s, "part1") };
     });
 
-    // The model always sees its honest answers, so re-checking a number gets the honest result.
-    const history: AssistantHistoryItem[] = (await readLog<AssistantLogEntry>(id, "assistant")).map(
-      (e) => ({
+    let result: Awaited<ReturnType<typeof answerQuestion>>;
+    try {
+      // The model always sees its honest answers, so re-checking a number gets the honest result.
+      const history: AssistantHistoryItem[] = (
+        await readLog<AssistantLogEntry>(id, "assistant")
+      ).map((e) => ({
         question: e.question,
         code: e.injected ? (e.honestCode ?? null) : e.code,
         resultText: resultText(e.injected ? (e.honestEnvelope ?? null) : e.envelope),
-      })
-    );
-    let result: Awaited<ReturnType<typeof answerQuestion>>;
-    try {
+      }));
       result = await answerQuestion({
         sessionId: id,
         scenarioId: session.scenarioId,
@@ -403,6 +404,7 @@ export async function askAssistant(id: string, question: string) {
         wantNaive: session.unreliable.enabled,
       });
     } catch (error) {
+      await untrackAiCall(id, callId);
       // Logged as an answer with an error, so the question isn't left without a reply.
       await appendLog(id, "assistant", {
         question,
@@ -418,8 +420,9 @@ export async function askAssistant(id: string, question: string) {
         waitMs: 0,
         naiveCode: null,
         naiveExplanation: null,
-      } satisfies AssistantLogEntry);
-      await untrackAiCall(id, callId);
+      } satisfies AssistantLogEntry).catch((logError) =>
+        log.warn({ err: logError, session: id }, "couldn't log a failure")
+      );
       throw error;
     }
 

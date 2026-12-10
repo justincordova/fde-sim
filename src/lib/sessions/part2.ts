@@ -530,12 +530,15 @@ export async function askCoach(sessionId: string, message: string, serverPy: str
         assignment: session.roles.coach,
       });
     } catch (error) {
+      // Untracked first, so a failing log write can't leave the call pending.
+      await untrackAiCall(sessionId, callId);
       await appendLog(sessionId, "coach", {
         role: "error",
         text: failureMessage(error),
         at: new Date().toISOString(),
-      });
-      await untrackAiCall(sessionId, callId);
+      }).catch((logError) =>
+        log.warn({ err: logError, session: sessionId }, "couldn't log a failure")
+      );
       throw error;
     }
 

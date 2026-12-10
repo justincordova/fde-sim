@@ -3,10 +3,11 @@ import { z } from "zod/v4";
 import type { RoleAssignment } from "@/lib/config/schema";
 import { getExecutor } from "@/lib/executor";
 import { type ChatMessage, chatJson } from "@/lib/providers";
-import { TIMEOUT_BOUNDS } from "../../../shared/runner.ts";
+import { TIMEOUT_BOUNDS, TOOL_RESULT_MARKER } from "../../../shared/runner.ts";
 import { UNTRUSTED_RULE, untrusted } from "./untrusted";
 
-export const RESULT_MARKER = "__FDE_SIM_RESULT__";
+/** The same marker both runner scripts print before their envelope. */
+export const RESULT_MARKER = TOOL_RESULT_MARKER;
 export const MAX_REPAIRS = 2;
 export const ASSISTANT_RUN_TIMEOUT_MS = TIMEOUT_BOUNDS.assistant.default;
 
@@ -33,7 +34,11 @@ export type Envelope =
   | { status: "error"; kind: string; error: string; printed: string };
 
 export function parseEnvelope(stdout: string): Envelope | null {
-  const line = stdout.split("\n").find((l) => l.startsWith(RESULT_MARKER));
+  // The runner prints its envelope last, so the last marker line is the real one.
+  const line = stdout
+    .split("\n")
+    .reverse()
+    .find((l) => l.startsWith(RESULT_MARKER));
   if (!line) return null;
   try {
     return JSON.parse(line.slice(RESULT_MARKER.length)) as Envelope;
