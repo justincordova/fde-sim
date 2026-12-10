@@ -41,7 +41,7 @@ describe.each(ids)("seed scenario %s", (id) => {
     for (const c of scenario.tool.cases) expect(publicJson).not.toContain(c.name);
   });
 
-  it("uses its track's timers: 10 + 20 for practice, the real assessment's 15 + 30 otherwise", () => {
+  it("uses its track's timers: 10 + 20 for practice, the full-length 15 + 30 otherwise", () => {
     expect(scenario.timers).toEqual(
       scenario.track === "practice"
         ? { part1Minutes: 10, part2Minutes: 20 }

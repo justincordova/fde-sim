@@ -299,7 +299,7 @@ export interface DataPreview {
   rows: string[][];
 }
 
-/** Enough to show every row of a typical extract, as the real assessment lets you scroll the file. */
+/** Enough to show every row of a typical extract, as these assessments let you scroll the file. */
 export const PREVIEW_ROWS = 2000;
 
 export async function dataPreviews(id: string): Promise<DataPreview[]> {

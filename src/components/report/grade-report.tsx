@@ -158,7 +158,7 @@ function isFirstView(sessionId: string, version: number | null): boolean {
   return first;
 }
 
-/** The lead figure: hidden tests passed, which is what the real assessment scores on. */
+/** The lead figure: hidden tests passed, which is what these assessments score on. */
 function HiddenTestsFigure({
   grade,
   dim,
