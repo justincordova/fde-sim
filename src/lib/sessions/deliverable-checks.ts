@@ -47,16 +47,19 @@ export interface PlanCheck {
   wordsInRange: boolean;
 }
 
+/**
+ * `headings` counts sections with something written under them: the editor always stores all six
+ * heading names, so a heading alone says nothing.
+ */
 export function checkPlan(text: string): PlanCheck {
-  const lines = text.split("\n").map(normalize);
+  const sections = splitPlan(text);
   const found: string[] = [];
   const missing: string[] = [];
   PLAN_HEADINGS.forEach((heading, i) => {
-    const target = NORMALIZED_HEADINGS[i] ?? "";
-    (lines.some((line) => isHeadingLine(line, target)) ? found : missing).push(heading);
+    ((sections[i] ?? "").trim() !== "" ? found : missing).push(heading);
   });
   // Only what's written under the headings counts, not the heading names themselves.
-  const words = splitPlan(text).reduce((sum, section) => sum + countWords(section), 0);
+  const words = sections.reduce((sum, section) => sum + countWords(section), 0);
   return {
     headings: { found, missing, total: PLAN_HEADINGS.length },
     words,
@@ -80,8 +83,8 @@ export function describeDeliverableChecks(plan: string, note: string): string {
   const p = checkPlan(plan);
   const n = checkNote(note);
   return [
-    `Plan headings: ${p.headings.found.length} of ${p.headings.total}${
-      p.headings.missing.length > 0 ? ` (missing: ${p.headings.missing.join("; ")})` : ""
+    `Plan sections filled in: ${p.headings.found.length} of ${p.headings.total}${
+      p.headings.missing.length > 0 ? ` (empty: ${p.headings.missing.join("; ")})` : ""
     }.`,
     `Plan length: ${p.words} words (target ${PLAN_WORDS.min}–${PLAN_WORDS.max}, ${
       p.wordsInRange ? "within" : "outside"
@@ -151,4 +154,38 @@ function splitExact(text: string): string[] | null {
 export function joinPlan(sections: readonly string[]): string {
   if (sections.every((s) => s === "")) return "";
   return PLAN_HEADINGS.map((heading, i) => `${heading}:\n${sections[i] ?? ""}`).join("\n\n");
+}
+
+/**
+ * Puts a box's new text into the sections. Heading lines inside it (a whole plan pasted into one
+ * box, or the next heading typed out) move what follows them to that heading's box, so the stored
+ * text always splits back into the same six boxes.
+ */
+export function placeSection(sections: readonly string[], index: number, value: string): string[] {
+  const next = [...sections];
+  const parts: string[][] = PLAN_HEADINGS.map(() => []);
+  let current = index;
+  let moved = false;
+  for (const line of value.split("\n")) {
+    const at = NORMALIZED_HEADINGS.findIndex((h) => isHeadingLine(normalize(line), h));
+    if (at >= 0) {
+      current = at;
+      moved = true;
+      const rest = /[:–—]\s*(.*)$/.exec(line)?.[1] ?? "";
+      if (rest.trim() !== "") parts[current]?.push(rest);
+      continue;
+    }
+    parts[current]?.push(line);
+  }
+  if (!moved) {
+    next[index] = value;
+    return next;
+  }
+  next[index] = (parts[index] ?? []).join("\n").trim();
+  parts.forEach((lines, i) => {
+    const text = lines.join("\n").trim();
+    if (i === index || text === "") return;
+    next[i] = [next[i]?.trim(), text].filter(Boolean).join("\n\n");
+  });
+  return next;
 }

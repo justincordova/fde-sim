@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { checkPlan, joinPlan, PLAN_HEADINGS, splitPlan } from "@/lib/sessions/deliverable-checks";
+import {
+  checkPlan,
+  joinPlan,
+  PLAN_HEADINGS,
+  placeSection,
+  splitPlan,
+} from "@/lib/sessions/deliverable-checks";
 
 const six = (fill: (i: number) => string) => PLAN_HEADINGS.map((_, i) => fill(i));
 
@@ -18,9 +24,31 @@ describe("plan sections", () => {
     expect(splitPlan(joinPlan(one))).toEqual(one);
   });
 
-  it("stores every heading, so the heading check passes", () => {
+  it("counts a section only when something is written in it", () => {
     const text = joinPlan(six((i) => (i === 0 ? "Something" : "")));
-    expect(checkPlan(text).headings.missing).toEqual([]);
+    expect(checkPlan(text).headings.found).toEqual(["The problem"]);
+    expect(checkPlan(text).headings.missing).toHaveLength(5);
+  });
+
+  it("moves text after a heading typed or pasted into a box to that heading's box", () => {
+    const empty = six(() => "");
+    const typed = placeSection(empty, 0, "Dupes.\n\nWhat I learned and assume:\nPaid twice");
+    expect(typed.slice(0, 2)).toEqual(["Dupes.", "Paid twice"]);
+    expect(splitPlan(joinPlan(typed))).toEqual(typed);
+
+    const pasted = placeSection(empty, 0, joinPlan(six((i) => `part ${i + 1}`)));
+    expect(pasted).toEqual(six((i) => `part ${i + 1}`));
+    expect(splitPlan(joinPlan(pasted))).toEqual(pasted);
+  });
+
+  it("keeps a box's text as typed when it has no heading in it", () => {
+    expect(
+      placeSection(
+        six(() => ""),
+        2,
+        "Step one\n"
+      )[2]
+    ).toBe("Step one\n");
   });
 
   it("counts only the words written under the headings", () => {

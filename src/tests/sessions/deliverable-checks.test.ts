@@ -20,11 +20,15 @@ describe("plan checks", () => {
   it("accepts Markdown, numbering, case, '&' and text after a colon", () => {
     const plan = [
       "## The Problem",
+      "Paid twice.",
       "**What I learned and assume:** they pay twice",
       "1. The parts",
+      "Group, then compare.",
       "- The things & how they link — payments to vendors",
       "THE FIRST VERSION IN A WEEK",
+      "A script.",
       "Risks and tradeoffs:",
+      "Missed matches.",
     ].join("\n");
     expect(checkPlan(plan).headings.missing).toEqual([]);
   });
@@ -60,7 +64,7 @@ describe("note checks", () => {
 describe("grader summary", () => {
   it("states headings, plan length and note length", () => {
     const text = describeDeliverableChecks("The problem:\nx", words(70));
-    expect(text).toContain("Plan headings: 1 of 6 (missing: What I learned and assume;");
+    expect(text).toContain("Plan sections filled in: 1 of 6 (empty: What I learned and assume;");
     expect(text).toContain("Plan length: 1 words (target 200–300, outside the target)");
     expect(text).toContain("Note length: 70 words (limit 60, over the limit)");
   });

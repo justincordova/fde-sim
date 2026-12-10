@@ -7,6 +7,7 @@ import {
   PLAN_HEADINGS,
   PLAN_HINTS,
   PLAN_WORDS,
+  placeSection,
   splitPlan,
 } from "@/lib/sessions/deliverable-checks";
 import { api } from "@/utils/api-client";
@@ -102,7 +103,7 @@ export function PlanEditor({
   const inRange = words >= PLAN_WORDS.min && words <= PLAN_WORDS.max;
 
   const setSection = (index: number, value: string) =>
-    change(joinPlan(sections.map((s, i) => (i === index ? value : s))));
+    change(joinPlan(placeSection(sections, index, value)));
 
   const logPaste = (length: number) =>
     void api(`/api/sessions/${sessionId}/events`, {
