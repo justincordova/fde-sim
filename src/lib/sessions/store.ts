@@ -246,6 +246,8 @@ export async function loadPublicSnapshot(id: string, scenarioId: string): Promis
     const raw = JSON.parse(
       await readFile(path.join(sessionDir(id), "scenario-snapshot", "scenario.json"), "utf8")
     );
+    // Only the older format falls back; a damaged current snapshot is still an error.
+    if (raw?.schemaVersion !== undefined && raw.schemaVersion !== 1) throw error;
     return {
       id: scenarioId,
       ...LegacySnapshotSchema.parse(raw),
