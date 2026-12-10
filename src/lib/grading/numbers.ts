@@ -179,7 +179,8 @@ export function valueMatches(
   const t = Math.abs(truth);
   if (Math.abs(c - t) <= tolerance + 1e-9) return true;
   if (form.estimate) return near(roundToPlace(t, lastNonzeroPlace(c)), c);
-  return near(roundToPlace(t, 10 ** -form.decimals), c);
+  // Any correct rounding counts, so "1.01" for 1.005 and "13%" or "12%" for 12.5% both match.
+  return Math.abs(c - t) <= 0.5 * 10 ** -form.decimals + 1e-9;
 }
 
 /** The factor that converts a fact's value into the claim's unit, or null when incompatible. */
@@ -321,7 +322,8 @@ export interface AssistantRuling {
 /**
  * Applies the grader's rulings: an assistant number measuring the same quantity but outside
  * tolerance is wrong (the user relied on it without checking); a different quantity isn't.
- * Claims the grader didn't rule on stay assistant-sourced, which never counts as wrong.
+ * A claim the grader didn't rule on is checked as the fact it was mapped to, so leaving a ruling
+ * out can't lift the cap; the quote and unit checks in `wrongOrUnverified` still apply.
  */
 export function applyAssistantRulings(
   claims: CheckedClaim[],
@@ -330,8 +332,12 @@ export function applyAssistantRulings(
 ): CheckedClaim[] {
   return claims.map((claim, i) => {
     if (claim.status !== "assistant-sourced") return claim;
-    const ruling = rulings.find((r) => r.claimIndex === i);
-    if (!ruling) return claim;
+    const ruling = rulings.find((r) => r.claimIndex === i) ?? {
+      claimIndex: i,
+      sameQuantity: true,
+      explanation:
+        "The grader didn't rule on it, so it's checked against the fact it was mapped to.",
+    };
     if (!ruling.sameQuantity) {
       return { ...claim, status: "different-quantity", explanation: ruling.explanation };
     }

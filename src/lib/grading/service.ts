@@ -60,7 +60,10 @@ function gradesDir(sessionId: string) {
 }
 
 export async function listGradeVersions(sessionId: string): Promise<number[]> {
-  const files = await readdir(gradesDir(sessionId)).catch(() => [] as string[]);
+  const files = await readdir(gradesDir(sessionId)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [] as string[];
+    throw error;
+  });
   return files
     .map((f) => /^(\d+)\.json$/.exec(f)?.[1])
     .filter((n): n is string => n !== undefined)
@@ -351,14 +354,6 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
   if (!isOver(session)) throw new GradingError("A session can only be graded after it's finished.");
   const scenario = await loadScenarioSnapshot(sessionId);
   const key = await loadAnswerKeySnapshot(sessionId);
-  const logs: Logs = {
-    client: await readLog<ClientLogEntry>(sessionId, "client"),
-    assistant: await readLog<AssistantLogEntry>(sessionId, "assistant"),
-    coach: await readLog<CoachLogEntry>(sessionId, "coach"),
-    runs: await readLog<TestRunLogEntry>(sessionId, "runs"),
-    coachRuns: await readLog<CoachRunLogEntry>(sessionId, "coach-runs"),
-    events: await readLog(sessionId, "events"),
-  };
 
   // Hidden tests need the executor. If it's unavailable, the grade is saved incomplete and a
   // re-grade tries again.
@@ -372,6 +367,15 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
   }
   // Hidden tests wait out the save grace period, so reload for the final deliverables.
   session = await withSessionLock(sessionId, () => loadSession(sessionId));
+  // Logs too, so the transcript and the deliverables come from the same moment.
+  const logs: Logs = {
+    client: await readLog<ClientLogEntry>(sessionId, "client"),
+    assistant: await readLog<AssistantLogEntry>(sessionId, "assistant"),
+    coach: await readLog<CoachLogEntry>(sessionId, "coach"),
+    runs: await readLog<TestRunLogEntry>(sessionId, "runs"),
+    coachRuns: await readLog<CoachRunLogEntry>(sessionId, "coach-runs"),
+    events: await readLog(sessionId, "events"),
+  };
   const code = session.deliverables.serverPy.text;
 
   let lastServerPy = "";

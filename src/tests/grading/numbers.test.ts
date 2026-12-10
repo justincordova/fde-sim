@@ -53,6 +53,13 @@ describe("valueMatches", () => {
     expect(valueMatches(5000, 4812, exact, 0)).toBe(false);
   });
 
+  it("accepts either rounding of a value that sits exactly halfway", () => {
+    expect(valueMatches(12, 12.5, exact, 0)).toBe(true);
+    expect(valueMatches(13, 12.5, exact, 0)).toBe(true);
+    expect(valueMatches(1.01, 1.005, { decimals: 2, estimate: false }, 0)).toBe(true);
+    expect(valueMatches(11, 12.5, exact, 0)).toBe(false);
+  });
+
   it("accepts anything within the fact's tolerance, ignoring sign", () => {
     expect(valueMatches(2122.92, -2122.92, { decimals: 2, estimate: false }, 0.01)).toBe(true);
     expect(valueMatches(100.5, 100, { decimals: 1, estimate: false }, 1)).toBe(true);
@@ -246,5 +253,9 @@ describe("checkClaims", () => {
       context
     );
     expect(different[0]).toMatchObject({ status: "different-quantity", counts: false });
+
+    // Leaving the ruling out can't lift the cap: code checks it as the mapped fact.
+    const unruled = applyAssistantRulings(claims, [], context);
+    expect(unruled[0]).toMatchObject({ status: "wrong", counts: true });
   });
 });
