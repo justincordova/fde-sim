@@ -20,7 +20,7 @@ import {
   SessionRuleError,
   transition,
 } from "@/lib/sessions/engine";
-import { migrateSession, SessionSchema } from "@/lib/sessions/schema";
+import { migrateSession, type Session, SessionSchema } from "@/lib/sessions/schema";
 
 const T0 = Date.parse("2026-12-08T15:00:00.000Z");
 const MIN = 60_000;
@@ -30,17 +30,29 @@ const base: NewSessionInput = {
   scenarioId: "dup",
   scenarioHash: "h",
   runnerVersion: "1",
-  mode: "exam",
-  timers: { enabled: true, part1Minutes: 15, part2Minutes: 30 },
-  ignoreAiWait: false,
+  timers: { part1Minutes: 15, part2Minutes: 30 },
   unreliable: { enabled: false, probability: 0.3 },
   roles: { client: role, assistant: role, coach: role, grader: role, generator: role },
   serverPy: "def tool(rows: list[dict]) -> dict:\n    return {}\n",
 };
 
 const exam = () => createSession(base, T0);
-const practice = (timersOn = true) =>
-  createSession({ ...base, mode: "practice", timers: { ...base.timers, enabled: timersOn } }, T0);
+/** An older practice-mode session as saved on disk. New sessions can't be created this way. */
+const legacyPractice = ({ timersOn = true, ignoreAiWait = false } = {}): Session => {
+  const s = createSession(base, T0);
+  return {
+    ...s,
+    mode: "practice",
+    ignoreAiWait,
+    timers: { ...s.timers, enabled: timersOn },
+    part1: { ...s.part1, deadline: timersOn ? s.part1.deadline : null },
+  };
+};
+/** Older practice sessions could be saved paused; new ones can't pause. */
+const pausedAt = (s: Session, at: number): Session => ({
+  ...s,
+  pausedAt: new Date(at).toISOString(),
+});
 
 describe("deadlines and finalization", () => {
   it("ends Part 1 at its deadline, then auto-starts Part 2 two minutes later in exam mode", () => {
@@ -61,31 +73,38 @@ describe("deadlines and finalization", () => {
     expect(result.part2Ended).toBe(true);
   });
 
-  it("practice mode waits for Start Part 2 instead of auto-starting", () => {
-    const s = advance(practice(), T0 + 60 * MIN).session;
+  it("still lets an older practice session wait for Start Part 2", () => {
+    const s = advance(legacyPractice(), T0 + 60 * MIN).session;
     expect(s.state).toBe("between");
     expect(s.part2AutoStartAt).toBeNull();
   });
 
-  it("practice with timers off has no deadlines", () => {
-    const s = practice(false);
-    expect(s.part1.deadline).toBeNull();
+  it("still runs an older untimed practice session without deadlines", () => {
+    const s = legacyPractice({ timersOn: false });
     expect(advance(s, T0 + 1000 * MIN).session.state).toBe("part1");
   });
 
-  it("exam mode always has timers, even if they were switched off", () => {
-    const s = createSession({ ...base, timers: { ...base.timers, enabled: false } }, T0);
-    expect(s.timers.enabled).toBe(true);
+  it("runs every new session under exam rules, on the timers it's given", () => {
+    const s = createSession({ ...base, timers: { part1Minutes: 10, part2Minutes: 20 } }, T0);
+    expect(s).toMatchObject({
+      mode: "exam",
+      timers: { enabled: true, part1Minutes: 10, part2Minutes: 20 },
+      ignoreAiWait: false,
+      pausedAt: null,
+    });
+    expect(s.part1.deadline).toBe(new Date(T0 + 10 * MIN).toISOString());
   });
 });
 
-describe("pausing", () => {
-  it("isn't allowed in exam mode", () => {
-    expect(() => transition(exam(), "pause", T0)).toThrow(SessionRuleError);
+describe("older paused sessions", () => {
+  it("can't be used until resumed", () => {
+    expect(() =>
+      transition(pausedAt(legacyPractice(), T0 + MIN), "finish-part1", T0 + 2 * MIN)
+    ).toThrow(SessionRuleError);
   });
 
   it("moves the deadline later by the paused time and records the pause", () => {
-    const paused = transition(practice(), "pause", T0 + MIN);
+    const paused = pausedAt(legacyPractice(), T0 + MIN);
     expect(access(paused).client).toBe("none");
     expect(advance(paused, T0 + 60 * MIN).session.state).toBe("part1");
     const resumed = transition(paused, "resume", T0 + 11 * MIN);
@@ -94,7 +113,7 @@ describe("pausing", () => {
   });
 
   it("rejects writes while paused", () => {
-    const paused = transition(practice(), "pause", T0 + MIN);
+    const paused = pausedAt(legacyPractice(), T0 + MIN);
     expect(() => checkDeliverableSave(paused, "plan", T0 + 2 * MIN, T0 + 2 * MIN)).toThrow(
       /paused/
     );
@@ -102,8 +121,8 @@ describe("pausing", () => {
 });
 
 describe("panel access", () => {
-  it("opens every Part 1 tool from the first minute, in both modes", () => {
-    for (const s of [exam(), practice()]) {
+  it("opens every Part 1 tool from the first minute, in old practice sessions too", () => {
+    for (const s of [exam(), legacyPractice()]) {
       expect(access(s)).toMatchObject({
         client: "use",
         assistant: "use",
@@ -188,8 +207,8 @@ describe("revision conflicts", () => {
 });
 
 describe("AI wait", () => {
-  it("only moves the deadline in practice with 'Don't count AI waits', beyond 3 s", () => {
-    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+  it("only moves the deadline in old practice sessions with 'Don't count AI waits', beyond 3 s", () => {
+    const on = legacyPractice({ ignoreAiWait: true });
     const moved = recordAiWait(on, "part1", 8000);
     expect(
       Date.parse(moved.part1.deadline as string) - Date.parse(on.part1.deadline as string)
@@ -202,7 +221,7 @@ describe("AI wait", () => {
 
 describe("review fixes", () => {
   it("records an open pause when a paused session is abandoned", () => {
-    const paused = transition(practice(), "pause", T0 + 5 * MIN);
+    const paused = pausedAt(legacyPractice(), T0 + 5 * MIN);
     const abandoned = transition(paused, "abandon", T0 + 9 * MIN);
     expect(abandoned.state).toBe("abandoned");
     expect(abandoned.pauses).toEqual([
@@ -215,8 +234,8 @@ describe("review fixes", () => {
   });
 
   it("doesn't move the deadline for AI wait while paused (resume already does)", () => {
-    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
-    const paused = transition(on, "pause", T0 + MIN);
+    const on = legacyPractice({ ignoreAiWait: true });
+    const paused = pausedAt(on, T0 + MIN);
     expect(recordAiWait(paused, "part1", 30_000).part1.deadline).toBe(on.part1.deadline);
     expect(recordAiWait(on, "part1", 30_000).part1.deadline).toBe(
       new Date(T0 + 15 * MIN + 27_000).toISOString()
@@ -224,7 +243,7 @@ describe("review fixes", () => {
   });
 
   it("holds a deadline for a pending AI call with Don't count AI waits, so the reply can still count", () => {
-    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+    const on = legacyPractice({ ignoreAiWait: true });
     const deadline = T0 + 15 * MIN;
     const asking = beginAiCall(on, "part1", "c1", deadline - 10_000);
     // The deadline passes while waiting: the part stays open.
@@ -237,9 +256,9 @@ describe("review fixes", () => {
   });
 
   it("ignores pending calls without the setting, and stale ones", () => {
-    const off = beginAiCall(practice(), "part1", "c1", T0);
+    const off = beginAiCall(legacyPractice(), "part1", "c1", T0);
     expect(off.aiPending).toEqual([]);
-    const on = createSession({ ...base, mode: "practice", ignoreAiWait: true }, T0);
+    const on = legacyPractice({ ignoreAiWait: true });
     // Started long enough before the deadline that it's stale by the time the deadline passes.
     const stale = beginAiCall(on, "part1", "c1", T0 + 15 * MIN - AI_PENDING_MAX_MS - 1);
     expect(advance(stale, T0 + 15 * MIN).session.state).toBe("between");
@@ -259,13 +278,13 @@ describe("checkpoints", () => {
   });
 
   it("moves them later by a pause", () => {
-    const paused = transition(practice(), "pause", T0 + MIN);
+    const paused = pausedAt(legacyPractice(), T0 + MIN);
     const resumed = transition(paused, "resume", T0 + 6 * MIN);
     expect(checkpoints(resumed)).toEqual({ plan: at(15 * MIN), note: at(18 * MIN) });
   });
 
   it("has none with timers off", () => {
-    expect(checkpoints(practice(false))).toEqual({ plan: null, note: null });
+    expect(checkpoints(legacyPractice({ timersOn: false }))).toEqual({ plan: null, note: null });
   });
 });
 
@@ -274,7 +293,7 @@ describe("late client message", () => {
     expect(lateMessageDueAt(exam(), 8, 15)).toBe(T0 + 8 * MIN);
     const long = createSession({ ...base, timers: { ...base.timers, part1Minutes: 30 } }, T0);
     expect(lateMessageDueAt(long, 8, 15)).toBe(T0 + 16 * MIN);
-    expect(lateMessageDueAt(practice(false), 8, 15)).toBe(T0 + 8 * MIN);
+    expect(lateMessageDueAt(legacyPractice({ timersOn: false }), 8, 15)).toBe(T0 + 8 * MIN);
     expect(lateMessageDueAt(exam(), 15, 15)).toBeNull();
   });
 
@@ -293,7 +312,7 @@ describe("late client message", () => {
   });
 
   it("doesn't count paused time and waits while paused", () => {
-    const paused = transition(practice(), "pause", T0 + 2 * MIN);
+    const paused = pausedAt(legacyPractice(), T0 + 2 * MIN);
     expect(lateMessageDue(paused, 8, 15, T0 + 9 * MIN)).toBe(false);
     const resumed = transition(paused, "resume", T0 + 12 * MIN);
     expect(lateMessageDue(resumed, 8, 15, T0 + 17 * MIN)).toBe(false);

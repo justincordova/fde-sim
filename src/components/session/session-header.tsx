@@ -1,8 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
-import { Pill } from "@/components/ui/pill";
 import type { PublicSession } from "@/lib/sessions/view";
 import { CheckpointTimeline } from "./checkpoint-timeline";
 import { Countdown } from "./countdown";
@@ -24,21 +22,11 @@ export function SessionHeader({
   const deadline =
     s.state === "part1" ? s.part1.deadline : s.state === "part2" ? s.part2.deadline : null;
   const limitMinutes = s.state === "part2" ? s.timers.part2Minutes : s.timers.part1Minutes;
-  const canPause =
-    s.mode === "practice" && s.timers.enabled && (s.state === "part1" || s.state === "part2");
 
   return (
     <div className="relative border-b border-rule bg-sheet">
       <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-[12px] text-ink-faint">
-            <Pill
-              tone={s.mode === "exam" ? "flag" : "neutral"}
-              className="h-[18px] px-1.5 text-[10.5px]"
-            >
-              {s.mode === "exam" ? "Exam" : "Practice"}
-            </Pill>
-          </p>
           <h1
             className="truncate text-[17px] font-semibold tracking-[-0.01em]"
             title={s.scenario.title}
@@ -63,9 +51,6 @@ export function SessionHeader({
           </span>
         )}
         <div className="flex items-center gap-2">
-          {canPause && !s.pausedAt && (
-            <Button onClick={() => void onTransition("pause")}>Pause</Button>
-          )}
           {s.state === "part1" && !s.pausedAt && (
             <ConfirmButton
               label="Submit"

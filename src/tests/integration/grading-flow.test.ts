@@ -150,16 +150,13 @@ beforeEach(async () => {
   if (current) await service.applyTransition(current.id, "abandon");
 });
 
-const practice = {
+const startInput = {
   scenarioId: SCENARIO,
-  mode: "practice" as const,
-  timers: { enabled: true, part1Minutes: 15, part2Minutes: 30 },
-  ignoreAiWait: false,
   unreliable: { enabled: false, probability: 0.3 },
 };
 
 async function finishedSession(code: string | null) {
-  const { id } = await service.startSession(practice);
+  const { id } = await service.startSession(startInput);
   const save = (name: "plan" | "note", text: string) =>
     service.saveDeliverable(id, name, {
       text,
@@ -247,7 +244,7 @@ describe("grading a finished session", () => {
     const fake = graderAdapter({ injectionFactId: "payment_rows" });
     providers.setAdapterOverride(() => fake);
     const { id } = await service.startSession({
-      ...practice,
+      ...startInput,
       unreliable: { enabled: true, probability: 1 },
     });
     let s = await service.askAssistant(id, "How many payments are there?");
@@ -292,7 +289,7 @@ describe("grading a finished session", () => {
 
   it("refuses to grade a session that isn't over", async () => {
     providers.setAdapterOverride(() => graderAdapter());
-    const { id } = await service.startSession(practice);
+    const { id } = await service.startSession(startInput);
     await expect(grading.gradeSession(id)).rejects.toBeInstanceOf(grading.GradingError);
   });
 });

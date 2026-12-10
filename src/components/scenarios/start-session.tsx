@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ChevronLeft, CircleAlert, Dices, Flag, Timer } from "lucide-react";
+import { ChevronLeft, CircleAlert, Dices, Timer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { type ApiClientError, api } from "@/utils/api-client";
-import { cn } from "@/utils/cn";
 
 interface ScenarioSummary {
   id: string;
@@ -30,84 +29,10 @@ interface PreflightFailure {
   message: string;
 }
 
-function Choice({
-  selected,
-  Icon,
-  title,
-  detail,
-  onSelect,
-}: {
-  selected: boolean;
-  Icon: typeof Flag;
-  title: string;
-  detail: string;
-  onSelect: () => void;
-}) {
-  return (
-    <label
-      className={cn(
-        "relative flex cursor-pointer gap-3 rounded-xl border p-4 shadow-card transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:shadow-[0_0_0_2px_var(--sheet),0_0_0_4px_var(--ledger)]",
-        selected
-          ? "border-ledger bg-ledger-soft/50 ring-1 ring-ledger"
-          : "border-rule bg-sheet hover:border-rule-strong"
-      )}
-    >
-      <input type="radio" name="mode" checked={selected} onChange={onSelect} className="sr-only" />
-      <span
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors",
-          selected
-            ? "border-ledger/30 bg-sheet text-ledger"
-            : "border-rule bg-sheet-2 text-ink-muted"
-        )}
-      >
-        <Icon className="size-4" strokeWidth={1.9} />
-      </span>
-      <span>
-        <span className="block text-[14.5px] font-semibold">{title}</span>
-        <span className="block text-[13px] leading-relaxed text-ink-muted">{detail}</span>
-      </span>
-    </label>
-  );
-}
-
-function MinutesInput({
-  label,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  value: number;
-  onChange: (n: number) => void;
-  disabled: boolean;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-[14px]">
-      <span className="w-14 text-ink-muted">{label}</span>
-      <input
-        type="number"
-        min={1}
-        max={240}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(Math.max(1, Math.min(240, Number(e.target.value) || 1)))}
-        className="field w-20 px-2 py-1 font-mono text-[14px]"
-      />
-      <span className="text-ink-muted">minutes</span>
-    </label>
-  );
-}
-
 export function StartSession({ scenarioId }: { scenarioId: string }) {
   const router = useRouter();
   const [scenario, setScenario] = useState<ScenarioSummary | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"exam" | "practice">("exam");
-  const [timersOn, setTimersOn] = useState(true);
-  const [part1, setPart1] = useState(15);
-  const [part2, setPart2] = useState(30);
-  const [ignoreAiWait, setIgnoreAiWait] = useState(false);
   const [unreliable, setUnreliable] = useState(false);
   const [probability, setProbability] = useState(30);
   const [starting, setStarting] = useState(false);
@@ -121,10 +46,6 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         const found = scenarios.find((s) => s.id === scenarioId) ?? null;
         if (!found) setLoadError("Scenario not found.");
         setScenario(found);
-        if (found?.timers) {
-          setPart1(found.timers.part1Minutes);
-          setPart2(found.timers.part2Minutes);
-        }
       })
       .catch((err: Error) => setLoadError(err.message));
     api<{ current: { id: string } | null }>("/api/sessions")
@@ -132,7 +53,6 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
       .catch(() => undefined);
   }, [scenarioId]);
 
-  const timersEnabled = mode === "exam" || timersOn;
   const [confirmStart, setConfirmStart] = useState(false);
 
   const start = async () => {
@@ -144,9 +64,6 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         method: "POST",
         body: {
           scenarioId,
-          mode,
-          timers: { enabled: timersEnabled, part1Minutes: part1, part2Minutes: part2 },
-          ignoreAiWait: mode === "practice" && timersEnabled && ignoreAiWait,
           unreliable: { enabled: unreliable, probability: probability / 100 },
         },
       });
@@ -213,6 +130,9 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
     );
   }
 
+  const part1 = scenario.timers?.part1Minutes ?? 15;
+  const part2 = scenario.timers?.part2Minutes ?? 30;
+
   return (
     <main className="mx-auto max-w-[1120px] px-8 pt-8 pb-24">
       <Link
@@ -229,7 +149,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             Set up your session
           </h1>
           <p className="mt-1.5 text-[14.5px] text-ink-muted">
-            Choose how strict it is. You can't change these once it starts.
+            Every session runs like the real test. You can't change these once it starts.
           </p>
 
           {unfinished && (
@@ -255,68 +175,29 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             </div>
           )}
 
-          <fieldset className="mt-8">
-            <legend className="mb-3 text-[14px] font-semibold">Mode</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Choice
-                selected={mode === "exam"}
-                Icon={Flag}
-                title="Exam"
-                detail="Like the real test: timers on, no pausing, Part 2 starts two minutes after Part 1."
-                onSelect={() => setMode("exam")}
-              />
-              <Choice
-                selected={mode === "practice"}
-                Icon={BookOpen}
-                title="Practice"
-                detail="Pause when you need to, and change or turn off the timers."
-                onSelect={() => setMode("practice")}
-              />
-            </div>
-          </fieldset>
-
-          <fieldset className="mt-8 rounded-xl border border-rule bg-sheet p-5 shadow-card">
-            <legend className="sr-only">Timers</legend>
-            <div className="flex items-center justify-between gap-4">
-              <p className="flex items-center gap-2 text-[14px] font-semibold">
-                <Timer className="size-4 text-ink-faint" strokeWidth={1.8} />
-                Timers
-              </p>
-              {mode === "practice" && (
-                <Switch checked={timersOn} onChange={setTimersOn} label="Use timers" />
-              )}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-8">
-              <MinutesInput
-                label="Part 1"
-                value={part1}
-                onChange={setPart1}
-                disabled={!timersEnabled}
-              />
-              <MinutesInput
-                label="Part 2"
-                value={part2}
-                onChange={setPart2}
-                disabled={!timersEnabled}
-              />
-            </div>
-            {mode === "practice" && timersEnabled && (
-              <div className="mt-4 flex animate-fade-in items-start justify-between gap-6 border-t border-rule pt-4">
-                <span className="text-[14px]">
-                  Don't count AI waits
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-muted">
-                    Waiting for an AI reply beyond 3 seconds moves the deadline later. The session
-                    records that you used this.
-                  </span>
-                </span>
-                <Switch
-                  checked={ignoreAiWait}
-                  onChange={setIgnoreAiWait}
-                  label="Don't count AI waits"
-                />
+          <section
+            aria-labelledby="timers-heading"
+            className="mt-8 rounded-xl border border-rule bg-sheet p-5 shadow-card"
+          >
+            <h2 id="timers-heading" className="flex items-center gap-2 text-[14px] font-semibold">
+              <Timer className="size-4 text-ink-faint" strokeWidth={1.8} />
+              Timers
+            </h2>
+            <dl className="mt-4 flex flex-wrap gap-8 text-[14px]">
+              <div className="flex items-baseline gap-2">
+                <dt className="text-ink-muted">Part 1</dt>
+                <dd className="font-mono">{part1} min</dd>
               </div>
-            )}
-          </fieldset>
+              <div className="flex items-baseline gap-2">
+                <dt className="text-ink-muted">Part 2</dt>
+                <dd className="font-mono">{part2} min</dd>
+              </div>
+            </dl>
+            <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-relaxed text-ink-muted">
+              Set by the scenario. There's no pausing, and Part 2 starts by itself two minutes after
+              Part 1 ends.
+            </p>
+          </section>
 
           <fieldset className="mt-4 rounded-xl border border-rule bg-sheet p-5 shadow-card">
             <legend className="sr-only">Data assistant</legend>
@@ -368,30 +249,21 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
               onConfirm={() => {
                 void start();
               }}
-              title={timersEnabled ? "Start the clock?" : "Start the session?"}
-              description={
-                timersEnabled
-                  ? `Part 1's ${part1}-minute timer starts as soon as the session opens.`
-                  : "Timers are off, so take as long as you like."
-              }
-              confirmLabel={timersEnabled ? "Start the timer" : "Start session"}
+              title="Start the clock?"
+              description={`Part 1's ${part1}-minute timer starts as soon as the session opens.`}
+              confirmLabel="Start the timer"
               cancelLabel="Not yet"
             >
               <ul className="grid gap-1.5 text-ink-muted">
                 <li>
-                  <span className="text-ink">
-                    Part 1, {timersEnabled ? `${part1} min` : "untimed"}:
-                  </span>{" "}
-                  read the brief, ask the client, profile the data, write a plan and a note.
+                  <span className="text-ink">Part 1, {part1} min:</span> read the brief, ask the
+                  client, profile the data, write a plan and a note.
                 </li>
                 <li>
-                  <span className="text-ink">
-                    Part 2, {timersEnabled ? `${part2} min` : "untimed"}:
-                  </span>{" "}
-                  build the tool with the coach.
-                  {mode === "exam" && " It starts by itself 2 minutes after Part 1."}
+                  <span className="text-ink">Part 2, {part2} min:</span> build the tool with the
+                  coach. It starts by itself 2 minutes after Part 1.
                 </li>
-                {mode === "exam" && <li>Exam mode: no pausing once it starts.</li>}
+                <li>No pausing once it starts.</li>
               </ul>
             </ConfirmDialog>
             {!scenario.status.playable && (
@@ -470,7 +342,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 <span className="block text-ink-muted">
                   Read the data, ask the client, profile it with the assistant, then write a plan
                   and a note.
-                  {timersEnabled && <span className="font-mono"> {part1} min.</span>}
+                  <span className="font-mono"> {part1} min.</span>
                 </span>
               </span>
             </li>
@@ -482,7 +354,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 <span className="font-medium">Build the tool</span>
                 <span className="block text-ink-muted">
                   Fill in one FastMCP tool with a coach, scored on hidden tests.
-                  {timersEnabled && <span className="font-mono"> {part2} min.</span>}
+                  <span className="font-mono"> {part2} min.</span>
                 </span>
               </span>
             </li>
@@ -492,5 +364,3 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
     </main>
   );
 }
-
-/** A switch for a yes/no setting. */

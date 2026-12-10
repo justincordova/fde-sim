@@ -100,11 +100,8 @@ afterAll(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-const practice = {
+const startInput = {
   scenarioId: SCENARIO,
-  mode: "practice" as const,
-  timers: { enabled: false, part1Minutes: 15, part2Minutes: 30 },
-  ignoreAiWait: false,
   unreliable: { enabled: false, probability: 0.3 },
 };
 
@@ -115,11 +112,11 @@ async function abandonAll() {
 
 beforeEach(abandonAll);
 
-describe("a full practice session", () => {
+describe("a full session", () => {
   it("runs Part 1 and Part 2 end to end, keeping hidden information server-side", async () => {
     const fake = scriptedAdapter();
     providers.setAdapterOverride(() => fake);
-    const session = await service.startSession(practice);
+    const session = await service.startSession(startInput);
     const id = session.id;
 
     // Gate-based discovery: a vague question earns nothing, a specific one earns the fact.
@@ -271,7 +268,7 @@ describe("a full practice session", () => {
   it("repairs failing assistant code and shows the error when repairs run out", async () => {
     const fake = scriptedAdapter({ assistantCode: "result = dfs['nope']" });
     providers.setAdapterOverride(() => fake);
-    const { id } = await service.startSession(practice);
+    const { id } = await service.startSession(startInput);
     const s = await service.askAssistant(id, "Count something");
     const answer = (await view.publicSession(s)).assistant[0];
     expect(answer?.attempts).toBe(3);
@@ -282,7 +279,7 @@ describe("a full practice session", () => {
 
   it("gives sessions started in the same second their own folders", async () => {
     providers.setAdapterOverride(() => scriptedAdapter());
-    const first = await service.startSession(practice);
+    const first = await service.startSession(startInput);
     await service.applyTransition(first.id, "abandon");
     const now = Date.parse(first.createdAt);
     const second = await store.allocateSessionId(SCENARIO, now);
@@ -292,8 +289,8 @@ describe("a full practice session", () => {
 
   it("refuses to start a second session while one is unfinished", async () => {
     providers.setAdapterOverride(() => scriptedAdapter());
-    await service.startSession(practice);
-    await expect(service.startSession(practice)).rejects.toBeInstanceOf(
+    await service.startSession(startInput);
+    await expect(service.startSession(startInput)).rejects.toBeInstanceOf(
       service.UnfinishedSessionError
     );
   });
@@ -309,7 +306,7 @@ describe("a full practice session", () => {
         );
       },
     }));
-    await expect(service.startSession(practice)).rejects.toBeInstanceOf(service.PreflightError);
+    await expect(service.startSession(startInput)).rejects.toBeInstanceOf(service.PreflightError);
     expect(await store.findUnfinishedSession()).toBeNull();
   });
 });
@@ -317,7 +314,7 @@ describe("a full practice session", () => {
 describe("timer expiry with the tab closed", () => {
   it("finalizes Part 1 and Part 2 from the saved state the next time the session loads", async () => {
     providers.setAdapterOverride(() => scriptedAdapter());
-    const session = await service.startSession({ ...practice, mode: "exam" });
+    const session = await service.startSession(startInput);
     const file = path.join(store.sessionDir(session.id), "session.json");
     const stored = JSON.parse(await readFile(file, "utf8"));
     const longAgo = Date.now() - 3 * 60 * 60_000;
