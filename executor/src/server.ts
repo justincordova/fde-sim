@@ -73,7 +73,10 @@ function readBody(req: IncomingMessage): Promise<unknown> {
       reject(new RequestError("request body took too long"));
       req.destroy();
     }, BODY_TIMEOUT_MS);
-    req.on("close", () => clearTimeout(timer));
+    const done = () => clearTimeout(timer);
+    req.on("end", done);
+    req.on("error", done);
+    req.on("close", done);
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {

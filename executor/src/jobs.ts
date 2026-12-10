@@ -194,8 +194,11 @@ async function stageJob(config: JobConfig, jobId: string, req: ParsedRunRequest)
   }
 }
 
-/** More waiting runs than this for one session means a loop or a flood, not a person. */
-export const MAX_QUEUED_PER_SESSION = 8;
+/**
+ * More waiting runs than this for one session means a loop or a flood, not a person. Validation
+ * queues one solution run per hidden fact at once, so this stays well above that.
+ */
+export const MAX_QUEUED_PER_SESSION = 32;
 
 export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<RunResult> {
   await ensureInfraReady();
