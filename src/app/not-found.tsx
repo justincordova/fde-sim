@@ -10,7 +10,7 @@ export default function NotFound() {
         This page doesn't exist, or the session or scenario it pointed to was removed.
       </p>
       <Link href="/" className={buttonClass("secondary", "mt-6")}>
-        Back to Practice
+        Back to Home
       </Link>
     </main>
   );

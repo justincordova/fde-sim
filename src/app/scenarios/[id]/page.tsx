@@ -1,9 +1,26 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { StartSession } from "@/components/scenarios/start-session";
+import { listScenarioIds, loadScenario } from "@/lib/scenarios/store";
 
-export const metadata: Metadata = { title: "Start a session" };
+type Props = { params: Promise<{ id: string }> };
 
-export default async function StartPage({ params }: { params: Promise<{ id: string }> }) {
+/** The scenario's title (a public field), or null when there's no such scenario. */
+async function scenarioTitle(id: string): Promise<string | null> {
+  if (!(await listScenarioIds()).includes(id)) return null;
+  // A scenario that exists but doesn't load still gets the page, which explains the problem.
+  return loadScenario(id)
+    .then((s) => s.title)
+    .catch(() => "Start a session");
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const title = await scenarioTitle((await params).id);
+  return { title: title ?? "Start a session" };
+}
+
+export default async function StartPage({ params }: Props) {
   const { id } = await params;
+  if ((await scenarioTitle(id)) === null) notFound();
   return <StartSession scenarioId={id} />;
 }
