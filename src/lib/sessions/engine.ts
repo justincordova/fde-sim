@@ -212,21 +212,24 @@ export function transition(session: Session, action: Transition, now: number): S
   if (paused && action !== "resume" && action !== "abandon") {
     throw new SessionRuleError("paused", "The session is paused. Resume it first.");
   }
+  // A repeated action (a double click, or Start Part 2 after the auto-start) is already done,
+  // so it returns the session as it is instead of failing.
+  const over = s.state === "finished" || s.state === "abandoned";
   switch (action) {
     case "finish-part1":
-      if (s.state !== "part1") throw new SessionRuleError("state", "Part 1 has already ended.");
+      if (s.state !== "part1") return s;
       return endPart1(s, now);
     case "start-part2":
+      if (s.state === "part2" || over) return s;
       if (s.state !== "between")
         throw new SessionRuleError("state", "Part 2 can only start after Part 1.");
       return startPart2At(s, now);
     case "finish":
+      if (over) return s;
       if (s.state !== "part2") throw new SessionRuleError("state", "Only Part 2 can be finished.");
       return finishAt(s, now);
     case "abandon":
-      if (s.state === "finished" || s.state === "abandoned") {
-        throw new SessionRuleError("state", "The session is already over.");
-      }
+      if (over) return s;
       // A pause still open is recorded, so it isn't counted as time worked.
       return finishAt(resumeAt(s, now), now, "abandoned");
     case "resume": {
@@ -313,6 +316,11 @@ export function checkDeliverableSave(
       throw new SessionRuleError("locked", "This can't be edited right now.");
     return;
   }
+  if (session[part].startedAt === null)
+    throw new SessionRuleError(
+      "locked",
+      part === "part2" ? "Part 2 hasn't started yet." : "Part 1 hasn't started yet."
+    );
   const endedAt = session[part].endedAt;
   const inGrace =
     endedAt !== null &&

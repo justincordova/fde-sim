@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getExecutor } from "@/lib/executor";
+import { ExecutorError, getExecutor } from "@/lib/executor";
 import {
   parseLint,
   parseToolEnvelope,
@@ -112,8 +112,15 @@ function killAtDeadline(sessionId: string, deadline: string | null): () => void 
     if (untilDeadline > SAMPLE_TESTS_TIMEOUT_MS + 5_000) return;
     timer = setTimeout(
       async () => {
+        // If the session can't be read, the run is killed: stopping at the deadline is the safe side.
         const current = await withSessionLock(sessionId, () => loadSession(sessionId)).catch(
-          () => null
+          (error: unknown) => {
+            log.warn(
+              { err: error, session: sessionId },
+              "couldn't load the session at the deadline"
+            );
+            return null;
+          }
         );
         if (done) return;
         const stillDue =
@@ -125,7 +132,12 @@ function killAtDeadline(sessionId: string, deadline: string | null): () => void 
         if (stillDue) {
           await getExecutor()
             .kill(sessionId, "tests")
-            .catch(() => undefined);
+            .catch((error: unknown) =>
+              log.warn(
+                { err: error, session: sessionId },
+                "couldn't stop sample tests at the deadline"
+              )
+            );
         } else if (!current.pausedAt) {
           schedule(current.part2.deadline);
         } else {
@@ -263,7 +275,11 @@ export async function lintServerPy(sessionId: string, code: string): Promise<Lin
     timeoutMs: LINT_TIMEOUT_MS,
   });
   const lint = parseLint(result.stdout);
-  if (!lint) throw new Error(`The lint check failed: ${result.stderr.trim().slice(-300)}`);
+  if (!lint)
+    throw new ExecutorError(
+      "infra",
+      `The lint check failed: ${result.stderr.trim().slice(-300) || "it printed no result"}`
+    );
   return lint;
 }
 

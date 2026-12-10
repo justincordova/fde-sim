@@ -1,11 +1,11 @@
 import { z } from "zod/v4";
-import { jsonRoute, readJsonBody } from "@/lib/api/route";
+import { codeTextSchema, jsonRoute, readJsonBody } from "@/lib/api/route";
 import { ApiError } from "@/lib/api-error";
 import { DELIVERABLES, type DeliverableName } from "@/lib/sessions/schema";
 import { saveDeliverable } from "@/lib/sessions/service";
 
 const BodySchema = z.object({
-  text: z.string().max(200_000),
+  text: codeTextSchema,
   baseRevision: z.number().int().min(0),
   tabId: z.string().min(1).max(64),
   /** When the browser made this edit, converted to server time with the measured clock offset. */

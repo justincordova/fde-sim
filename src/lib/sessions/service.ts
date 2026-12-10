@@ -245,7 +245,7 @@ export function failureMessage(error: unknown): string {
 export async function sendClientMessage(id: string, text: string) {
   return exclusive(`${id}:client`, async () => {
     const sentAt = new Date().toISOString();
-    const { session, callId } = await withSessionLock(id, async () => {
+    const { session, callId, conversation } = await withSessionLock(id, async () => {
       const s = await loadSession(id);
       requireActive(s, "part1", "client");
       const entries = await readLog<ClientLogEntry>(id, "client");
@@ -259,13 +259,18 @@ export async function sendClientMessage(id: string, text: string) {
       // Replying means the chat was read.
       const read = markClientRead(s);
       if (read !== s) await saveSession(read);
-      return { session: read, callId: await trackAiCall(read, "part1") };
+      // Read under the lock, so a late message delivered by a poll during the AI call can't land
+      // between this message and the reply in what the client model sees.
+      return {
+        session: read,
+        callId: await trackAiCall(read, "part1"),
+        conversation: toConversation(await readLog<ClientLogEntry>(id, "client")),
+      };
     });
 
     let turn: Awaited<ReturnType<typeof clientTurn>>;
     try {
       const scenario = await loadScenarioSnapshot(id);
-      const conversation = toConversation(await readLog<ClientLogEntry>(id, "client"));
       turn = await clientTurn({
         scenario,
         conversation,

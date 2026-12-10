@@ -175,7 +175,11 @@ export async function answerQuestion(input: {
       let naive: AssistantResult["naive"] = null;
       if (input.wantNaive && data.naiveCode) {
         const naiveStarted = Date.now();
-        naive = await run(data.naiveCode);
+        // A failed naive run only means nothing is injected; the honest answer still stands.
+        naive = await run(data.naiveCode).catch((error: Error) => ({
+          envelope: null,
+          error: error.message,
+        }));
         waitMs += Date.now() - naiveStarted;
       }
       return {

@@ -1,6 +1,6 @@
 import "server-only";
 import { type NextRequest, NextResponse } from "next/server";
-import type { z } from "zod/v4";
+import { z } from "zod/v4";
 import { ApiError, createErrorResponse, handleApiError } from "@/lib/api-error";
 import { withHttpLogging } from "@/lib/api-wrapper";
 import { ConfigError } from "@/lib/config/store";
@@ -8,15 +8,20 @@ import { ExecutorError } from "@/lib/executor";
 import { GradingError } from "@/lib/grading/service";
 import { ProviderError } from "@/lib/providers/errors";
 import { GeneratorBusy } from "@/lib/scenarios/generator";
+import { ScenarioLoadError } from "@/lib/scenarios/store";
 import { SessionRuleError } from "@/lib/sessions/engine";
 import { PreflightError, UnfinishedSessionError } from "@/lib/sessions/service";
-import { SessionNotFound } from "@/lib/sessions/store";
+import { SessionDamaged, SessionNotFound } from "@/lib/sessions/store";
+import { LIMITS } from "../../../shared/runner.ts";
 
 function toErrorResponse(error: unknown): NextResponse {
   if (error instanceof SessionRuleError) return createErrorResponse(409, error.message, error.code);
   if (error instanceof GeneratorBusy) return createErrorResponse(409, error.message, "busy");
   if (error instanceof GradingError) return createErrorResponse(409, error.message, "grading");
   if (error instanceof SessionNotFound) return createErrorResponse(404, error.message, "not_found");
+  if (error instanceof SessionDamaged) return createErrorResponse(500, error.message, "damaged");
+  if (error instanceof ScenarioLoadError)
+    return createErrorResponse(409, error.message, "scenario");
   if (error instanceof UnfinishedSessionError) {
     return NextResponse.json(
       { error: error.message, code: "unfinished", sessionId: error.sessionId },
@@ -51,6 +56,16 @@ export function jsonRoute<C = unknown>(handler: Handler<C>) {
       }
     });
 }
+
+/**
+ * Code or deliverable text, capped in UTF-8 bytes like the executor's limit, so text that saves
+ * can always run (a character cap would let non-ASCII text through that the executor refuses).
+ */
+export const codeTextSchema = z
+  .string()
+  .refine((text) => Buffer.byteLength(text, "utf8") <= LIMITS.maxCodeBytes, {
+    message: `must be at most ${LIMITS.maxCodeBytes / 1000} KB`,
+  });
 
 /** Well above the largest real body (a 200 KB server.py), so only junk is refused. */
 export const MAX_JSON_BODY_BYTES = 1024 * 1024;

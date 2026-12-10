@@ -96,6 +96,28 @@ describe("deadlines and finalization", () => {
   });
 });
 
+describe("repeated actions", () => {
+  it("treats a repeated hand-in or start as already done", () => {
+    const between = transition(exam(), "finish-part1", T0 + MIN);
+    expect(transition(between, "finish-part1", T0 + MIN + 500)).toEqual(between);
+    const part2 = transition(between, "start-part2", T0 + 2 * MIN);
+    expect(transition(part2, "start-part2", T0 + 2 * MIN + 500)).toEqual(part2);
+    const done = transition(part2, "finish", T0 + 3 * MIN);
+    expect(transition(done, "finish", T0 + 3 * MIN + 500)).toEqual(done);
+    expect(transition(done, "abandon", T0 + 4 * MIN)).toEqual(done);
+  });
+
+  it("still refuses an action that skips a part", () => {
+    expect(() => transition(exam(), "finish", T0 + MIN)).toThrow(SessionRuleError);
+  });
+
+  it("says Part 2 hasn't started when server.py is saved during Part 1", () => {
+    expect(() => checkDeliverableSave(exam(), "serverPy", T0 + MIN, T0 + MIN)).toThrow(
+      "hasn't started"
+    );
+  });
+});
+
 describe("older paused sessions", () => {
   it("can't be used until resumed", () => {
     expect(() =>

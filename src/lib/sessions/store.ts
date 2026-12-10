@@ -25,6 +25,8 @@ const log = childLogger("sessions");
 export const LOGS = ["client", "assistant", "coach", "runs", "coach-runs", "events"] as const;
 export type LogName = (typeof LOGS)[number];
 
+export class SessionDamaged extends Error {}
+
 export class SessionNotFound extends Error {}
 
 export function sessionsRoot(): string {
@@ -79,10 +81,18 @@ async function readSessionFile(id: string): Promise<Session> {
   let raw: string;
   try {
     raw = await readFile(path.join(sessionDir(id), "session.json"), "utf8");
-  } catch {
-    throw new SessionNotFound(`Session ${id} doesn't exist.`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      throw new SessionNotFound(`Session ${id} doesn't exist.`);
+    throw error;
   }
-  return SessionSchema.parse(migrateSession(JSON.parse(raw)));
+  try {
+    return SessionSchema.parse(migrateSession(JSON.parse(raw)));
+  } catch (error) {
+    throw new SessionDamaged(
+      `Session ${id}'s file (session.json) is damaged and can't be read: ${(error as Error).message.slice(0, 200)}`
+    );
+  }
 }
 
 export async function saveSession(session: Session): Promise<void> {
@@ -221,8 +231,10 @@ export async function readLog<T = Record<string, unknown>>(
   let raw: string;
   try {
     raw = await readFile(path.join(sessionDir(id), `${name}.jsonl`), "utf8");
-  } catch {
-    return [];
+  } catch (error) {
+    // A missing log is an empty one; any other read error must not look like an empty transcript.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
   }
   const entries: T[] = [];
   for (const line of raw.split("\n")) {
