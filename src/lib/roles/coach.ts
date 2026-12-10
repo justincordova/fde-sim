@@ -257,32 +257,60 @@ export function extractCodeBlocks(text: string): string[] {
   return blocks;
 }
 
-const INDENTED_CODE = /^(?: {4,}|\t)(?![-*+]\s|\d+[.)]\s)\S/;
-const BLOCK_STATEMENT =
-  /^\s*(?:for|if|elif|while|with|def|class|try|except|else|finally)\b[^\n]*:\s*$/;
+// Python shapes, case-sensitive: prose starts sentences with a capital ("For each team:").
+const INDENTED = /^(?: {4,}|\t)\S/;
+const CODE_LIKE = /[=()[\]{}]|:\s*$|^\s*(?:return|import|for|if|def|while|with)\b/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+const BLOCK_STATEMENT = new RegExp(
+  [
+    String.raw`^\s*for\s+[\w, ()]+\s+in\s+[^:]+:\s*$`,
+    String.raw`^\s*(?:if|elif|while)\s+[^:]+:\s*$`,
+    String.raw`^\s*(?:else|try|finally)\s*:\s*$`,
+    String.raw`^\s*except\b[^:]*:\s*$`,
+    String.raw`^\s*(?:def|class)\s+\w+[^:]*:\s*$`,
+    String.raw`^\s*with\s+.+\s+as\s+\w+\s*:\s*$`,
+  ].join("|")
+);
 const SIMPLE_STATEMENT = /^\s*(?:return\s+\S|import\s+\w|from\s+[\w.]+\s+import\b)/;
-const ASSIGNMENT = /^\s*[\w.[\]'"]+\s*(?:=|\+=|-=|\*=|\/=)\s*\S/;
+// The right side must start like code and the line can't be a question ("total = 340, right?").
+const ASSIGNMENT = /^\s*[\w.[\]'"]+\s*(?:=|\+=|-=|\*=|\/=)\s*[\w([{'"-][^?]*$/;
 
-/** A line outside a fence that is Python, not prose (indented code, a statement or an assignment). */
-function isBareCodeLine(line: string): boolean {
-  if (line.trim() === "") return false;
-  return (
-    INDENTED_CODE.test(line) ||
-    BLOCK_STATEMENT.test(line) ||
-    SIMPLE_STATEMENT.test(line) ||
-    (ASSIGNMENT.test(line) && !/^\s*[A-Z][a-z]+\s/.test(line))
-  );
+/**
+ * Lines of Python outside fences: an indented code-looking line that isn't a list continuation,
+ * a statement, or an assignment.
+ */
+function bareCodeFlags(lines: string[]): boolean[] {
+  let previous = "";
+  return lines.map((line) => {
+    if (line.trim() === "") return false;
+    const continuesProse =
+      LIST_ITEM.test(previous) || (INDENTED.test(previous) && !CODE_LIKE.test(previous));
+    const indentedCode = INDENTED.test(line) && CODE_LIKE.test(line) && !continuesProse;
+    const code =
+      indentedCode ||
+      BLOCK_STATEMENT.test(line) ||
+      SIMPLE_STATEMENT.test(line) ||
+      ASSIGNMENT.test(line);
+    previous = code ? "" : line;
+    return code;
+  });
 }
 
-/** Inline code that is a statement rather than a name, e.g. `total = sum(x)` but not `row_id`. */
+/** Inline code that is a statement rather than a name or a call, e.g. `total = sum(x)`. */
 const INLINE_CODE = /`([^`\n]+)`/g;
 function isInlineStatement(span: string): boolean {
-  return /(?:^|[^=!<>])=(?!=)/.test(span) || /^\s*(?:for|if|return|import|from)\s/.test(span);
+  // Keyword arguments inside a call (`groupby("team", as_index=False)`) aren't assignments.
+  let outer = span;
+  for (let i = 0; i < 5 && /\([^()]*\)/.test(outer); i++)
+    outer = outer.replace(/\([^()]*\)/g, "()");
+  return /(?:^|[^=!<>])=(?!=)/.test(outer) || /^\s*(?:for|if|return|import|from)\s/.test(span);
 }
 
 /** Lines of Python written outside code fences. */
 export function bareCodeLines(text: string): string[] {
-  return text.replace(FENCE, "").split("\n").filter(isBareCodeLine);
+  const lines = text.replace(FENCE, "").split("\n");
+  const flags = bareCodeFlags(lines);
+  return lines.filter((_, i) => flags[i]);
 }
 
 const codeLines = (block: string) => block.replace(/\n+$/, "").split("\n").length;
@@ -321,13 +349,14 @@ export function coachReplyProblems(
 /** The last resort: the reply with every code block and forbidden line removed. */
 export function questionsOnly(text: string, toolName: string, verdict: CoachVerdict): string {
   const def = new RegExp(`\\bdef\\s+${escapeRegExp(toolName)}\\s*\\(`);
-  const stripped = text
+  const lines = text
     .replace(FENCE, "")
     .replace(INLINE_CODE, (span, inner: string) => (isInlineStatement(inner) ? "" : span))
-    .split("\n")
+    .split("\n");
+  const code = bareCodeFlags(lines);
+  const stripped = lines
     .filter(
-      (line) =>
-        !/@mcp\.tool|\bmcp\s*=\s*FastMCP\b/.test(line) && !def.test(line) && !isBareCodeLine(line)
+      (line, i) => !/@mcp\.tool|\bmcp\s*=\s*FastMCP\b/.test(line) && !def.test(line) && !code[i]
     )
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")

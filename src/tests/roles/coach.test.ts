@@ -130,6 +130,17 @@ describe("coach reply guard", () => {
       "- first point\n    - a nested point",
       "Compare `row_id` with `status == 'Cancelled'`.",
       "Return the pairs sorted, as the docstring says.",
+      "1. Group by team\n    then ask what refunds do to the total.",
+      "10. Last step\n    Check the total.",
+      "- item\n    continuation of it",
+      "total = 340, does that match the CSV?",
+      "n = len(rows) is what you want?",
+      "Q3 = $1,200",
+      "With that in mind:",
+      "For each team:",
+      "Next piece: step 3.",
+      "Check that row 12 = 340.",
+      "Use `groupby('team', as_index=False)` and `sorted(rows, key=len)` here.",
     ];
     for (const text of prose) expect(coachReplyProblems(text, locked)).toEqual([]);
   });
