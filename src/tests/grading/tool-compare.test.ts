@@ -64,7 +64,7 @@ const okRun = { exitCode: 0, killReason: null, stderr: "" };
 
 function envelope(cases: ToolRunEnvelope["cases"], importError: string | null = null) {
   return {
-    lint: { ok: true, message: "No problems Python would stop on", line: null },
+    lint: { ok: true, message: "No syntax errors", line: null },
     importError,
     cases,
     printed: "",
@@ -137,7 +137,7 @@ describe("parseToolEnvelope", () => {
     const body = envelope([]);
     const stdout = `hello\n${TOOL_RESULT_MARKER}${JSON.stringify(body)}\n`;
     expect(parseToolEnvelope(stdout)).toEqual(body);
-    expect(parseLint(stdout)?.message).toBe("No problems Python would stop on");
+    expect(parseLint(stdout)?.message).toBe("No syntax errors");
   });
 
   it("returns null without a marker or with broken JSON", () => {

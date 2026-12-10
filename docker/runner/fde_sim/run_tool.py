@@ -44,7 +44,7 @@ DATA_DIR = "/work/data"
 CASE_TIMEOUT_S = 5
 MAX_RESULT_CHARS = 40_000
 MAX_PRINTED = 4_000
-NO_PROBLEMS = "No problems Python would stop on"
+NO_PROBLEMS = "No syntax errors"
 
 
 class CaseTimeout(BaseException):

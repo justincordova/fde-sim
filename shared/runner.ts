@@ -110,7 +110,7 @@ export const TOOL_RESULT_MARKER = "__FDE_SIM_RESULT__";
 
 export interface LintResult {
   ok: boolean;
-  /** "No problems Python would stop on", or the first error with its line. */
+  /** "No syntax errors", or the first error with its line. */
   message: string;
   line: number | null;
 }

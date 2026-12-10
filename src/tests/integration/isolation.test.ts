@@ -124,7 +124,7 @@ def total(invoices: list[dict]) -> dict:
     const code =
       "def total(invoices):\n    return {'ids': [r['id'] for r in invoices], 'amounts': [r['amount'] for r in invoices]}\n";
     const sample = parseToolEnvelope((await tests(code)).stdout);
-    expect(sample?.lint?.message).toBe("No problems Python would stop on");
+    expect(sample?.lint?.message).toBe("No syntax errors");
     expect(sample?.cases).toEqual([
       {
         name: "sample_first",

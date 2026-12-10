@@ -262,7 +262,7 @@ export async function readTestRun(sessionId: string, n: number): Promise<TestRun
   }
 }
 
-/** "No problems Python would stop on", or the first syntax error with its line. Not logged. */
+/** "No syntax errors", or the first syntax error with its line. Not logged. */
 export async function lintServerPy(sessionId: string, code: string): Promise<LintResult> {
   const session = await withSessionLock(sessionId, async () => {
     const s = await loadSession(sessionId);

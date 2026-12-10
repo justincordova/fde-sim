@@ -184,7 +184,7 @@ describe("a full session", () => {
 
     const stub = await part2.runSampleTests(id, skeleton);
     expect(stub).toMatchObject({ n: 1, passed: 0, total: 2, late: false });
-    expect(stub.lint?.message).toBe("No problems Python would stop on");
+    expect(stub.lint?.message).toBe("No syntax errors");
     expect(stub.cases[0]?.reason).toBe('result: missing key "groups"');
 
     const broken = await part2.runSampleTests(id, "def find_duplicate_payments(:\n");
