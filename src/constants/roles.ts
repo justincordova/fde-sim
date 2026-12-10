@@ -26,33 +26,35 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
 };
 
 // Fable is never a default: in `-p` mode a subscription can bill usage credits without asking.
+// The coach works from the scenario's tool spec, TODOs and sample tests, so the fastest tier is
+// enough; grading weighs a whole session against the rubric, so it gets the middle tier.
 export const DEFAULT_MODELS: Record<ProviderId, Record<Role, string>> = {
   "claude-cli": {
     client: "haiku",
     assistant: "haiku",
-    coach: "sonnet",
-    grader: "opus",
+    coach: "haiku",
+    grader: "sonnet",
     generator: "opus",
   },
   "codex-cli": {
     client: "gpt-6-luna",
     assistant: "gpt-6-luna",
-    coach: "gpt-6.2-sol",
-    grader: "gpt-6.2-astra",
+    coach: "gpt-6-luna",
+    grader: "gpt-6.1-terra",
     generator: "gpt-6.2-astra",
   },
   "anthropic-api": {
     client: "claude-haiku-5-5",
     assistant: "claude-haiku-5-5",
-    coach: "claude-sonnet-5-5",
-    grader: "claude-opus-5-5",
+    coach: "claude-haiku-5-5",
+    grader: "claude-sonnet-5-5",
     generator: "claude-opus-5-5",
   },
   "openai-api": {
     client: "gpt-6-luna",
     assistant: "gpt-6-luna",
-    coach: "gpt-6.2-sol",
-    grader: "gpt-6.2-astra",
+    coach: "gpt-6-luna",
+    grader: "gpt-6.1-terra",
     generator: "gpt-6.2-astra",
   },
 };

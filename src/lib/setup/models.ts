@@ -21,9 +21,9 @@ export interface ModelList {
 
 /** The CLIs take aliases that always point at the current model of each tier. */
 const CLAUDE_ALIASES: ModelOption[] = [
-  { id: "haiku", label: "Haiku", note: "Fastest. Good for the client and the assistant." },
-  { id: "sonnet", label: "Sonnet", note: "Balanced. Good for the coach." },
-  { id: "opus", label: "Opus", note: "Strongest. Good for grading and generating." },
+  { id: "haiku", label: "Haiku", note: "Fastest. Good for the client, assistant and coach." },
+  { id: "sonnet", label: "Sonnet", note: "Balanced. Good for grading." },
+  { id: "opus", label: "Opus", note: "Strongest. Good for generating scenarios." },
 ];
 
 function defaults(provider: ProviderId): ModelOption[] {

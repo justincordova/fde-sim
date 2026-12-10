@@ -3,8 +3,8 @@
   "roles": {
     "client": { "provider": "claude-cli", "model": "haiku" },
     "assistant": { "provider": "claude-cli", "model": "haiku" },
-    "coach": { "provider": "claude-cli", "model": "sonnet" },
-    "grader": { "provider": "claude-cli", "model": "opus" },
+    "coach": { "provider": "claude-cli", "model": "haiku" },
+    "grader": { "provider": "claude-cli", "model": "sonnet" },
     "generator": { "provider": "claude-cli", "model": "opus" }
   }
 }

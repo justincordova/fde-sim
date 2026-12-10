@@ -55,8 +55,9 @@ describe("role config", () => {
     }
     expect(defaultConfigFor("claude-cli").roles).toMatchObject({
       client: { model: "haiku" },
-      coach: { model: "sonnet" },
-      grader: { model: "opus" },
+      coach: { model: "haiku" },
+      grader: { model: "sonnet" },
+      generator: { model: "opus" },
     });
   });
 
