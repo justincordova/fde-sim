@@ -50,7 +50,10 @@ function FileRow({
       <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", tone)} strokeWidth={1.8} />
       <span className="min-w-0 flex-1 truncate font-mono">{file.path}</span>
       {file.rowMeta && (
-        <span className="shrink-0 font-mono text-[10.5px] text-ink-faint tabular-nums">
+        <span
+          title={`${file.rowMeta} rows`}
+          className="shrink-0 font-mono text-[10.5px] text-ink-faint tabular-nums"
+        >
           {file.rowMeta}
         </span>
       )}

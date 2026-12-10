@@ -20,12 +20,15 @@ export function Composer({
   pending,
   onSend,
   sendLabel = "Send",
+  maxLength = 4000,
 }: {
   placeholder: string;
   disabled: boolean;
   pending: boolean;
   onSend: (text: string) => Promise<boolean>;
   sendLabel?: string;
+  /** The server's limit for this chat, in characters. */
+  maxLength?: number;
 }) {
   const [text, setText] = useState("");
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -69,8 +72,20 @@ export function Composer({
         placeholder={placeholder}
         disabled={disabled}
         aria-label={placeholder}
+        maxLength={maxLength}
         className="field min-h-10 flex-1 resize-none px-3 py-[9px] text-[14px] leading-[20px]"
       />
+      {text.length > maxLength * 0.8 && (
+        <span
+          aria-live="polite"
+          className={cn(
+            "mb-2.5 shrink-0 font-mono text-[11px] tabular-nums",
+            text.length >= maxLength ? "text-stop" : "text-ink-faint"
+          )}
+        >
+          {text.length.toLocaleString()}/{maxLength.toLocaleString()}
+        </span>
+      )}
       <Button
         type="submit"
         variant="primary"

@@ -125,6 +125,7 @@ export function CoachChat({
       {canUse && (
         <Composer
           placeholder="Ask the coach"
+          maxLength={8000}
           disabled={!canUse}
           pending={pending !== null}
           onSend={onSend}

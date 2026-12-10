@@ -152,6 +152,9 @@ export function CodeEditor({
         scrollBeyondLastLine: false,
         tabSize: 4,
         insertSpaces: true,
+        // Half-width panes would otherwise clip the docstring and TODO comments.
+        wordWrap: "on",
+        wrappingIndent: "same",
         automaticLayout: true,
         renderLineHighlight: "line",
         padding: { top: 12, bottom: 12 },
