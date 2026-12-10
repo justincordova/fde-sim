@@ -257,7 +257,9 @@ export function useDeliverable(options: SaverOptions) {
       setState("error");
       // Network failures (no status) and server errors are worth retrying; a 4xx isn't.
       const status = err instanceof ApiClientError ? err.status : 0;
-      return status === 0 || status >= 500 ? "error" : "rejected";
+      return status === 0 || status === 408 || status === 429 || status >= 500
+        ? "error"
+        : "rejected";
     }
   }, [sessionId, name, tabId, serverNow, storageKey, onConflict]);
 

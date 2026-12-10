@@ -57,7 +57,7 @@ function coachReply(request: ChatRequest): string {
   if (allowed) {
     const step = allowed[1];
     // The tool's first parameter, so the snippet runs in the candidate's server.py.
-    const param = /\bdef\s+\w+\(\s*(\w+)/.exec(request.system)?.[1] ?? "rows";
+    const param = /@mcp\.tool\(\)\s*\n\s*def\s+\w+\(\s*(\w+)/.exec(request.system)?.[1] ?? "rows";
     return [
       `Demo coach: here's the shape for step ${step}. Put it after the TODO ${step} comment, inside the function.`,
       "",

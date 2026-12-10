@@ -70,7 +70,9 @@ function NextUp({
     const part = current.state === "part1" ? "Part 1" : "Part 2";
     // The clock keeps running while you're away, so this says so rather than "you stopped".
     const status = current.pausedAt
-      ? `Paused in ${part}.`
+      ? current.state === "between"
+        ? "Paused between parts."
+        : `Paused in ${part}.`
       : current.state === "between"
         ? "Part 1 is handed in. Part 2 starts soon."
         : `${part} is running${left === null ? "" : `, about ${left} min left`}.`;
@@ -284,7 +286,9 @@ export function Dashboard() {
           if (busy) timer = setTimeout(load, SCENARIO_POLL_MS);
         })
         .catch(() => {
-          if (!stopped) setScenarios((current) => current ?? []);
+          if (stopped) return;
+          setScenarios((current) => current ?? []);
+          setChecking(false);
         });
     void load();
     return () => {
