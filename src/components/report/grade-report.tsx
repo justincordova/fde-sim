@@ -205,18 +205,23 @@ function HiddenTestsFigure({
   );
 }
 
-const SHOW_SCORE_KEY = "fde-sim:show-score";
-
-/** Whether the overall score is shown. Hidden by default; the choice is remembered. */
-function useShowScore(): [boolean, (show: boolean) => void] {
+/**
+ * Whether the overall score is shown. Hidden by default and remembered per session, so revealing
+ * one report's score doesn't spoil the next report's hidden-tests-first view.
+ */
+function useShowScore(sessionId: string): [boolean, (show: boolean) => void] {
+  const key = `fde-sim:show-score:${sessionId}`;
   const [show, setShow] = useState(false);
   useEffect(() => {
-    setShow(localStorage.getItem(SHOW_SCORE_KEY) === "1");
-  }, []);
-  const update = useCallback((next: boolean) => {
-    setShow(next);
-    localStorage.setItem(SHOW_SCORE_KEY, next ? "1" : "0");
-  }, []);
+    setShow(localStorage.getItem(key) === "1");
+  }, [key]);
+  const update = useCallback(
+    (next: boolean) => {
+      setShow(next);
+      localStorage.setItem(key, next ? "1" : "0");
+    },
+    [key]
+  );
   return [show, update];
 }
 
@@ -316,7 +321,11 @@ function Numbers({ grade }: { grade: Grade }) {
   }
   if (grade.numbers.claims.length === 0) {
     return (
-      <p className="text-[14px] text-ink-muted">No numbers about the data in your plan or note.</p>
+      <p className="text-[14px] text-ink-muted">
+        {grade.graderModel === "demo"
+          ? "Not checked in demo mode: no model read your plan or note."
+          : "No numbers about the data in your plan or note."}
+      </p>
     );
   }
   return (
@@ -490,7 +499,7 @@ function Process({ grade }: { grade: Grade }) {
         <Stat
           label="Code from the coach"
           value={pct(p.coach.share)}
-          detail={`${p.coach.coachLines} of ${p.coach.totalLines} lines${p.coachGate && p.coachGate.judged > 0 ? ` · ${p.coachGate.explained} of ${p.coachGate.explained + p.coachGate.unexplained} step asks explained first` : ""} · ${p.coach.pastes} pastes`}
+          detail={`${p.coach.coachLines} of ${p.coach.totalLines} lines${p.coachGate && p.coachGate.judged > 0 ? ` · ${p.coachGate.explained} of ${p.coachGate.explained + p.coachGate.unexplained} step asks explained first` : ""} · ${p.coach.pastes} ${p.coach.pastes === 1 ? "paste" : "pastes"}`}
         />
         <Stat
           label="Part 1"
@@ -572,7 +581,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
 
   // Re-grading shows a toast that turns into the result when the new grade lands.
   const regrading = useRef(false);
-  const [showScore, setShowScore] = useShowScore();
+  const [showScore, setShowScore] = useShowScore(sessionId);
   useEffect(() => {
     if (!regrading.current || !data || data.state === "grading") return;
     regrading.current = false;

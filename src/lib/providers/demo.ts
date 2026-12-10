@@ -1,5 +1,6 @@
 import "server-only";
 import { AI_DIMENSIONS } from "@/lib/scenarios/schema";
+import { demoForcedByEnv } from "@/lib/setup/demo-mode";
 import { ProviderError } from "./errors";
 import type { Adapter, ChatRequest, ChatResult } from "./types";
 
@@ -36,6 +37,13 @@ function latestConsultantMessage(request: ChatRequest): string {
   return last ? last.slice("Consultant: ".length) : "";
 }
 
+/** How to leave demo mode: the Settings switch can't when FDE_SIM_DEMO forces it. */
+function turnOff(): string {
+  return demoForcedByEnv()
+    ? "Remove FDE_SIM_DEMO from your environment to turn demo mode off,"
+    : "Turn demo mode off in Settings";
+}
+
 /** Long enough to read as an explanation of how they'd do the step, not a bare request. */
 const EXPLAINED_CHARS = 140;
 
@@ -48,12 +56,14 @@ function coachReply(request: ChatRequest): string {
   const allowed = /they've explained step (\d+) well enough/.exec(request.system);
   if (allowed) {
     const step = allowed[1];
+    // The tool's first parameter, so the snippet runs in the candidate's server.py.
+    const param = /\bdef\s+\w+\(\s*(\w+)/.exec(request.system)?.[1] ?? "rows";
     return [
       `Demo coach: here's the shape for step ${step}. Put it after the TODO ${step} comment, inside the function.`,
       "",
       "```python",
       "    cleaned = []",
-      "    for row in rows:",
+      `    for row in ${param}:`,
       "        value = row[next(iter(row))].strip()",
       "        # your line: apply the rule you described to value",
       "        cleaned.append(value)",
@@ -119,20 +129,19 @@ function json(request: ChatRequest): unknown {
             {
               score: 3,
               evidence: "Demo grade: no model read your session.",
-              suggestion: "Turn demo mode off in Settings for real feedback.",
+              suggestion: `${turnOff()} for real feedback.`,
             },
           ])
         ),
         assistantRulings: [],
         injectionRulings: [],
-        summary:
-          "This is a demo grade. Every AI-scored dimension gets a 3; the hidden tests are real, because Docker ran them. Turn demo mode off in Settings and sign in for real feedback.",
+        summary: `This is a demo grade. Every AI-scored dimension gets a 3; the hidden tests are real, because Docker ran them. ${turnOff()} and sign in for real feedback.`,
       };
     default:
       throw new ProviderError(
         "fake",
         "unknown",
-        `Demo mode can't do this (${name ?? "free text"}). Turn demo mode off in Settings and sign in.`
+        `Demo mode can't do this (${name ?? "free text"}). ${turnOff()} and sign in.`
       );
   }
 }
@@ -148,7 +157,7 @@ export function createDemoAdapter(latencyMs = 700): Adapter {
         throw new ProviderError(
           "fake",
           "unknown",
-          "Demo mode can't generate scenarios. Turn demo mode off in Settings and sign in."
+          `Demo mode can't generate scenarios. ${turnOff()} and sign in.`
         );
       }
       const data = request.jsonSchema ? json(request) : null;
