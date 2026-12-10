@@ -13,7 +13,6 @@ import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import type { LintResult } from "../../../shared/runner.ts";
 import { CoachChat } from "./coach-chat";
-import type { EditorHandle } from "./code-editor";
 import { SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
 import { type BrowserFile, FileBrowser } from "./file-browser";
 import { Brief, DataFileView, previewFacts, useDataPreviews } from "./materials";
@@ -134,7 +133,6 @@ export function Part2View({
   });
   const codeRef = useRef(main.text);
   codeRef.current = main.text;
-  const editorRef = useRef<EditorHandle | null>(null);
   const [run, setRun] = useState<TestRunDetail | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -214,9 +212,6 @@ export function Part2View({
               body: { type: "paste", target: "serverPy", length },
             }).catch(() => undefined)
           }
-          onReady={(handle) => {
-            editorRef.current = handle;
-          }}
         />
       </div>
     </div>

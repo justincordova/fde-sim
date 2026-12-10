@@ -85,25 +85,18 @@ if (typeof window !== "undefined") {
   });
 }
 
-export interface EditorHandle {
-  insertAtCursor: (text: string) => void;
-  replaceAll: (text: string) => void;
-}
-
 export function CodeEditor({
   value,
   readOnly,
   onChange,
   onRun,
   onPaste,
-  onReady,
 }: {
   value: string;
   readOnly: boolean;
   onChange: (value: string) => void;
   onRun: () => void;
   onPaste: (length: number) => void;
-  onReady: (handle: EditorHandle) => void;
 }) {
   const theme = useResolvedTheme();
   const runRef = useRef(onRun);
@@ -118,20 +111,6 @@ export function CodeEditor({
     editor.onDidPaste((e) => {
       const text = editor.getModel()?.getValueInRange(e.range) ?? "";
       pasteRef.current(text.length);
-    });
-    onReady({
-      insertAtCursor: (text) => {
-        const selection = editor.getSelection();
-        if (!selection) return;
-        editor.executeEdits("coach", [{ range: selection, text, forceMoveMarkers: true }]);
-        editor.focus();
-      },
-      replaceAll: (text) => {
-        const model = editor.getModel();
-        if (!model) return;
-        editor.executeEdits("coach", [{ range: model.getFullModelRange(), text }]);
-        editor.focus();
-      },
     });
   };
 
