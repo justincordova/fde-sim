@@ -41,6 +41,29 @@ describe("plan sections", () => {
     expect(splitPlan(joinPlan(pasted))).toEqual(pasted);
   });
 
+  it("never drops a sentence that starts with a heading's words while it's typed", () => {
+    const empty = six(() => "");
+    for (const typed of [
+      "The problem",
+      "The problem ",
+      "The problem is churn",
+      "1. The parts\nfoo",
+    ])
+      expect(placeSection(empty, 0, typed)[0]).toBe(typed);
+    expect(placeSection(empty, 2, "The parts")[2]).toBe("The parts");
+  });
+
+  it("keeps the text after a hyphen separator", () => {
+    const placed = placeSection(
+      six(() => ""),
+      0,
+      "Intro\nRisks and trade-offs - none yet"
+    );
+    expect(placed[0]).toBe("Intro");
+    expect(placed[5]).toBe("none yet");
+    expect(splitPlan("The problem - churn")[0]).toBe("churn");
+  });
+
   it("keeps a box's text as typed when it has no heading in it", () => {
     expect(
       placeSection(

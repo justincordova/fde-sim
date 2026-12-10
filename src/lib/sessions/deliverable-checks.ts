@@ -34,6 +34,12 @@ function normalize(line: string): string {
 
 const NORMALIZED_HEADINGS = PLAN_HEADINGS.map(normalize);
 
+/** What follows a heading's separator on its line (":", a long dash, or " - "), or "". */
+function afterSeparator(line: string): string {
+  const match = /[:–—]|\s-(?=\s|$)/.exec(line);
+  return match ? line.slice(match.index + match[0].length).trim() : "";
+}
+
 /** A line is a heading when it is the heading alone, or the heading followed by ":" or a dash. */
 function isHeadingLine(line: string, heading: string): boolean {
   if (!line.startsWith(heading)) return false;
@@ -123,9 +129,9 @@ export function splitPlan(text: string): string[] {
     const at = NORMALIZED_HEADINGS.findIndex((h) => isHeadingLine(n, h));
     if (at >= 0) {
       current = at;
-      // Text on the heading's own line after ":" or a long dash (never a hyphen: "trade-offs").
-      const rest = /[:–—]\s*(.*)$/.exec(line)?.[1] ?? "";
-      if (rest.trim() !== "") lines[current]?.push(rest);
+      // Text on the heading's own line after its separator (never a hyphen inside "trade-offs").
+      const rest = afterSeparator(line);
+      if (rest !== "") lines[current]?.push(rest);
       continue;
     }
     lines[current]?.push(line);
@@ -167,12 +173,17 @@ export function placeSection(sections: readonly string[], index: number, value: 
   let current = index;
   let moved = false;
   for (const line of value.split("\n")) {
-    const at = NORMALIZED_HEADINGS.findIndex((h) => isHeadingLine(normalize(line), h));
+    // Inside a box only a heading with a separator counts ("The parts:"), so typing a sentence
+    // that starts with a heading's words ("The problem is…") never moves or drops it.
+    const n = normalize(line);
+    const at = NORMALIZED_HEADINGS.findIndex(
+      (h) => isHeadingLine(n, h) && /^[:–—]|^-(?=\s|$)/.test(n.slice(h.length).trimStart())
+    );
     if (at >= 0) {
       current = at;
       moved = true;
-      const rest = /[:–—]\s*(.*)$/.exec(line)?.[1] ?? "";
-      if (rest.trim() !== "") parts[current]?.push(rest);
+      const rest = afterSeparator(line);
+      if (rest !== "") parts[current]?.push(rest);
       continue;
     }
     parts[current]?.push(line);
