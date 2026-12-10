@@ -32,21 +32,23 @@ export function Brief({ scenario }: { scenario: PublicScenario }) {
 }
 
 export function DataTable({ preview }: { preview: DataPreview }) {
+  // The table scrolls inside the pane on both axes, so the header row stays visible and the
+  // horizontal scrollbar sits at the bottom of the pane, not below the last row.
   return (
-    <div>
+    <div className="flex min-h-0 flex-1 flex-col">
       {preview.rows.length < preview.rowCount && (
-        <p className="mb-2 text-[13px] text-ink-muted">
+        <p className="mb-2 shrink-0 text-[13px] text-ink-muted">
           Showing the first {preview.rows.length.toLocaleString()} of{" "}
           {preview.rowCount.toLocaleString()} rows.
         </p>
       )}
-      <div className="overflow-auto rounded-lg border border-rule bg-sheet">
-        <table className="border-collapse font-mono text-[12px] leading-tight">
-          <thead className="sticky top-0 bg-paper">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-rule bg-sheet">
+        <table className="border-separate border-spacing-0 font-mono text-[12px] leading-tight">
+          <thead>
             <tr>
               <th
                 scope="col"
-                className="border-b border-rule px-2 py-1.5 text-right font-normal text-ink-faint"
+                className="sticky top-0 z-10 border-b border-rule bg-paper px-2 py-1.5 text-right font-normal text-ink-faint"
               >
                 #
               </th>
@@ -54,7 +56,7 @@ export function DataTable({ preview }: { preview: DataPreview }) {
                 <th
                   key={c}
                   scope="col"
-                  className="border-b border-rule px-2.5 py-1.5 text-left font-medium whitespace-nowrap"
+                  className="sticky top-0 z-10 border-b border-rule bg-paper px-2.5 py-1.5 text-left font-medium whitespace-nowrap"
                 >
                   {c}
                 </th>
@@ -115,7 +117,7 @@ export function DataFileView({
 }) {
   const preview = previews?.find((p) => p.name === name);
   return (
-    <div className="h-full overflow-auto p-4">
+    <div className="flex min-h-0 flex-1 flex-col p-4">
       {error ? (
         <p className="text-[14px] text-stop">Couldn't load the data preview: {error}</p>
       ) : preview ? (

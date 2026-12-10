@@ -344,7 +344,7 @@ export function Part2View({
   ];
 
   return (
-    <div className="flex h-[calc(100vh-65px)] animate-fade-in flex-col">
+    <div className="flex min-h-0 flex-1 animate-fade-in flex-col">
       <TabWorkspace
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part2`}

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, Code2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { GradeReport } from "@/components/report/grade-report";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Pill } from "@/components/ui/pill";
@@ -244,9 +244,12 @@ export function SessionWorkspace({ id }: { id: string }) {
         <p role="alert" className="mt-2 text-[15px] text-ink-muted">
           {error}
         </p>
-        <Button className="mt-6" onClick={() => void refresh()}>
-          Try again
-        </Button>
+        <div className="mt-6 flex gap-2">
+          <Button onClick={() => void refresh()}>Try again</Button>
+          <Link href="/" className={buttonClass("quiet")}>
+            Back to Home
+          </Link>
+        </div>
       </main>
     );
   }
@@ -271,7 +274,15 @@ export function SessionWorkspace({ id }: { id: string }) {
   };
 
   return (
-    <div data-wide-page={over ? undefined : ""}>
+    // A running part fills the window exactly: the header takes its height, the part the rest.
+    <div
+      data-wide-page={over ? undefined : ""}
+      className={
+        !session.pausedAt && (session.state === "part1" || session.state === "part2")
+          ? "flex h-dvh flex-col overflow-hidden"
+          : undefined
+      }
+    >
       {conflict && (
         <div role="alert" className="animate-fade-in border-b border-flag/30 bg-flag-soft">
           <div className="mx-auto flex max-w-[1600px] items-center justify-between px-6 py-2 text-[14px]">
