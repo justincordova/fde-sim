@@ -8,6 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { type ApiClientError, api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
@@ -273,7 +274,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 Timers
               </p>
               {mode === "practice" && (
-                <Toggle checked={timersOn} onChange={setTimersOn} label="Use timers" />
+                <Switch checked={timersOn} onChange={setTimersOn} label="Use timers" />
               )}
             </div>
             <div className="mt-4 flex flex-wrap gap-8">
@@ -299,7 +300,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                     records that you used this.
                   </span>
                 </span>
-                <Toggle
+                <Switch
                   checked={ignoreAiWait}
                   onChange={setIgnoreAiWait}
                   label="Don't count AI waits"
@@ -322,7 +323,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                   caught.
                 </span>
               </span>
-              <Toggle checked={unreliable} onChange={setUnreliable} label="Unreliable assistant" />
+              <Switch checked={unreliable} onChange={setUnreliable} label="Unreliable assistant" />
             </div>
             {unreliable && (
               <label className="mt-4 flex animate-fade-in items-center gap-3 border-t border-rule pt-4 text-[13.5px]">
@@ -452,33 +453,3 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
 }
 
 /** A switch for a yes/no setting. */
-function Toggle({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200",
-        checked ? "bg-ledger" : "bg-rule-strong"
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block size-4 rounded-full bg-sheet shadow-[0_1px_2px_rgb(0_0_0/0.25)] transition-transform duration-200 ease-[var(--ease-out)]",
-          checked ? "translate-x-[18px]" : "translate-x-0.5"
-        )}
-      />
-    </button>
-  );
-}
