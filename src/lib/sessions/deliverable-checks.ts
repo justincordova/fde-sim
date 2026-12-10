@@ -172,18 +172,21 @@ export function placeSection(sections: readonly string[], index: number, value: 
   const parts: string[][] = PLAN_HEADINGS.map(() => []);
   let current = index;
   let moved = false;
-  for (const line of value.split("\n")) {
-    // Inside a box only a heading with a separator counts ("The parts:"), so typing a sentence
-    // that starts with a heading's words ("The problem is…") never moves or drops it.
+  const lines = value.split("\n");
+  for (const [i, line] of lines.entries()) {
+    // Inside a box a heading counts only as a line of its own ("The parts:", as in a pasted
+    // plan) that isn't the line being typed. Text on a heading's line is never moved, so a
+    // sentence that starts with a heading's words ("The problem: nobody…") is left alone.
     const n = normalize(line);
-    const at = NORMALIZED_HEADINGS.findIndex(
-      (h) => isHeadingLine(n, h) && /^[:–—]|^-(?=\s|$)/.test(n.slice(h.length).trimStart())
-    );
+    const at =
+      i === lines.length - 1
+        ? -1
+        : NORMALIZED_HEADINGS.findIndex(
+            (h) => isHeadingLine(n, h) && /^\s*(?:[:–—]|-)\s*$/.test(n.slice(h.length))
+          );
     if (at >= 0) {
       current = at;
       moved = true;
-      const rest = afterSeparator(line);
-      if (rest !== "") parts[current]?.push(rest);
       continue;
     }
     parts[current]?.push(line);

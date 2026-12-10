@@ -43,24 +43,27 @@ describe("plan sections", () => {
 
   it("never drops a sentence that starts with a heading's words while it's typed", () => {
     const empty = six(() => "");
-    for (const typed of [
+    const typing = [
       "The problem",
       "The problem ",
       "The problem is churn",
+      "The parts:",
+      "The problem: nobody pays",
+      "The problem: nobody pays\nmore",
+      "Risks and trade-offs - none yet",
       "1. The parts\nfoo",
-    ])
-      expect(placeSection(empty, 0, typed)[0]).toBe(typed);
-    expect(placeSection(empty, 2, "The parts")[2]).toBe("The parts");
+    ];
+    for (const typed of typing) expect(placeSection(empty, 0, typed)[0]).toBe(typed);
   });
 
-  it("keeps the text after a hyphen separator", () => {
+  it("moves what follows a heading line once the next line is started", () => {
     const placed = placeSection(
       six(() => ""),
       0,
-      "Intro\nRisks and trade-offs - none yet"
+      "Intro\nThe parts:\nGroup rows"
     );
     expect(placed[0]).toBe("Intro");
-    expect(placed[5]).toBe("none yet");
+    expect(placed[2]).toBe("Group rows");
     expect(splitPlan("The problem - churn")[0]).toBe("churn");
   });
 
