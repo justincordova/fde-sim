@@ -112,6 +112,45 @@ describe("coach reply guard", () => {
     ).toEqual([]);
   });
 
+  it("catches code written without ``` fences when the step wasn't explained", () => {
+    const locked = { ...rules, codeAllowed: false };
+    const indented = "Sure:\n\n    total = 0\n    for r in rows:\n        total += r";
+    expect(coachReplyProblems(indented, locked)[0]).toContain("haven't explained");
+    expect(coachReplyProblems("~~~python\nx = 1\n~~~", locked)[0]).toContain("haven't explained");
+    expect(coachReplyProblems("for row in rows:\n  pass", locked)).not.toEqual([]);
+    expect(coachReplyProblems("return {'pairs': pairs}", locked)).not.toEqual([]);
+    expect(coachReplyProblems("Try `total = sum(amounts)` here.", locked)).not.toEqual([]);
+  });
+
+  it("leaves prose, nested lists and names in backticks alone", () => {
+    const locked = { ...rules, codeAllowed: false };
+    const prose = [
+      "If you group by team, what happens to refunds?",
+      "For each row, which column says it was cancelled?",
+      "- first point\n    - a nested point",
+      "Compare `row_id` with `status == 'Cancelled'`.",
+      "Return the pairs sorted, as the docstring says.",
+    ];
+    for (const text of prose) expect(coachReplyProblems(text, locked)).toEqual([]);
+  });
+
+  it("counts unfenced code lines toward the 12-line limit", () => {
+    const bare = Array.from({ length: 13 }, (_, i) => `x${i} = ${i}`).join("\n");
+    expect(coachReplyProblems(bare, rules)[0]).toContain("13 lines");
+  });
+
+  it("strips unfenced code and inline statements in the fallback", () => {
+    const verdict = { step: 1, understood: false, missing: "" };
+    const stripped = questionsOnly(
+      "Which column holds the date?\n    total = 0\nThen try `total = sum(x)` before the loop, and think about it.",
+      "total_by_team",
+      verdict
+    );
+    expect(stripped).not.toContain("total = 0");
+    expect(stripped).not.toContain("sum(x)");
+    expect(stripped).toContain("Which column holds the date?");
+  });
+
   it("rejects blocks over 12 lines, alone or in total, including an unclosed one", () => {
     const block = (n: number) =>
       `\`\`\`python\n${Array.from({ length: n }, (_, i) => `x${i} = ${i}`).join("\n")}\n\`\`\``;

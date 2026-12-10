@@ -248,13 +248,41 @@ export function coachReplyPrompt(
 
 // ─── Guard ───────────────────────────────────────────────────────────────────
 
-const FENCE = /```[^\n`]*\n?([\s\S]*?)(?:```|$)/g;
+const FENCE = /(```|~~~)[^\n`~]*\n?([\s\S]*?)(?:\1|$)/g;
 
-/** Fenced code blocks, including an unclosed last one. */
+/** Fenced code blocks (``` or ~~~), including an unclosed last one. */
 export function extractCodeBlocks(text: string): string[] {
   const blocks: string[] = [];
-  for (const m of text.matchAll(FENCE)) blocks.push(m[1] ?? "");
+  for (const m of text.matchAll(FENCE)) blocks.push(m[2] ?? "");
   return blocks;
+}
+
+const INDENTED_CODE = /^(?: {4,}|\t)(?![-*+]\s|\d+[.)]\s)\S/;
+const BLOCK_STATEMENT =
+  /^\s*(?:for|if|elif|while|with|def|class|try|except|else|finally)\b[^\n]*:\s*$/;
+const SIMPLE_STATEMENT = /^\s*(?:return\s+\S|import\s+\w|from\s+[\w.]+\s+import\b)/;
+const ASSIGNMENT = /^\s*[\w.[\]'"]+\s*(?:=|\+=|-=|\*=|\/=)\s*\S/;
+
+/** A line outside a fence that is Python, not prose (indented code, a statement or an assignment). */
+function isBareCodeLine(line: string): boolean {
+  if (line.trim() === "") return false;
+  return (
+    INDENTED_CODE.test(line) ||
+    BLOCK_STATEMENT.test(line) ||
+    SIMPLE_STATEMENT.test(line) ||
+    (ASSIGNMENT.test(line) && !/^\s*[A-Z][a-z]+\s/.test(line))
+  );
+}
+
+/** Inline code that is a statement rather than a name, e.g. `total = sum(x)` but not `row_id`. */
+const INLINE_CODE = /`([^`\n]+)`/g;
+function isInlineStatement(span: string): boolean {
+  return /(?:^|[^=!<>])=(?!=)/.test(span) || /^\s*(?:for|if|return|import|from)\s/.test(span);
+}
+
+/** Lines of Python written outside code fences. */
+export function bareCodeLines(text: string): string[] {
+  return text.replace(FENCE, "").split("\n").filter(isBareCodeLine);
 }
 
 const codeLines = (block: string) => block.replace(/\n+$/, "").split("\n").length;
@@ -273,8 +301,13 @@ export function coachReplyProblems(
   if (new RegExp(`\\bdef\\s+${escapeRegExp(rules.toolName)}\\s*\\(`).test(text))
     problems.push(`it contains the def ${rules.toolName} line`);
   if (/\bmcp\s*=\s*FastMCP\b/.test(text)) problems.push("it contains the FastMCP setup");
+  const bare = bareCodeLines(text);
   const blocks = extractCodeBlocks(text).filter((b) => b.trim() !== "");
-  if (!rules.codeAllowed && blocks.length > 0)
+  if (bare.length > 0) blocks.push(bare.join("\n"));
+  const inline = [...text.replace(FENCE, "").matchAll(INLINE_CODE)].some((m) =>
+    isInlineStatement(m[1] ?? "")
+  );
+  if (!rules.codeAllowed && (blocks.length > 0 || inline))
     problems.push("it contains code, but they haven't explained the step yet");
   const longest = Math.max(0, ...blocks.map(codeLines));
   if (longest > MAX_COACH_CODE_LINES)
@@ -290,8 +323,12 @@ export function questionsOnly(text: string, toolName: string, verdict: CoachVerd
   const def = new RegExp(`\\bdef\\s+${escapeRegExp(toolName)}\\s*\\(`);
   const stripped = text
     .replace(FENCE, "")
+    .replace(INLINE_CODE, (span, inner: string) => (isInlineStatement(inner) ? "" : span))
     .split("\n")
-    .filter((line) => !/@mcp\.tool|\bmcp\s*=\s*FastMCP\b/.test(line) && !def.test(line))
+    .filter(
+      (line) =>
+        !/@mcp\.tool|\bmcp\s*=\s*FastMCP\b/.test(line) && !def.test(line) && !isBareCodeLine(line)
+    )
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
