@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
@@ -64,7 +64,16 @@ const CHART_H = 160;
 const PAD = { top: 12, right: 16, bottom: 24, left: 28 };
 
 /** Overall score per graded session, oldest to newest, as a line over a soft fill. */
-function Progress({ items, latestModel }: { items: HistoryItem[]; latestModel: string | null }) {
+function Progress({
+  items,
+  latestModel,
+  toggle,
+}: {
+  items: HistoryItem[];
+  latestModel: string | null;
+  /** The "chart abandoned sessions too" switch, kept in the chart's own header. */
+  toggle?: ReactNode;
+}) {
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const box = useCallback((el: HTMLDivElement | null) => {
@@ -73,7 +82,16 @@ function Progress({ items, latestModel }: { items: HistoryItem[]; latestModel: s
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  if (items.length < 2) return null;
+  // The card stays when there's no trend yet, so toggling what's charted never moves the page.
+  if (items.length < 2) {
+    return (
+      <Card title="Overall score over time" actions={toggle}>
+        <p className="text-[13.5px] text-ink-muted">
+          Finish two graded sessions to see a trend. Demo grades aren't charted.
+        </p>
+      </Card>
+    );
+  }
   const ordered = [...items].reverse();
   const models = new Set(ordered.map((i) => i.grade?.graderModel));
   const innerW = Math.max(0, width - PAD.left - PAD.right);
@@ -93,9 +111,12 @@ function Progress({ items, latestModel }: { items: HistoryItem[]; latestModel: s
       title="Overall score over time"
       description={`${ordered.length} graded sessions`}
       actions={
-        models.size > 1 ? (
-          <Pill tone="flag">Mixed graders: hollow points used another model</Pill>
-        ) : undefined
+        <span className="flex items-center gap-4">
+          {models.size > 1 && (
+            <Pill tone="flag">Mixed graders: hollow points used another model</Pill>
+          )}
+          {toggle}
+        </span>
       }
       bodyClassName="px-3 pt-3 pb-2"
     >
@@ -256,11 +277,10 @@ export function HistoryList() {
 
   return (
     <div className="mt-8 grid gap-5">
-      <Progress items={progress} latestModel={latestModel} />
-      <Card
-        title="Sessions"
-        description={`${items.length} in total, newest first`}
-        actions={
+      <Progress
+        items={progress}
+        latestModel={latestModel}
+        toggle={
           hasAbandoned ? (
             <label className="flex items-center gap-2 text-[12.5px] text-ink-muted">
               <input
@@ -269,10 +289,14 @@ export function HistoryList() {
                 onChange={(e) => setIncludeAbandoned(e.target.checked)}
                 className="accent-[var(--ledger)]"
               />
-              Chart abandoned sessions too
+              Include abandoned
             </label>
           ) : undefined
         }
+      />
+      <Card
+        title="Sessions"
+        description={`${items.length} in total, newest first`}
         bodyClassName="p-0"
       >
         <div className="overflow-x-auto">
