@@ -85,13 +85,41 @@ describe("extractNumbers and claimForm", () => {
     ]);
   });
 
-  it("ignores dates, IDs, ordinals and the second half of ranges", () => {
+  it("ignores dates, IDs and ordinals", () => {
     const values = (text: string) => extractNumbers(text).map((t) => t.value);
     expect(values("paid on 2026-07-01 and 07/15/2026")).toEqual([]);
     expect(values("Q3 spend for L8 staff and vendor E2043")).toEqual([]);
-    expect(values("the 3rd run found 10-15 issues")).toEqual([10]);
+    expect(values("the 3rd run found 12 issues")).toEqual([12]);
     expect(values("at 10:30 we found 37 groups.")).toEqual([37]);
     expect(values("down -2,122.92 net")).toEqual([-2122.92]);
+    expect(values("a -5 swing, then -5")).toEqual([-5, -5]);
+  });
+
+  it("reads both ends of a range, marked with the range", () => {
+    const ranges = (text: string) => extractNumbers(text).map((t) => [t.value, t.range]);
+    const r = { low: 30, high: 40 };
+    for (const text of ["30-40", "30–40", "30 – 40", "30—40", "30 to 40"]) {
+      expect(ranges(`We expect ${text} duplicate vendors`)).toEqual([
+        [30, r],
+        [40, r],
+      ]);
+    }
+    expect(ranges("$1.2k-$1.5k")).toEqual([
+      [1200, { low: 1200, high: 1500 }],
+      [1500, { low: 1200, high: 1500 }],
+    ]);
+    expect(ranges("10%-15%")).toEqual([
+      [10, { low: 10, high: 15 }],
+      [15, { low: 10, high: 15 }],
+    ]);
+    expect(ranges("37 groups")).toEqual([[37, null]]);
+  });
+
+  it("only groups digits by whole thousands", () => {
+    const values = (text: string) => extractNumbers(text).map((t) => t.value);
+    expect(values("steps 1,2,3")).toEqual([1, 2, 3]);
+    expect(values("4,80 rows")).toEqual([4, 80]);
+    expect(values("$1,234.50 and 4,812,000")).toEqual([1234.5, 4_812_000]);
   });
 
   it("takes an estimate signal only from the claimed number itself", () => {
@@ -160,6 +188,51 @@ describe("checkClaims", () => {
     );
     expect(claims[0]).toMatchObject({ status: "wrong", counts: true, expected: 14 });
     expect(countedWrongNoteClaims(claims)).toBe(1);
+  });
+
+  describe("ranges", () => {
+    const rangeFacts: ClaimContext["facts"] = [
+      { name: "duplicate_vendors", value: 35, unit: "count", tolerance: 0 },
+      { name: "fees_usd", value: 1340, unit: "usd", tolerance: 0.01 },
+    ];
+    const check = (note: string, quote: string, value: number, factId: string, unit = "count") =>
+      checkClaims([claim({ quote, value, factId, unit: unit as NumberClaim["unit"] })], {
+        ...ctx(note),
+        facts: rangeFacts,
+      })[0];
+
+    it("marks a range covering the true value correct, from either end", () => {
+      for (const text of ["30–40", "30 to 40", "30-40"]) {
+        const quote = `${text} duplicate vendors`;
+        const note = `We expect ${quote}.`;
+        for (const value of [30, 40]) {
+          expect(check(note, quote, value, "duplicate_vendors")).toMatchObject({
+            status: "correct",
+            counts: false,
+          });
+        }
+      }
+      const fees = "$1.2k-$1.5k in fees";
+      expect(check(`About ${fees}.`, fees, 1500, "fees_usd", "usd")?.status).toBe("correct");
+    });
+
+    it("never counts a range that misses the true value toward the cap", () => {
+      for (const text of ["40–50", "40 to 50", "40-50"]) {
+        const quote = `${text} duplicate vendors`;
+        const note = `We expect ${quote}.`;
+        for (const value of [40, 50]) {
+          expect(check(note, quote, value, "duplicate_vendors")).toMatchObject({
+            status: "unverified-mapping",
+            counts: false,
+          });
+        }
+      }
+      const fees = "$1.6k-$1.9k in fees";
+      expect(check(`About ${fees}.`, fees, 1600, "fees_usd", "usd")).toMatchObject({
+        status: "unverified-mapping",
+        counts: false,
+      });
+    });
   });
 
   it("never counts plan numbers as wrong", () => {

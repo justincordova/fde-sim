@@ -69,12 +69,18 @@ const APPROX_BEFORE =
   /(?:\b(?:about|around|roughly|nearly|approximately|approx\.?|almost|close to)|~|≈)\s*$/i;
 /** Dates are removed before numbers are read, so "2026-07-01" isn't 2026, 7 and 1. */
 const DATE = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
+/** One number: thousands groups must be whole ("4,812"), so "1,2,3" stays three numbers. */
+const NUMBER = String.raw`[-−]?\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*(?:k|mm|m|bn|b|thousand|million|billion)\b)?%?`;
+/** Between the two ends of a range: a tight hyphen ("30-40"), a dash ("30 – 40") or "to". */
+const RANGE_JOIN = String.raw`(?:-|\s*[–—]\s*|\s+to\s+)`;
 /**
- * A number standing on its own: not glued to letters, digits or joiners, so IDs ("L8", "Q3",
- * "E2043"), ordinals ("3rd") and the second half of ranges ("10-15") aren't read as numbers.
+ * A number or a range standing on its own: not glued to letters, digits or joiners, so IDs
+ * ("L8", "Q3", "E2043") and ordinals ("3rd") aren't read as numbers.
  */
-const NUMBER_TOKEN =
-  /(?<![\p{L}\p{N}_.:/-])[-−]?\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:k|mm|m|bn|b|thousand|million|billion)\b)?(?![\p{L}\p{N}_:])/giu;
+const NUMBER_TOKEN = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_.:/\-–—])(${NUMBER})(?:${RANGE_JOIN}(${NUMBER}))?(?![\p{L}\p{N}_:])`,
+  "giu"
+);
 const MULTIPLIERS: Record<string, number> = {
   k: 1e3,
   thousand: 1e3,
@@ -90,30 +96,44 @@ export interface NumberToken {
   value: number;
   decimals: number;
   magnitude: boolean;
-  /** Where the token starts in the text. */
+  /** Where the token starts in the text (for a range, where the range starts). */
   index: number;
+  /** Set on both ends of a range ("30–40"), by absolute value. */
+  range: { low: number; high: number } | null;
 }
 
-/** Every number written in a text, with magnitude suffixes applied ("$4.2M" is 4,200,000). */
+function parseNumber(raw: string): Omit<NumberToken, "index" | "range"> | null {
+  const text = raw.replace(/%$/, "");
+  const suffix = text.match(/[a-z]+$/i)?.[0]?.toLowerCase() ?? "";
+  const numeric = text
+    .replace(/[a-z]+$/i, "")
+    .replace(/[$,\s]/g, "")
+    .replace("−", "-");
+  const n = Number(numeric);
+  if (!Number.isFinite(n) || numeric === "" || numeric === "-") return null;
+  const decimals = numeric.includes(".") ? (numeric.split(".")[1]?.length ?? 0) : 0;
+  return { value: n * (MULTIPLIERS[suffix] ?? 1), decimals, magnitude: suffix !== "" };
+}
+
+/**
+ * Every number written in a text, with magnitude suffixes applied ("$4.2M" is 4,200,000). Both
+ * ends of a range are returned, each marked with the range.
+ */
 export function extractNumbers(text: string): NumberToken[] {
   const tokens: NumberToken[] = [];
   const withoutDates = text.replace(DATE, (d) => " ".repeat(d.length));
   for (const match of withoutDates.matchAll(NUMBER_TOKEN)) {
-    const raw = match[0];
-    const suffix = raw.match(/[a-z]+$/i)?.[0]?.toLowerCase() ?? "";
-    const numeric = raw
-      .replace(/[a-z]+$/i, "")
-      .replace(/[$,\s]/g, "")
-      .replace("−", "-");
-    const n = Number(numeric);
-    if (!Number.isFinite(n) || numeric === "" || numeric === "-") continue;
-    const decimals = numeric.includes(".") ? (numeric.split(".")[1]?.length ?? 0) : 0;
-    tokens.push({
-      value: n * (MULTIPLIERS[suffix] ?? 1),
-      decimals,
-      magnitude: suffix !== "",
-      index: match.index ?? 0,
-    });
+    const index = match.index ?? 0;
+    const first = parseNumber(match[1] ?? "");
+    const second = match[2] === undefined ? null : parseNumber(match[2]);
+    if (!first) continue;
+    if (!second) {
+      tokens.push({ ...first, index, range: null });
+      continue;
+    }
+    const ends = [Math.abs(first.value), Math.abs(second.value)];
+    const range = { low: Math.min(...ends), high: Math.max(...ends) };
+    tokens.push({ ...first, index, range }, { ...second, index, range });
   }
   return tokens;
 }
@@ -142,6 +162,8 @@ export interface ClaimForm {
   estimate: boolean;
   /** The claimed value is actually written in the quote. */
   inQuote: boolean;
+  /** The claimed value is one end of a range written in the quote ("30–40"). */
+  range: { low: number; high: number } | null;
 }
 
 /**
@@ -154,13 +176,26 @@ export function claimForm(claim: NumberClaim): ClaimForm {
   const target = Math.abs(claim.value);
   const token = extractNumbers(claim.quote).find((t) => near(Math.abs(t.value), target));
   const decimalsOfValue = String(claim.value).split(".")[1]?.length ?? 0;
-  if (!token) return { decimals: decimalsOfValue, estimate: false, inQuote: false };
+  if (!token) return { decimals: decimalsOfValue, estimate: false, inQuote: false, range: null };
   const before = claim.quote.slice(Math.max(0, token.index - 24), token.index);
   return {
     decimals: token.magnitude ? decimalsOfValue : token.decimals,
     estimate: token.magnitude || APPROX_BEFORE.test(before),
     inQuote: true,
+    range: token.range,
   };
+}
+
+/**
+ * Whether a claim matches a true value. A range matches when the value falls inside it (within
+ * tolerance), or either end would match on its own.
+ */
+function formMatches(claim: number, truth: number, form: ClaimForm, tolerance: number): boolean {
+  if (!form.range) return valueMatches(claim, truth, form, tolerance);
+  const { low, high } = form.range;
+  const t = Math.abs(truth);
+  if (t >= low - tolerance - 1e-9 && t <= high + tolerance + 1e-9) return true;
+  return valueMatches(low, truth, form, tolerance) || valueMatches(high, truth, form, tolerance);
 }
 
 /**
@@ -196,7 +231,7 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 function matchesFact(claim: NumberClaim, fact: FactLike, form: ClaimForm) {
   const factor = unitFactor(claim.unit, fact.unit);
   if (factor === null) return false;
-  return valueMatches(claim.value, fact.value * factor, form, fact.tolerance * factor);
+  return formMatches(claim.value, fact.value * factor, form, fact.tolerance * factor);
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 4 });
@@ -221,7 +256,9 @@ export function checkClaims(claims: NumberClaim[], ctx: ClaimContext): CheckedCl
         ...base,
         status: "correct",
         matchedFact: mapped.name,
-        explanation: `Matches ${mapped.name}.`,
+        explanation: form.range
+          ? `The range ${fmt(form.range.low)}–${fmt(form.range.high)} covers ${mapped.name}.`
+          : `Matches ${mapped.name}.`,
       };
     }
     const other = ctx.facts.find((f) => f !== mapped && matchesFact(claim, f, form));
@@ -271,6 +308,7 @@ export function checkClaims(claims: NumberClaim[], ctx: ClaimContext): CheckedCl
     return wrongOrUnverified(base, ctx, `${mapped.name} is ${fmt(expected)}.`, {
       unitsEqual: claim.unit === mapped.unit,
       inQuote: form.inQuote,
+      range: form.range !== null,
     });
   });
 }
@@ -284,7 +322,7 @@ function wrongOrUnverified(
   claim: Omit<CheckedClaim, "status" | "explanation">,
   ctx: ClaimContext,
   why: string,
-  checks: { unitsEqual: boolean; inQuote: boolean }
+  checks: { unitsEqual: boolean; inQuote: boolean; range: boolean }
 ): CheckedClaim {
   if (claim.source === "plan") {
     return {
@@ -302,7 +340,9 @@ function wrongOrUnverified(
         ? "The number isn't written in the quote"
         : !checks.unitsEqual
           ? "Its unit doesn't exactly match the fact's"
-          : null;
+          : checks.range
+            ? "It's a range, not a single figure"
+            : null;
   if (problem) {
     return {
       ...claim,
@@ -342,11 +382,12 @@ export function applyAssistantRulings(
       return { ...claim, status: "different-quantity", explanation: ruling.explanation };
     }
     const fact = ctx.facts.find((f) => f.name === claim.factId);
+    const form = claimForm(claim);
     return wrongOrUnverified(
       claim,
       ctx,
       `Taken from the data assistant, whose code got ${claim.factId} wrong (the answer key says ${fmt(claim.expected ?? 0)}). ${ruling.explanation}`,
-      { unitsEqual: fact?.unit === claim.unit, inQuote: claimForm(claim).inQuote }
+      { unitsEqual: fact?.unit === claim.unit, inQuote: form.inQuote, range: form.range !== null }
     );
   });
 }

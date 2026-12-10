@@ -207,6 +207,13 @@ export const ScenarioSchema = z
       s.files.map((f) => f.name)
     ))
       ctx.addIssue({ code: "custom", path: ["tool"], message });
+    if (s.lateMessage && s.lateMessage.atMinute >= s.timers.part1Minutes) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["lateMessage", "atMinute"],
+        message: `lateMessage.atMinute (${s.lateMessage.atMinute}) must be before the end of Part 1 (${s.timers.part1Minutes} min), or it's never sent`,
+      });
+    }
   });
 export type Scenario = z.infer<typeof ScenarioSchema>;
 

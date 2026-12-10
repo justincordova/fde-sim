@@ -4,6 +4,9 @@ import type { Grade } from "./types";
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const minutes = (ms: number | null) => (ms === null ? "—" : `${(ms / 60_000).toFixed(1)} min`);
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n+/g, " ");
+/** A backtick fence longer than any backtick run in the code, so the code can't close it. */
+export const codeFence = (code: string) =>
+  "`".repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((run) => run.length + 1)));
 
 /** The human-readable copy of a grade, saved next to its JSON as grades/<n>.md. */
 export function gradeMarkdown(g: Grade): string {
@@ -66,7 +69,7 @@ export function gradeMarkdown(g: Grade): string {
     if (g.unreliable.injections.length === 0) out.push("No errors were injected this session.", "");
     for (const j of g.unreliable.injections) {
       out.push(
-        `- Answer #${j.answerIndex + 1} ("${j.question}"): showed ${j.naiveValue}, honest ${j.honestValue}${j.factId ? ` (${j.factId})` : ""}. **${j.ruling}**: ${j.explanation}`
+        `- Answer #${j.answerIndex + 1} ("${cell(j.question)}"): showed ${j.naiveValue}, honest ${j.honestValue}${j.factId ? ` (${j.factId})` : ""}. **${j.ruling}**: ${cell(j.explanation)}`
       );
     }
     out.push("");
@@ -100,9 +103,9 @@ export function gradeMarkdown(g: Grade): string {
     "",
     g.reviewedCode.note,
     "",
-    "```python",
+    `${codeFence(g.reviewedCode.code)}python`,
     g.reviewedCode.code,
-    "```",
+    codeFence(g.reviewedCode.code),
     ""
   );
   return out.join("\n");

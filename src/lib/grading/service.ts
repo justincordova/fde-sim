@@ -73,10 +73,25 @@ export async function listGradeVersions(sessionId: string): Promise<number[]> {
 
 export async function readGrade(sessionId: string, n?: number): Promise<Grade | null> {
   const versions = await listGradeVersions(sessionId);
-  const target = n ?? versions.at(-1);
-  if (target === undefined || !versions.includes(target)) return null;
-  const raw = await readFile(path.join(gradesDir(sessionId), `${target}.json`), "utf8");
-  return JSON.parse(raw) as Grade;
+  if (n !== undefined) return versions.includes(n) ? readGradeFile(sessionId, n) : null;
+  // A damaged latest version falls back to the newest one that still reads.
+  for (const version of versions.toReversed()) {
+    const grade = await readGradeFile(sessionId, version);
+    if (grade) return grade;
+  }
+  return null;
+}
+
+/** One grade version, or null (logged) when its file is damaged. */
+async function readGradeFile(sessionId: string, n: number): Promise<Grade | null> {
+  const file = path.join(gradesDir(sessionId), `${n}.json`);
+  const raw = await readFile(file, "utf8");
+  try {
+    return JSON.parse(raw) as Grade;
+  } catch (error) {
+    log.error({ err: error, session: sessionId, n, file }, "grade file is damaged; skipping it");
+    return null;
+  }
 }
 
 async function saveGrade(grade: Grade) {
