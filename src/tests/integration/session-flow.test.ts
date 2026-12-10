@@ -246,7 +246,7 @@ describe("a full session", () => {
     expect(s.modelsUsed).toMatchObject({
       client: ["fake-haiku"],
       assistant: ["fake-haiku"],
-      coach: ["fake-sonnet"],
+      coach: ["fake-haiku"],
     });
     expect((await view.publicSession(s)).hiddenTests).toBeNull();
     const hidden = await part2.ensureHiddenTests(id);

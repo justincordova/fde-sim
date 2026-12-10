@@ -188,7 +188,7 @@ describe("grading a finished session", () => {
     const id = await finishedSession(referenceServerPy);
 
     const grade = await grading.gradeSession(id);
-    expect(grade).toMatchObject({ n: 1, status: "complete", graderModel: "fake-opus" });
+    expect(grade).toMatchObject({ n: 1, status: "complete", graderModel: "fake-sonnet" });
     expect(grade.hiddenTests).toMatchObject({ passed: 5, total: 5, passRate: 1, error: null });
     expect(grade.hiddenTests?.cases.map((c) => c.name)).toContain("hidden_voided_payments");
     expect(grade.reviewedCode.code).toBe(referenceServerPy);
