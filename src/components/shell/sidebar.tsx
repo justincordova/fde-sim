@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowRight, History, House, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
+import {
+  ArrowRight,
+  FlaskConical,
+  History,
+  House,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings2,
+} from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -231,7 +239,7 @@ function DemoBadge() {
         href="/settings"
         className="sidebar-label mx-3 mb-3 flex animate-fade-in items-start gap-2 rounded-lg border border-flag/30 bg-flag-soft px-3 py-2 text-[12.5px] text-flag transition-colors hover:border-flag/50"
       >
-        <span aria-hidden="true" className="mt-[7px] size-1.5 shrink-0 rounded-full bg-flag" />
+        <FlaskConical aria-hidden="true" className="mt-px size-4 shrink-0" strokeWidth={1.8} />
         <span className="min-w-0">
           <span className="font-medium">Demo mode</span>
           <span className="block text-flag/80">Canned AI replies. Change in Settings.</span>
@@ -241,9 +249,9 @@ function DemoBadge() {
         href="/settings"
         aria-label="Demo mode is on"
         title="Demo mode is on: canned AI replies"
-        className="sidebar-rail-only mx-auto mb-3 flex size-8 animate-fade-in items-center justify-center rounded-lg bg-flag-soft font-mono text-[11px] font-medium text-flag"
+        className="sidebar-rail-only mx-auto mb-3 flex size-8 animate-fade-in items-center justify-center rounded-lg bg-flag-soft text-flag transition-colors hover:bg-flag/20"
       >
-        D
+        <FlaskConical className="size-4" strokeWidth={1.8} />
       </Link>
     </>
   );
