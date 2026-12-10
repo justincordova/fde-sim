@@ -131,6 +131,15 @@ export function extractNumbers(text: string): NumberToken[] {
       tokens.push({ ...first, index, range: null });
       continue;
     }
+    // "from 30 to 40" is a change between two figures, and "-5 to 10" spans a sign change: both
+    // are two separate numbers, not a range.
+    const fromTo =
+      /\sto\s/.test(match[0] ?? "") && /\bfrom\s*$/i.test(withoutDates.slice(0, index));
+    if (fromTo || Math.sign(first.value) * Math.sign(second.value) < 0) {
+      const secondIndex = index + (match[0] ?? "").lastIndexOf(match[2] ?? "");
+      tokens.push({ ...first, index, range: null }, { ...second, index: secondIndex, range: null });
+      continue;
+    }
     const ends = [Math.abs(first.value), Math.abs(second.value)];
     const range = { low: Math.min(...ends), high: Math.max(...ends) };
     tokens.push({ ...first, index, range }, { ...second, index, range });
@@ -194,7 +203,9 @@ function formMatches(claim: number, truth: number, form: ClaimForm, tolerance: n
   if (!form.range) return valueMatches(claim, truth, form, tolerance);
   const { low, high } = form.range;
   const t = Math.abs(truth);
-  if (t >= low - tolerance - 1e-9 && t <= high + tolerance + 1e-9) return true;
+  // Only a narrow range counts as covering the value; "1–1000" would cover almost anything.
+  const narrow = high - low <= Math.max(2 * tolerance, 0.25 * high);
+  if (narrow && t >= low - tolerance - 1e-9 && t <= high + tolerance + 1e-9) return true;
   return valueMatches(low, truth, form, tolerance) || valueMatches(high, truth, form, tolerance);
 }
 

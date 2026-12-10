@@ -233,6 +233,21 @@ describe("checkClaims", () => {
         counts: false,
       });
     });
+    it("doesn't let a wide range or a from–to change cover the value", () => {
+      const wide = "1-1000 duplicate vendors";
+      expect(check(`Somewhere around ${wide}.`, wide, 1000, "duplicate_vendors")?.status).not.toBe(
+        "correct"
+      );
+      const change = "went from 30 to 40 duplicate vendors";
+      expect(check(`The count ${change}.`, change, 40, "duplicate_vendors")?.status).not.toBe(
+        "correct"
+      );
+      expect(extractNumbers("from 30 to 40").map((t) => [t.value, t.range])).toEqual([
+        [30, null],
+        [40, null],
+      ]);
+      expect(extractNumbers("-5 to 10").map((t) => t.range)).toEqual([null, null]);
+    });
   });
 
   it("never counts plan numbers as wrong", () => {
