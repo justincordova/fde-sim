@@ -157,8 +157,10 @@ export function Part2View({
     setRunError(null);
     try {
       const saved = await main.flush();
-      if (saved === "error" || saved === "conflict")
-        throw new Error("server.py couldn't be saved, so the tests didn't run. Try again.");
+      if (saved === "error" || saved === "rejected" || saved === "conflict")
+        throw new Error(
+          `server.py couldn't be saved, so the tests didn't run${main.message ? `: ${main.message}` : "."}`
+        );
       const result = await api<TestRunDetail>(`/api/sessions/${session.id}/tests`, {
         method: "POST",
         body: { code: codeRef.current },

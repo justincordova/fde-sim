@@ -259,7 +259,10 @@ export function SessionWorkspace({ id }: { id: string }) {
       await mutate(
         `/api/sessions/${id}/transition`,
         { action },
-        { requireSaved: action !== "abandon" }
+        {
+          requireSaved:
+            action === "finish" || action === "finish-part1" || action === "start-part2",
+        }
       );
     } catch (err) {
       toast.error("That didn't go through", { description: (err as Error).message });

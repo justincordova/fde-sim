@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicSession } from "@/lib/sessions/view";
-import { type ApiClientError, api } from "@/utils/api-client";
+import { ApiClientError, api } from "@/utils/api-client";
 
 const POLL_MS = 10_000;
 /** Only quick round trips measure the clock offset well: half of a 40 s AI call is a 20 s error. */
@@ -58,9 +58,7 @@ export function useSession(id: string) {
     async (path: string, body: unknown, options: { requireSaved?: boolean } = {}) => {
       const failed = await flushDeliverables(id);
       if (options.requireSaved && failed.length > 0) {
-        throw new Error(
-          `Couldn't save ${failed.join(" and ")}. Nothing was handed in; check your connection and try again.`
-        );
+        throw new Error(`Couldn't save ${failed.join(" and ")}. Nothing was handed in yet.`);
       }
       const sentAt = Date.now();
       const next = await api<PublicSession>(path, { method: "POST", body });
@@ -138,7 +136,14 @@ export function latestDeliverableText(
   return cached && cached.revision > server.revision ? cached.text : server.text;
 }
 
-type SendOutcome = "idle" | "saved" | "conflict" | "locked" | "error";
+/**
+ * `error` is a network or server failure worth retrying; `rejected` is a request the server
+ * refused (too large, bad input), which retrying won't fix.
+ */
+type SendOutcome = "idle" | "saved" | "conflict" | "locked" | "error" | "rejected";
+
+const isFailure = (outcome: SendOutcome) =>
+  outcome === "error" || outcome === "rejected" || outcome === "conflict";
 
 const FILE_LABELS: Record<SaverOptions["name"], string> = {
   plan: "the plan",
@@ -149,18 +154,20 @@ const FILE_LABELS: Record<SaverOptions["name"], string> = {
 interface Flusher {
   label: string;
   flush: () => Promise<SendOutcome>;
+  /** The last save error, for the hand-in message. */
+  lastError: () => string | null;
 }
 
 /** Every mounted deliverable's flush, so a transition can save first. */
 const flushers = new Map<string, Set<Flusher>>();
 
-/** Saves every mounted deliverable now and returns the labels of those whose save failed. */
+/** Saves every mounted deliverable now and describes each save that failed. */
 export async function flushDeliverables(sessionId: string): Promise<string[]> {
   const entries = [...(flushers.get(sessionId) ?? [])];
   const outcomes = await Promise.all(entries.map((entry) => entry.flush()));
   return entries
-    .filter((_, i) => outcomes[i] === "error" || outcomes[i] === "conflict")
-    .map((entry) => entry.label);
+    .filter((_, i) => isFailure(outcomes[i] as SendOutcome))
+    .map((entry) => `${entry.label} (${entry.lastError() ?? "the save failed"})`);
 }
 
 /** Retry delays after a failed save (network or server error), while edits are still unsaved. */
@@ -190,6 +197,8 @@ export function useDeliverable(options: SaverOptions) {
   const chain = useRef<Promise<SendOutcome>>(Promise.resolve("idle"));
   const retries = useRef(0);
   const retryRef = useRef<() => void>(() => undefined);
+  const mounted = useRef(true);
+  const messageRef = useRef<string | null>(null);
   const deadlineRef = useRef(options.deadline);
   useEffect(() => {
     deadlineRef.current = options.deadline;
@@ -227,12 +236,14 @@ export function useDeliverable(options: SaverOptions) {
       if (textRef.current === sending) localStorage.removeItem(storageKey);
       setState(dirty.current ? "unsaved" : "saved");
       setMessage(null);
+      messageRef.current = null;
       retries.current = 0;
       return "saved";
     } catch (err) {
       dirty.current = true;
       const error = err as ApiClientError;
       setMessage(error.message);
+      messageRef.current = error.message;
       if (error.code === "conflict") {
         onConflict();
         setState("error");
@@ -244,7 +255,9 @@ export function useDeliverable(options: SaverOptions) {
         return "locked";
       }
       setState("error");
-      return "error";
+      // Network failures (no status) and server errors are worth retrying; a 4xx isn't.
+      const status = err instanceof ApiClientError ? err.status : 0;
+      return status === 0 || status >= 500 ? "error" : "rejected";
     }
   }, [sessionId, name, tabId, serverNow, storageKey, onConflict]);
 
@@ -253,7 +266,8 @@ export function useDeliverable(options: SaverOptions) {
     if (timer.current) clearTimeout(timer.current);
     chain.current = chain.current.then(send).then((outcome) => {
       // A network or server error retries by itself, so edits don't wait for the next keystroke.
-      if (outcome === "error" && retries.current < RETRY_MS.length) {
+      // Only while mounted: a retry from an editor that's gone could overwrite newer text.
+      if (outcome === "error" && mounted.current && retries.current < RETRY_MS.length) {
         const delay = RETRY_MS[retries.current++];
         timer.current = setTimeout(() => retryRef.current(), delay);
       }
@@ -267,8 +281,25 @@ export function useDeliverable(options: SaverOptions) {
   }, [save]);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Hiding a tab right after typing saves now instead of after the debounce. A failure isn't
+      // retried from here: the backup is restored and saved when the editor mounts again.
+      if (timer.current) {
+        clearTimeout(timer.current);
+        if (dirty.current) retryRef.current();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const set = flushers.get(sessionId) ?? new Set();
-    const entry: Flusher = { label: FILE_LABELS[name], flush: save };
+    const entry: Flusher = {
+      label: FILE_LABELS[name],
+      flush: save,
+      lastError: () => messageRef.current,
+    };
     set.add(entry);
     flushers.set(sessionId, set);
     return () => {
