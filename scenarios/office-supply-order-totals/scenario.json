@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "title": "Office supply order totals",
+  "domain": "Purchasing",
+  "difficulty": "easy",
+  "track": "practice",
+  "summary": "A dental group's office manager wants the real total of each office supply order from last month, so she can check them against the supplier's statement.",
+  "persona": {
+    "name": "Marisol Vance",
+    "title": "Office Manager",
+    "company": "Brightleaf Dental Group",
+    "style": "Cheerful and quick. She orders supplies for three clinics and knows the supplier's terms well, but she isn't technical and talks about 'orders', 'lines' and 'the statement'. Short answers, the occasional example."
+  },
+  "brief": "Hi!\n\nI order all our office and clinic supplies from Kestrel Office Supply, and every month I check their statement by hand. I've exported last month's order lines into a spreadsheet: one row per item on an order.\n\nCan you work out what each order should actually cost us? A quick total per order is all I need, plus something I can rerun next month.\n\nThe export is a bit untidy: some prices have dollar signs and some don't, and the order numbers aren't always typed the same way.\n\nThanks!\nMarisol",
+  "steps": {
+    "read": "Read Marisol's message and look through order_lines.csv. Note how order ids, quantities, prices and the status column are written.",
+    "ask": "Ask Marisol whether the listed price is always what Brightleaf pays, and what the status column means for the total.",
+    "count": "Use the data assistant to count the lines and orders, then total each order under the rules Marisol gave you. Check one order by hand.",
+    "plan": "Write a short plan: the input, how you'll clean ids and prices, the pricing rules, how you'll total each order and how you'll check it.",
+    "note": "Write Marisol a short note: how many orders, the overall total, the rules you applied and what you'll build.",
+    "part2": "Build the order totals as the order_totals tool in server.py. Follow the three TODOs and check your work with the sample tests."
+  },
+  "files": [
+    {
+      "name": "order_lines",
+      "description": "Last month's supply order lines: one row per item on an order, with the quantity, the supplier's list price per unit and the line's status."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "bulk_discount",
+      "content": "Oh, we get a bulk price! If one line is for 10 or more of the same thing, Kestrel takes 10% off that whole line. Nine or fewer is full price. It's per line, not per order.",
+      "revealCondition": "The user asks whether the listed price is always what Brightleaf pays, or about discounts, bulk or volume pricing, price breaks, or large quantities.",
+      "affects": [
+        "grand_total_usd"
+      ]
+    },
+    {
+      "id": "cancelled_lines",
+      "content": "Cancelled lines are things I took off the order before it shipped, so we're never charged for them. Leave them out of the total. Everything else shipped.",
+      "revealCondition": "The user asks what the status column means, or whether cancelled lines are charged or should be counted in the total.",
+      "affects": [
+        "grand_total_usd"
+      ]
+    }
+  ],
+  "dontKnow": [
+    "The total of any order. That's what Marisol needs you to work out.",
+    "Sales tax or shipping charges. They're on a separate part of the statement.",
+    "Orders from other months.",
+    "Why the supplier's export types order numbers differently."
+  ],
+  "timers": {
+    "part1Minutes": 10,
+    "part2Minutes": 20
+  },
+  "tool": {
+    "server": "order-checker",
+    "name": "order_totals",
+    "params": [
+      {"name": "order_lines", "file": "order_lines"}
+    ],
+    "docstring": "Work out what each supply order costs.\n\nReturns {\"totals\": [{\"order_id\": str, \"total_usd\": float}, ...]}.\norder_id is trimmed and upper-case. totals are sorted by order_id, and every order in the input appears, even if its total is 0.0. total_usd is the sum of the order's line costs, rounded to cents.",
+    "todos": [
+      "Clean each line: trim and upper-case order_id, and turn quantity and unit_price into numbers",
+      "Work out each line's cost, using the pricing rules Marisol told you",
+      "Add up the line costs per order and return them sorted by order_id"
+    ],
+    "cases": [
+      {"name": "sample_one_order", "sample": true, "rows": {"order_lines": ["L01", "L02", "L03"]}},
+      {"name": "sample_messy_formats", "sample": true, "rows": {"order_lines": ["L07", "L09", "L24", "L25"]}},
+      {"name": "hidden_whole_month", "rows": {"order_lines": "all"}},
+      {"name": "hidden_bulk_lines", "rows": {"order_lines": ["L04", "L05", "L08", "L10"]}},
+      {"name": "hidden_cancelled_lines", "rows": {"order_lines": ["L11", "L12", "L13", "L17"]}},
+      {"name": "hidden_bulk_and_cancelled", "rows": {"order_lines": ["L15", "L16", "L17", "L21", "L22", "L23"]}}
+    ]
+  },
+  "rubricWeights": {
+    "problem_breakdown": 1,
+    "client_questions": 1,
+    "coach_questions": 1,
+    "checking_work": 1,
+    "client_note": 1,
+    "hidden_tests": 1.5
+  }
+}

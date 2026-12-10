@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "title": "Overdue invoices for a design studio",
+  "domain": "Accounts receivable",
+  "difficulty": "easy",
+  "track": "practice",
+  "summary": "An interior design studio wants to know how many of its client invoices are overdue and how much money is outstanding on them, from a spreadsheet export.",
+  "persona": {
+    "name": "Priscilla Dunmore",
+    "title": "Studio Manager",
+    "company": "Lumen & Pine Interiors",
+    "style": "Direct and organised. She runs the studio's billing alongside everything else, knows each client well and isn't technical. She talks about 'invoices', 'chasing' and 'the export', and keeps answers short."
+  },
+  "brief": "Hi,\n\nCash has been tight, so I want to start chasing late payers properly. I exported our invoices from the billing spreadsheet. Can you tell me how many are overdue and how much money is sitting in them? I'll want to run the same check every month.\n\nThe export is a little messy: some due dates were typed by hand as month/day/year, and the amounts aren't all written the same way.\n\nThanks,\nPriscilla",
+  "steps": {
+    "read": "Read Priscilla's message and look through invoices.csv. Note how due dates, amounts and statuses are written.",
+    "ask": "Ask Priscilla which date to count overdue from, and what each status means: which ones mean the invoice is paid?",
+    "count": "Use the data assistant to count the invoices and the statuses, then count the overdue ones and total what's owed under Priscilla's rules.",
+    "plan": "Write a short plan: the input, how you'll read dates and amounts, what counts as paid, the date you'll measure from and how you'll check the result.",
+    "note": "Write Priscilla a short note: how many invoices are overdue, the amount outstanding, the date and rules you used and what you'll build.",
+    "part2": "Build the overdue check as the overdue_invoices tool in server.py. Follow the three TODOs and check your work with the sample tests."
+  },
+  "files": [
+    {
+      "name": "invoices",
+      "description": "Every client invoice in the billing spreadsheet: client, issue date, due date, amount and status."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "as_of_date",
+      "content": "I pulled the export on March 31, 2026, so count overdue as of that day, not today. An invoice is overdue if it was due before March 31. One due on the 31st itself isn't late yet.",
+      "revealCondition": "The user asks which date to measure overdue from, what 'today' means for this data, when the export was pulled or what date the data runs to.",
+      "affects": [
+        "overdue_count",
+        "overdue_amount_usd"
+      ]
+    },
+    {
+      "id": "settled_means_paid",
+      "content": "'Settled' is what our old billing tool called paid, so Settled and Paid both mean the money's in. Open and Sent are both still unpaid.",
+      "revealCondition": "The user asks what the statuses mean, which statuses count as paid or unpaid, or specifically about 'Settled'.",
+      "affects": [
+        "overdue_count",
+        "overdue_amount_usd"
+      ]
+    }
+  ],
+  "dontKnow": [
+    "How many invoices are overdue. That's what Priscilla needs you to find.",
+    "Whether any client has paid since the export was pulled.",
+    "Late fees or interest. The studio doesn't charge any.",
+    "Invoices from the old billing tool that never made it into the spreadsheet."
+  ],
+  "timers": {
+    "part1Minutes": 10,
+    "part2Minutes": 20
+  },
+  "tool": {
+    "server": "invoice-chaser",
+    "name": "overdue_invoices",
+    "params": [
+      {"name": "invoices", "file": "invoices"}
+    ],
+    "docstring": "Find the overdue invoices and the money outstanding on them.\n\nReturns {\"overdue\": [invoice_id, ...], \"count\": int, \"amount_due_usd\": float}.\noverdue lists the ids of unpaid invoices that are past due, sorted. count is how many there are. amount_due_usd is the sum of their amounts, rounded to cents (0.0 when none are overdue).",
+    "todos": [
+      "Clean each invoice: read due_date in both formats, turn amount into a number and tidy status",
+      "Keep the invoices that are unpaid and past due, using the date and statuses Priscilla told you",
+      "Return the overdue ids sorted, their count and their total, rounded to cents"
+    ],
+    "cases": [
+      {"name": "sample_clearly_overdue", "sample": true, "rows": {"invoices": ["I02", "I05", "I08"]}},
+      {"name": "sample_mixed_formats", "sample": true, "rows": {"invoices": ["I01", "I04", "I06", "I14"]}},
+      {"name": "hidden_whole_export", "rows": {"invoices": "all"}},
+      {"name": "hidden_as_of_boundary", "rows": {"invoices": ["I10", "I11", "I12", "I22"]}},
+      {"name": "hidden_settled_invoices", "rows": {"invoices": ["I03", "I07", "I09", "I17", "I21"]}},
+      {"name": "hidden_not_yet_due", "rows": {"invoices": ["I01", "I13", "I15", "I16", "I18", "I19", "I20"]}}
+    ]
+  },
+  "rubricWeights": {
+    "problem_breakdown": 1,
+    "client_questions": 1,
+    "coach_questions": 1,
+    "checking_work": 1,
+    "client_note": 1,
+    "hidden_tests": 1.5
+  }
+}

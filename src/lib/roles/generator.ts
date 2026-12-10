@@ -43,6 +43,7 @@ A consultant gets a short brief from a non-technical client (Part 1, ~15 minutes
 
 Follow the example's structure exactly (schemaVersion 2, every field present):
 - title (≤120 chars), domain (≤60), difficulty (easy|medium|hard), summary (≤300).
+- track: always "assessment" (a full-length scenario like the real test; "practice" is only for the hand-written warm-ups).
 - persona: name, title, company, style (how they talk; non-technical).
 - brief: the client's message in their own words. It describes what they need, not the exact columns.
 - steps: read, ask, count, plan, note, part2. One or two sentences each, specific to this scenario.

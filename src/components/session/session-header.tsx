@@ -1,6 +1,7 @@
 "use client";
 
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { Pill } from "@/components/ui/pill";
 import type { PublicSession } from "@/lib/sessions/view";
 import { CheckpointTimeline } from "./checkpoint-timeline";
 import { Countdown } from "./countdown";
@@ -27,6 +28,14 @@ export function SessionHeader({
     <div className="relative border-b border-rule bg-sheet">
       <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
         <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 truncate text-[12px] text-ink-faint">
+            <Pill
+              tone={s.scenario.track === "practice" ? "ledger" : "flag"}
+              className="h-[18px] px-1.5 text-[10.5px]"
+            >
+              {s.scenario.track === "practice" ? "Practice" : "Assessment"}
+            </Pill>
+          </p>
           <h1
             className="truncate text-[17px] font-semibold tracking-[-0.01em]"
             title={s.scenario.title}

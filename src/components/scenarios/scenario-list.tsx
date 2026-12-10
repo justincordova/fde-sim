@@ -11,6 +11,7 @@ import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { Status } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
+import { groupByTrack } from "@/lib/ui/home";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import { GenerateScenario } from "./generate-scenario";
@@ -20,6 +21,7 @@ interface ScenarioItem {
   title: string;
   domain: string | null;
   difficulty: "easy" | "medium" | "hard" | null;
+  track: "practice" | "assessment" | null;
   summary: string | null;
   persona: { name: string; title: string; company: string } | null;
   timers: { part1Minutes: number; part2Minutes: number } | null;
@@ -256,9 +258,9 @@ function ScenarioRow({
             <span className="flex-1" />
             {statusPill}
           </div>
-          <h3 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+          <h4 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
             {item.title}
-          </h3>
+          </h4>
           {item.summary && (
             <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
               {item.summary}
@@ -276,9 +278,9 @@ function ScenarioRow({
         <div key="list" className="min-w-0 animate-fade-in">
           <div className="flex items-center gap-5">
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[15.5px] leading-snug font-semibold tracking-[-0.015em]">
+              <h4 className="truncate text-[15.5px] leading-snug font-semibold tracking-[-0.015em]">
                 {item.title}
-              </h3>
+              </h4>
               <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
                 <span className="flex shrink-0 items-center gap-1.5">{pills}</span>
                 {item.summary && (
@@ -389,6 +391,23 @@ export function ScenarioList() {
 
   const validating = new Set(data ? [data.validation.current, ...data.validation.pending] : []);
 
+  const tracks = groupByTrack(data?.scenarios ?? []);
+  // Assessments always show, since they hold the tile that opens the generator.
+  const groups = [
+    {
+      id: "practice" as const,
+      title: "Practice",
+      description: "Short warm-ups with one small file and a few rules. 10 + 20 minutes.",
+      items: tracks.practice,
+    },
+    {
+      id: "assessment" as const,
+      title: "Assessments",
+      description: "Full length, like the real test. 15 + 30 minutes.",
+      items: tracks.assessment,
+    },
+  ].filter((g) => g.id === "assessment" || g.items.length > 0);
+
   const count = data?.scenarios.length ?? 0;
   const ready = data?.scenarios.filter((x) => x.status.playable).length ?? 0;
 
@@ -443,60 +462,77 @@ export function ScenarioList() {
         </div>
       )}
       {data && data.scenarios.length > 0 && (
-        <ul className={cn("grid", view === "grid" ? "gap-4 md:grid-cols-2" : "gap-2.5")}>
-          {data.scenarios.map((item, index) => (
-            <ScenarioRow
-              key={item.id}
-              item={item}
-              index={index}
-              view={view}
-              animateLayout={animateLayout}
-              validating={validating.has(item.id)}
-              onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
-              onVerify={() =>
-                act(
-                  `/api/scenarios/${item.id}/verify`,
-                  { hash: item.status.hash },
-                  `${item.title} marked verified`
-                )
-              }
-            />
-          ))}
-          <motion.li
-            layout={animateLayout ? "position" : false}
-            transition={LAYOUT_SPRING}
-            className="min-w-0"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setGenerateOpen(true);
-                document
-                  .getElementById("scenarios-heading")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              className={cn(
-                "flex w-full rounded-xl border border-dashed border-rule-strong text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet",
-                view === "grid"
-                  ? "h-full min-h-[200px] flex-col justify-end p-5"
-                  : "items-baseline gap-3 px-5 py-3.5"
-              )}
-            >
-              <span className="shrink-0 text-[15px] font-semibold tracking-[-0.015em]">
-                New scenario
-              </span>
-              <span
-                className={cn(
-                  "text-[13px] leading-relaxed text-ink-muted",
-                  view === "grid" ? "mt-1 max-w-[42ch]" : "truncate"
+        <div className="grid gap-10">
+          {groups.map((group) => (
+            <section key={group.id} aria-labelledby={`track-${group.id}`}>
+              <div className="mb-3">
+                <h3
+                  id={`track-${group.id}`}
+                  className="text-[15px] font-semibold tracking-[-0.015em]"
+                >
+                  {group.title}
+                </h3>
+                <p className="mt-0.5 text-[13px] text-ink-muted">{group.description}</p>
+              </div>
+              <ul className={cn("grid", view === "grid" ? "gap-4 md:grid-cols-2" : "gap-2.5")}>
+                {group.items.map((item) => (
+                  <ScenarioRow
+                    key={item.id}
+                    item={item}
+                    index={data.scenarios.indexOf(item)}
+                    view={view}
+                    animateLayout={animateLayout}
+                    validating={validating.has(item.id)}
+                    onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
+                    onVerify={() =>
+                      act(
+                        `/api/scenarios/${item.id}/verify`,
+                        { hash: item.status.hash },
+                        `${item.title} marked verified`
+                      )
+                    }
+                  />
+                ))}
+                {group.id === "assessment" && (
+                  <motion.li
+                    layout={animateLayout ? "position" : false}
+                    transition={LAYOUT_SPRING}
+                    className="min-w-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGenerateOpen(true);
+                        document
+                          .getElementById("scenarios-heading")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      className={cn(
+                        "flex w-full rounded-xl border border-dashed border-rule-strong text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet",
+                        view === "grid"
+                          ? "h-full min-h-[200px] flex-col justify-end p-5"
+                          : "items-baseline gap-3 px-5 py-3.5"
+                      )}
+                    >
+                      <span className="shrink-0 text-[15px] font-semibold tracking-[-0.015em]">
+                        New scenario
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[13px] leading-relaxed text-ink-muted",
+                          view === "grid" ? "mt-1 max-w-[42ch]" : "truncate"
+                        )}
+                      >
+                        Describe an area or a situation and an AI writes one. Docker checks it
+                        before you can play it.
+                      </span>
+                    </button>
+                  </motion.li>
                 )}
-              >
-                Describe an area or a situation and an AI writes one. Docker checks it before you
-                can play it.
-              </span>
-            </button>
-          </motion.li>
-        </ul>
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </section>
   );

@@ -1,0 +1,25 @@
+contact_id,full_name,email,company,source
+C01,Dana Whitfield,dana.whitfield@ridgelinebakery.com,Ridgeline Bakery,Old CRM
+C02,Robert Chen,rchen@chenframing.com,Chen Framing,Old CRM
+C03,Priya Raman,priya@ramanyoga.studio,Raman Yoga Studio,Old CRM
+C04,Sam Lee,sam.lee@leeauto.com,Lee Auto Repair,Old CRM
+C05,Elena Petrova,elena@petrovaflorals.com,Petrova Florals,old crm
+C06,Marcus Bell,marcus@bellplumbing.co,Bell Plumbing,Old CRM
+C07,Grace Okonjo,grace.okonjo@okonjolaw.com,Okonjo Law,Old CRM
+C08,Tomas Rivera,tomas@riveracoffee.com,Rivera Coffee,Old CRM
+C09,Dana Whitfield, Dana.Whitfield@RidgelineBakery.com,Ridgeline Bakery,Web form
+C10,Hannah Fischer,hannah@fischerpottery.com,Fischer Pottery,Web form
+C11,Priya Raman-Iyer,priya@ramanyoga.studio,Raman Yoga,Web form
+C12,Oliver Grant,oliver.grant@grantlandscaping.com,Grant Landscaping,Web form
+C13,Nadia Haddad,nadia@haddadcatering.com,Haddad Catering,web form
+C14,Bob Chen,RChen@chenframing.com ,Chen Framing,web form
+C15,Sam Lee,sam@samleedesign.net,Sam Lee Design,Web form
+C16,Wei Zhang,wei.zhang@zhangtutoring.com,Zhang Tutoring,web form
+C17,Elena Petrova,elena@petrovaflorals.com,Petrova Florals,Web form
+C18,Test Client,test@example.com,Test Co,old crm
+C19,Tom Rivera,Tomas@RiveraCoffee.com,Rivera Coffee Roasters,Theo's sheet
+C20,P. Raman,PRIYA@RAMANYOGA.STUDIO,Raman Yoga Studio,Theo's sheet
+C21,Grace Okonjo,grace.okonjo @okonjolaw.com,Okonjo Law,Theo's sheet
+C22,Nadia Haddad, nadia@haddadcatering.com,Haddad Catering,Theo's sheet
+C23,Demo User,TEST@example.com,,Theo's sheet
+C24,Sample Contact,sample@example.com,Sample LLC,Old CRM

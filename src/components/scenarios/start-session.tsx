@@ -18,6 +18,7 @@ interface ScenarioSummary {
   title: string;
   domain: string | null;
   difficulty: "easy" | "medium" | "hard" | null;
+  track: "practice" | "assessment" | null;
   summary: string | null;
   persona: { name: string; title: string; company: string } | null;
   timers: { part1Minutes: number; part2Minutes: number } | null;
@@ -299,6 +300,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
 
         <aside className="rounded-xl border border-rule bg-sheet p-6 shadow-card lg:sticky lg:top-8">
           <div className="flex flex-wrap gap-1.5">
+            {scenario.track === "practice" && <Pill>Practice</Pill>}
             {scenario.difficulty && (
               <Pill
                 tone={

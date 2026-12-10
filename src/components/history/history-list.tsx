@@ -278,7 +278,7 @@ export function HistoryList() {
               <tr className="border-b border-rule bg-sheet-2/50 text-left text-[12px] text-ink-faint">
                 <th className="py-2.5 pr-4 pl-5 font-normal">Date</th>
                 <th className="py-2.5 pr-4 font-normal">Scenario</th>
-                <th className="py-2.5 pr-4 font-normal">Mode</th>
+                <th className="py-2.5 pr-4 font-normal">Track</th>
                 <th className="py-2.5 pr-4 text-right font-normal">Overall</th>
                 {RUBRIC_DIMENSIONS.map((d) => (
                   <th
@@ -323,7 +323,7 @@ export function HistoryList() {
                     )}
                   </td>
                   <td className="py-2.5 pr-4 text-ink-muted">
-                    {item.mode === "exam" ? "Exam" : "Practice"}
+                    {item.track === "practice" ? "Practice" : "Assessment"}
                     {!item.timersEnabled && ", untimed"}
                   </td>
                   <td className="py-2.5 pr-4 text-right">

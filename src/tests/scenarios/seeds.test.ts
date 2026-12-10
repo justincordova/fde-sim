@@ -41,8 +41,12 @@ describe.each(ids)("seed scenario %s", (id) => {
     for (const c of scenario.tool.cases) expect(publicJson).not.toContain(c.name);
   });
 
-  it("defaults to the real assessment's 15 + 30 minute timers", () => {
-    expect(scenario.timers).toEqual({ part1Minutes: 15, part2Minutes: 30 });
+  it("uses its track's timers: 10 + 20 for practice, the real assessment's 15 + 30 otherwise", () => {
+    expect(scenario.timers).toEqual(
+      scenario.track === "practice"
+        ? { part1Minutes: 10, part2Minutes: 20 }
+        : { part1Minutes: 15, part2Minutes: 30 }
+    );
   });
 
   it("keeps hidden facts, the don't-know list and rubric weights out of the public view", () => {

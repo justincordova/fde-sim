@@ -1,5 +1,6 @@
 import "server-only";
 import { childLogger } from "@/lib/logger";
+import type { ScenarioTrack } from "@/lib/scenarios/schema";
 import type { Session } from "@/lib/sessions/schema";
 import {
   listSessionIds,
@@ -18,6 +19,8 @@ export interface HistoryItem {
   scenarioTitle: string;
   createdAt: string;
   mode: Session["mode"];
+  /** The scenario's track at session start (from its snapshot). */
+  track: ScenarioTrack;
   state: Session["state"];
   timersEnabled: boolean;
   grading: boolean;
@@ -42,6 +45,7 @@ export async function listHistory(): Promise<HistoryItem[]> {
         scenarioTitle: scenario.title,
         createdAt: session.createdAt,
         mode: session.mode,
+        track: scenario.track,
         state: session.state,
         timersEnabled: session.timers.enabled,
         grading: isGrading(id),

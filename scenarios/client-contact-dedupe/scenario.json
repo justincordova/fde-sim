@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "title": "Duplicate client contacts",
+  "domain": "Client records",
+  "difficulty": "easy",
+  "track": "practice",
+  "summary": "A small bookkeeping firm merged its contact lists from three places and wants to know how many clients it really has, and which rows are the same person.",
+  "persona": {
+    "name": "Theo Marchetti",
+    "title": "Client Services Lead",
+    "company": "Harborview Bookkeeping",
+    "style": "Warm and a little apologetic about the mess. He knows every client by name but isn't technical. He talks about 'clients', 'contacts' and 'the old CRM', and answers in a sentence or two."
+  },
+  "brief": "Hello,\n\nWe're moving to a new client portal, so I pulled our contacts together from the old CRM, the website's sign-up form and a spreadsheet I kept on the side. Now lots of people show up more than once.\n\nBefore we import anything I need two things: how many clients we actually have, and which rows are the same person, so I can merge them. Something I can rerun before the next import would be great.\n\nPeople typed their own details on the web form, so the same email can look a bit different from row to row.\n\nThanks for the help,\nTheo",
+  "steps": {
+    "read": "Read Theo's message and look through contacts.csv. Note how emails and names are written for what looks like the same person.",
+    "ask": "Ask Theo how he decides that two rows are the same person, and whether every row is a real client.",
+    "count": "Use the data assistant to count the rows and the distinct emails once they're cleaned, then count the real clients under Theo's rules.",
+    "plan": "Write a short plan: the input, how you'll clean emails, how you'll decide two rows are one person, which rows you'll skip and how you'll check the result.",
+    "note": "Write Theo a short note: how many real clients there are, how many rows are duplicates, the rules you used and what you'll build.",
+    "part2": "Build the duplicate finder as the dedupe_contacts tool in server.py. Follow the three TODOs and check your work with the sample tests."
+  },
+  "files": [
+    {
+      "name": "contacts",
+      "description": "Every client contact from the old CRM, the web sign-up form and Theo's own spreadsheet: one row per entry, with the name, email and company as typed."
+    }
+  ],
+  "hiddenFacts": [
+    {
+      "id": "email_is_identity",
+      "content": "If the email's the same, it's the same person, full stop. Names are all over the place: Bob and Robert, people adding a married name, just an initial. Ignore the names when you match. Two people can share a name, but never an email.",
+      "revealCondition": "The user asks how to tell that two rows are the same person, what counts as a duplicate, or whether to match on names, emails or both.",
+      "affects": [
+        "unique_client_count",
+        "duplicate_group_count"
+      ]
+    },
+    {
+      "id": "test_records",
+      "content": "Oh, anything with an @example.com email is a test record from when we set up the old CRM. They're not real clients, so leave them out completely.",
+      "revealCondition": "The user asks whether every row is a real client, or about test, dummy, sample or fake records, or about the example.com addresses.",
+      "affects": [
+        "unique_client_count",
+        "duplicate_group_count"
+      ]
+    }
+  ],
+  "dontKnow": [
+    "How many clients there are. That's what Theo needs you to find.",
+    "Which phone numbers or addresses are current. The export only has names, emails and companies.",
+    "How the new client portal stores contacts.",
+    "Why some people signed up twice."
+  ],
+  "timers": {
+    "part1Minutes": 10,
+    "part2Minutes": 20
+  },
+  "tool": {
+    "server": "contact-deduper",
+    "name": "dedupe_contacts",
+    "params": [
+      {"name": "contacts", "file": "contacts"}
+    ],
+    "docstring": "Find the real clients in the contact list and the rows that are the same person.\n\nReturns {\"unique_clients\": int, \"duplicate_groups\": [[contact_id, ...], ...]}.\nunique_clients is how many different real clients the input holds. Each duplicate group lists the contact_ids of two or more rows that are the same person, sorted; groups are sorted by their first contact_id. A client with only one row isn't in duplicate_groups.",
+    "todos": [
+      "Clean each email so the same address is always written the same way",
+      "Decide which rows to skip and which rows are the same person, using what Theo told you",
+      "Count the clients and build the duplicate groups, sorted as the docstring says"
+    ],
+    "cases": [
+      {"name": "sample_case_and_spaces", "sample": true, "rows": {"contacts": ["C01", "C09", "C10"]}},
+      {"name": "sample_two_pairs", "sample": true, "rows": {"contacts": ["C05", "C17", "C13", "C22", "C06"]}},
+      {"name": "hidden_whole_list", "rows": {"contacts": "all"}},
+      {"name": "hidden_name_variants", "rows": {"contacts": ["C02", "C14", "C08", "C19"]}},
+      {"name": "hidden_three_rows_one_person", "rows": {"contacts": ["C03", "C11", "C20", "C04", "C15"]}},
+      {"name": "hidden_test_records", "rows": {"contacts": ["C18", "C23", "C24", "C07", "C21"]}}
+    ]
+  },
+  "rubricWeights": {
+    "problem_breakdown": 1,
+    "client_questions": 1,
+    "coach_questions": 1,
+    "checking_work": 1,
+    "client_note": 1,
+    "hidden_tests": 1.5
+  }
+}

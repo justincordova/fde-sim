@@ -1,0 +1,218 @@
+{
+  "schemaVersion": 2,
+  "facts": [
+    {
+      "name": "unique_client_count",
+      "value": 13,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "duplicate_group_count",
+      "value": 7,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "duplicate_rows_to_merge",
+      "value": 8,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "contact_rows",
+      "value": 24,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "test_record_count",
+      "value": 3,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_raw_email_count",
+      "value": 22,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_clean_email_count",
+      "value": 15,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_name_count",
+      "value": 19,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "blank_company_count",
+      "value": 1,
+      "unit": "count",
+      "tolerance": 0
+    }
+  ],
+  "tests": [
+    {
+      "name": "sample_case_and_spaces",
+      "sample": true,
+      "rows": {
+        "contacts": [
+          "C01",
+          "C09",
+          "C10"
+        ]
+      },
+      "expected": {
+        "unique_clients": 2,
+        "duplicate_groups": [
+          [
+            "C01",
+            "C09"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "sample_two_pairs",
+      "sample": true,
+      "rows": {
+        "contacts": [
+          "C05",
+          "C17",
+          "C13",
+          "C22",
+          "C06"
+        ]
+      },
+      "expected": {
+        "unique_clients": 3,
+        "duplicate_groups": [
+          [
+            "C05",
+            "C17"
+          ],
+          [
+            "C13",
+            "C22"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "hidden_whole_list",
+      "sample": false,
+      "rows": {
+        "contacts": "all"
+      },
+      "expected": {
+        "unique_clients": 13,
+        "duplicate_groups": [
+          [
+            "C01",
+            "C09"
+          ],
+          [
+            "C02",
+            "C14"
+          ],
+          [
+            "C03",
+            "C11",
+            "C20"
+          ],
+          [
+            "C05",
+            "C17"
+          ],
+          [
+            "C07",
+            "C21"
+          ],
+          [
+            "C08",
+            "C19"
+          ],
+          [
+            "C13",
+            "C22"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "hidden_name_variants",
+      "sample": false,
+      "rows": {
+        "contacts": [
+          "C02",
+          "C14",
+          "C08",
+          "C19"
+        ]
+      },
+      "expected": {
+        "unique_clients": 2,
+        "duplicate_groups": [
+          [
+            "C02",
+            "C14"
+          ],
+          [
+            "C08",
+            "C19"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "hidden_three_rows_one_person",
+      "sample": false,
+      "rows": {
+        "contacts": [
+          "C03",
+          "C11",
+          "C20",
+          "C04",
+          "C15"
+        ]
+      },
+      "expected": {
+        "unique_clients": 3,
+        "duplicate_groups": [
+          [
+            "C03",
+            "C11",
+            "C20"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "hidden_test_records",
+      "sample": false,
+      "rows": {
+        "contacts": [
+          "C18",
+          "C23",
+          "C24",
+          "C07",
+          "C21"
+        ]
+      },
+      "expected": {
+        "unique_clients": 1,
+        "duplicate_groups": [
+          [
+            "C07",
+            "C21"
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -4,6 +4,8 @@ A local practice simulator for AI-assisted Forward Deployed Engineer (FDE) techn
 
 You get a messy client problem, interview a simulated client, use an AI data assistant to count and verify, and write a plan and a client note (Part 1). Then you build one tool of a small Python MCP server from a skeleton with TODO steps, with a coach that gives code one step at a time once you've explained it, checking your work with sample tests (Part 2). The report leads with how many hidden tests your tool passed, plus rubric feedback on how you broke the problem down, questioned the client and the coach, checked your work, and wrote the note. Everything runs on your machine with Docker, using your own AI access: a Claude or ChatGPT subscription through the official CLIs, or an Anthropic/OpenAI API key.
 
+Home lists two kinds of scenario: **Practice** warm-ups first (one small file, a couple of hidden rules, 10 + 20 minutes), then full-length **Assessments** like the real thing (15 + 30 minutes). New to it? Start with a warm-up.
+
 Every session runs like the real test: the scenario's own timers, no pausing, and Part 2 starts by itself two minutes after Part 1 ends. The one setting you choose is whether the data assistant is unreliable, sometimes giving a subtly wrong count for you to catch.
 
 > Status: under active development. See [`docs/SPEC.md`](docs/SPEC.md) for the full design.
