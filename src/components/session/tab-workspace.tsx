@@ -171,7 +171,10 @@ export function TabWorkspace({
     let next: number | null = null;
     if (e.key === "ArrowLeft") next = split - step;
     else if (e.key === "ArrowRight") next = split + step;
-    else if (e.key === "Home") next = pairDefault;
+    // The ARIA separator pattern: Home and End go to the limits; Enter restores the default.
+    else if (e.key === "Home") next = 25;
+    else if (e.key === "End") next = 75;
+    else if (e.key === "Enter") next = pairDefault;
     if (next === null) return;
     e.preventDefault();
     saveSplit(clampSplit(next), true);
@@ -192,6 +195,7 @@ export function TabWorkspace({
                 key={tab.id}
                 type="button"
                 aria-pressed={isOpen}
+                aria-keyshortcuts={`Alt+${i + 1}`}
                 title={`${isOpen ? "Hide" : "Show"} ${tab.label} (⌥${i + 1})`}
                 onClick={() => toggle(tab.id)}
                 className={cn(
@@ -266,7 +270,8 @@ export function TabWorkspace({
             aria-valuenow={split}
             aria-valuemin={25}
             aria-valuemax={75}
-            title="Drag to resize, double-click to reset"
+            aria-valuetext={`Left panel ${Math.round(split)}% wide`}
+            title="Drag to resize, double-click or Enter to reset"
             onPointerDown={onDividerDown}
             onDoubleClick={() => saveSplit(pairDefault, true)}
             onKeyDown={onDividerKey}

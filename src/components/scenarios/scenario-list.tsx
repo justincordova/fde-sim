@@ -218,6 +218,7 @@ function ScenarioRow({
         busy={busy === "revalidate"}
         disabled={validating || item.status.generating}
         title="Run validation again"
+        aria-label={`Re-validate ${item.title}`}
         className="px-2.5 text-[13px]"
       >
         Re-validate
@@ -229,7 +230,11 @@ function ScenarioRow({
         </Button>
       )}
       {item.status.playable && !validating && (
-        <Link href={`/scenarios/${item.id}`} className={buttonClass("primary", "group/start pr-3")}>
+        <Link
+          href={`/scenarios/${item.id}`}
+          aria-label={`Start ${item.title}`}
+          className={buttonClass("primary", "group/start pr-3")}
+        >
           Start
           <ArrowRight
             className="size-3.5 transition-transform duration-200 group-hover/start:translate-x-0.5"

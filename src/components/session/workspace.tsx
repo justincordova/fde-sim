@@ -273,15 +273,15 @@ export function SessionWorkspace({ id }: { id: string }) {
     }
   };
 
+  const running = !session.pausedAt && (session.state === "part1" || session.state === "part2");
+  // A running part is the page's main landmark; the other states render their own <main>.
+  const Shell = running ? "main" : "div";
+
   return (
     // A running part fills the window exactly: the header takes its height, the part the rest.
-    <div
+    <Shell
       data-wide-page={over ? undefined : ""}
-      className={
-        !session.pausedAt && (session.state === "part1" || session.state === "part2")
-          ? "flex h-dvh flex-col overflow-hidden"
-          : undefined
-      }
+      className={running ? "flex h-dvh flex-col overflow-hidden" : undefined}
     >
       {conflict && (
         <div role="alert" className="animate-fade-in border-b border-flag/30 bg-flag-soft">
@@ -337,6 +337,6 @@ export function SessionWorkspace({ id }: { id: string }) {
       ) : (
         <Finished session={session} />
       )}
-    </div>
+    </Shell>
   );
 }

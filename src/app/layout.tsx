@@ -46,9 +46,15 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-paper font-sans text-ink antialiased">
         <MotionProvider>
+          <a
+            href="#content"
+            className="sr-only z-50 rounded-lg bg-sheet px-3 py-2 text-[14px] shadow-lift focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          >
+            Skip to content
+          </a>
           <div className="flex min-h-screen">
             <Sidebar />
-            <div className="min-w-0 flex-1">
+            <div id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
               <ServerRestartBanner />
               {children}
             </div>
