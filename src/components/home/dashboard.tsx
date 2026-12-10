@@ -258,11 +258,15 @@ export function Dashboard() {
   const [current, setCurrent] = useState<Current | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioSummary[] | null>(null);
   const [checking, setChecking] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
     api<{ sessions: HistoryItem[] }>("/api/history")
       .then((r) => setItems(r.sessions))
-      .catch(() => setItems([]));
+      .catch((err: Error) => {
+        setItems([]);
+        setHistoryError(err.message);
+      });
     api<{ current: Current | null }>("/api/sessions")
       .then((r) => setCurrent(r.current))
       .catch(() => undefined);
@@ -304,6 +308,11 @@ export function Dashboard() {
         Each session is a client engagement in two timed parts: find out what the client actually
         needs, then build the tool in Python.
       </p>
+      {historyError && (
+        <p role="alert" className="mt-5 rounded-lg bg-stop-soft px-4 py-2.5 text-[14px] text-stop">
+          Couldn't load your past sessions, so this page may look empty: {historyError}
+        </p>
+      )}
       <div className={cn("mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
         <NextUp current={current} scenarios={scenarios} items={items} checking={checking} />
         <Record items={items} />

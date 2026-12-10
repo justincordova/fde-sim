@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { toast } from "@/components/ui/toast";
@@ -73,6 +75,28 @@ export function RoleModels({
   useEffect(() => {
     if (response?.config && !dirty) setDraft(response.config);
   }, [response, dirty]);
+
+  // Following a link inside the app with unsaved model choices asks first. Captured on the document,
+  // before Next's Link handles the click, so the navigation can be held until the user decides.
+  const router = useRouter();
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dirty) return;
+    const hold = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+      const url = new URL(link.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname)
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeavingTo(url.pathname + url.search + url.hash);
+    };
+    document.addEventListener("click", hold, true);
+    return () => document.removeEventListener("click", hold, true);
+  }, [dirty]);
 
   // Closing or reloading the page with unsaved model choices asks first.
   useEffect(() => {
@@ -283,6 +307,20 @@ export function RoleModels({
           </tbody>
         </table>
       )}
+      <ConfirmDialog
+        open={leavingTo !== null}
+        onClose={() => setLeavingTo(null)}
+        onConfirm={() => {
+          const to = leavingTo;
+          setDirty(false);
+          if (to) router.push(to);
+        }}
+        title="Leave without saving?"
+        description="Your model changes aren't saved yet. Leaving drops them."
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        tone="danger"
+      />
     </section>
   );
 }
