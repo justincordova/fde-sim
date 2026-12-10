@@ -142,39 +142,43 @@ export function TabWorkspace({
       <div
         role="toolbar"
         aria-label="Workspace tabs"
-        className="flex shrink-0 items-center gap-1 border-b border-rule bg-sheet px-3 py-1.5"
+        className="flex shrink-0 items-center gap-3 border-b border-rule bg-sheet px-3 py-1.5"
       >
-        {tabs.map((tab, i) => {
-          const isOpen = open.includes(tab.id);
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={isOpen}
-              title={`${isOpen ? "Hide" : "Show"} ${tab.label} (Alt+${i + 1})`}
-              onClick={() => toggle(tab.id)}
-              className={cn(
-                "relative flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 active:scale-[0.97]",
-                isOpen
-                  ? "bg-ledger/10 text-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ledger)_35%,transparent)]"
-                  : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
-              )}
-            >
-              {tab.icon}
-              {tab.label}
-              {tab.attention && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-ledger"
-                  />
-                  <span className="sr-only">, new message</span>
-                </>
-              )}
-            </button>
-          );
-        })}
-        <span className="ml-auto hidden text-[12px] text-ink-faint md:inline">
+        {/* Two equal flexible sides keep the tabs centered whatever the hint's length. */}
+        <span aria-hidden="true" className="min-w-0 flex-1 basis-0" />
+        <div className="flex shrink-0 items-center gap-1">
+          {tabs.map((tab, i) => {
+            const isOpen = open.includes(tab.id);
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={isOpen}
+                title={`${isOpen ? "Hide" : "Show"} ${tab.label} (Alt+${i + 1})`}
+                onClick={() => toggle(tab.id)}
+                className={cn(
+                  "relative flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 active:scale-[0.97]",
+                  isOpen
+                    ? "bg-ledger/10 text-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ledger)_35%,transparent)]"
+                    : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                )}
+              >
+                {tab.icon}
+                {tab.label}
+                {tab.attention && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-ledger"
+                    />
+                    <span className="sr-only">, new message</span>
+                  </>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <span className="min-w-0 flex-1 basis-0 truncate text-right text-[12px] text-ink-faint max-md:invisible">
           {open.length === 2
             ? "Drag the divider to resize"
             : "Open a second tab to split the screen"}
