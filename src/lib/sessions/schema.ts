@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { ROLES } from "@/constants/roles";
 import { RoleAssignmentSchema } from "@/lib/config/schema";
+import { SCENARIO_ID_RE } from "../../../shared/runner.ts";
 
 export const SESSION_SCHEMA_VERSION = 2;
 export const DELIVERABLES = ["plan", "note", "serverPy"] as const;
@@ -94,7 +95,7 @@ export type Session = z.infer<typeof SessionSchema>;
  * choose a mode, timers or AI-wait handling is rejected.
  */
 export const StartSessionRequestSchema = z.strictObject({
-  scenarioId: z.string(),
+  scenarioId: z.string().regex(SCENARIO_ID_RE, "isn't a valid scenario id"),
   unreliable: z.strictObject({ enabled: z.boolean(), probability: z.number().min(0).max(1) }),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;

@@ -493,7 +493,14 @@ export async function markClientMessagesRead(id: string) {
 }
 
 export async function applyTransition(id: string, action: Transition) {
-  const session = await updateSession(id, (s, now) => transition(s, action, now));
+  let changed = false;
+  const session = await updateSession(id, (s, now) => {
+    const next = transition(s, action, now);
+    changed = next.state !== s.state || next.pausedAt !== s.pausedAt;
+    return next;
+  });
+  // A repeated action (a double click) changed nothing, so there's nothing to log or stop.
+  if (!changed) return session;
   await appendLog(id, "events", {
     type: "transition",
     action,

@@ -260,8 +260,21 @@ export async function listSessionIds(): Promise<string[]> {
 }
 
 /** The one unfinished session, if any (after applying deadlines). */
+/** The stored state, read without migrating or advancing; null when unreadable. */
+async function storedState(id: string): Promise<string | null> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(sessionDir(id), "session.json"), "utf8"));
+    return typeof raw?.state === "string" ? raw.state : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function findUnfinishedSession(): Promise<Session | null> {
   for (const id of await listSessionIds()) {
+    // Over is final, so finished sessions are skipped without locking or loading them.
+    const stored = await storedState(id);
+    if (stored === "finished" || stored === "abandoned") continue;
     try {
       const session = await withSessionLock(id, () => loadSession(id));
       if (session.state === "part1" || session.state === "between" || session.state === "part2")
