@@ -51,20 +51,29 @@ const finished = (i: HistoryItem) =>
  * What to do next: resume the open session, or suggest a scenario (a practice warm-up first,
  * then the one played least).
  */
+const SCENARIO_POLL_MS = 3000;
+
 function NextUp({
   current,
   scenarios,
   items,
+  checking,
 }: {
   current: Current | null;
   scenarios: ScenarioSummary[] | null;
   items: HistoryItem[] | null;
+  /** Scenarios are still being validated, so more may become playable soon. */
+  checking: boolean;
 }) {
   if (current) {
     const left = current.state === "between" ? null : minutesLeft(current);
-    const where = `${
-      current.state === "part1" ? "Part 1" : current.state === "part2" ? "Part 2" : "between parts"
-    }${left === null ? "" : `, ${left} min left`}`;
+    const part = current.state === "part1" ? "Part 1" : "Part 2";
+    // The clock keeps running while you're away, so this says so rather than "you stopped".
+    const status = current.pausedAt
+      ? `Paused in ${part}.`
+      : current.state === "between"
+        ? "Part 1 is handed in. Part 2 starts soon."
+        : `${part} is running${left === null ? "" : `, about ${left} min left`}.`;
     return (
       <section className="flex flex-col rounded-xl border border-ledger/35 bg-sheet p-6">
         <p className="flex items-center gap-2 text-[12px] font-medium text-ledger">
@@ -77,7 +86,7 @@ function NextUp({
         <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
           {current.title}
         </h2>
-        <p className="mt-1 text-[14px] text-ink-muted">You stopped in {where}.</p>
+        <p className="mt-1 text-[14px] text-ink-muted">{status}</p>
         <div className="flex-1" />
         <Link
           href={`/sessions/${current.id}`}
@@ -106,9 +115,13 @@ function NextUp({
   if (!next) {
     return (
       <section className="rounded-xl border border-dashed border-rule-strong p-6">
-        <h2 className="text-[17px] font-semibold">Nothing to play yet</h2>
+        <h2 className="text-[17px] font-semibold">
+          {checking ? "Checking scenarios…" : "Nothing to play yet"}
+        </h2>
         <p className="mt-1 text-[14px] text-ink-muted">
-          Scenarios become playable once they pass validation. Check Settings if they're stuck.
+          {checking
+            ? "Each scenario's code is run once to check it. This takes a minute on first start."
+            : "Scenarios become playable once they pass validation. Check Settings if they're stuck."}
         </p>
       </section>
     );
@@ -242,6 +255,7 @@ export function Dashboard() {
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [current, setCurrent] = useState<Current | null>(null);
   const [scenarios, setScenarios] = useState<ScenarioSummary[] | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     api<{ sessions: HistoryItem[] }>("/api/history")
@@ -250,9 +264,33 @@ export function Dashboard() {
     api<{ current: Current | null }>("/api/sessions")
       .then((r) => setCurrent(r.current))
       .catch(() => undefined);
-    api<{ scenarios: ScenarioSummary[] }>("/api/scenarios")
-      .then((r) => setScenarios(r.scenarios))
-      .catch(() => setScenarios([]));
+  }, []);
+
+  // Scenarios are checked in the background on first start, so keep the suggestion current
+  // until that's done.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const load = () =>
+      api<{
+        scenarios: ScenarioSummary[];
+        validation: { running: boolean; pending: string[] };
+      }>("/api/scenarios")
+        .then((r) => {
+          if (stopped) return;
+          setScenarios(r.scenarios);
+          const busy = r.validation.running || r.validation.pending.length > 0;
+          setChecking(busy);
+          if (busy) timer = setTimeout(load, SCENARIO_POLL_MS);
+        })
+        .catch(() => {
+          if (!stopped) setScenarios((current) => current ?? []);
+        });
+    void load();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   return (
@@ -263,7 +301,7 @@ export function Dashboard() {
         needs, then build the tool in Python.
       </p>
       <div className={cn("mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
-        <NextUp current={current} scenarios={scenarios} items={items} />
+        <NextUp current={current} scenarios={scenarios} items={items} checking={checking} />
         <Record items={items} />
       </div>
       <ScenarioList />
