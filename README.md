@@ -12,7 +12,7 @@ Every session runs like the real test: the scenario's own timers, no pausing, an
 
 ## Requirements
 
-- Docker Engine 26 or later: [OrbStack](https://orbstack.dev) or Docker Desktop on macOS, Docker Engine on Linux. Rootless Docker isn't supported.
+- Docker: [OrbStack](https://orbstack.dev) or Docker Desktop (engine 26 or later) on macOS, or Docker Engine **28 or later** on Linux. Older Linux engines let other machines on your network reach ports published on 127.0.0.1, so the app refuses them. Rootless Docker isn't supported.
 - A desktop browser at least 1280 px wide.
 
 ## Quick start
