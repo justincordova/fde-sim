@@ -19,3 +19,21 @@ describe("public scenario view", () => {
     expect(publicJson).not.toContain("atMinute");
   });
 });
+
+describe("scenario track", () => {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+
+  it("defaults to an assessment when scenario.json doesn't say", () => {
+    const { track: _track, ...withoutTrack } = raw;
+    expect(ScenarioSchema.parse(withoutTrack).track).toBe("assessment");
+  });
+
+  it("reads a practice track and shows it in the public view", () => {
+    const scenario = ScenarioSchema.parse({ ...raw, track: "practice" });
+    expect(toPublicScenario("x", scenario).track).toBe("practice");
+  });
+
+  it("rejects an unknown track", () => {
+    expect(ScenarioSchema.safeParse({ ...raw, track: "exam" }).success).toBe(false);
+  });
+});

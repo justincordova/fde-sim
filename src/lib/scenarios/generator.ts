@@ -74,9 +74,15 @@ async function uniqueId(raw: string): Promise<string> {
 
 const withNewline = (s: string) => (s.endsWith("\n") ? s : `${s}\n`);
 
-function prettyJson(raw: string): string {
+/** The model's scenario.json, pretty-printed. Generated scenarios are always assessments. */
+export function draftScenarioJson(raw: string): string {
   try {
-    return `${JSON.stringify(JSON.parse(raw), null, 2)}\n`;
+    const parsed: unknown = JSON.parse(raw);
+    const json =
+      typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? { ...parsed, track: "assessment" }
+        : parsed;
+    return `${JSON.stringify(json, null, 2)}\n`;
   } catch {
     // Written as-is, so validation reports the parse error and a person can fix it by hand.
     return withNewline(raw);
@@ -87,7 +93,7 @@ function prettyJson(raw: string): string {
 async function writeDraft(id: string, files: GeneratedScenario) {
   const dir = scenarioDir(id);
   await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, "scenario.json"), prettyJson(files.scenarioJson));
+  await writeFile(path.join(dir, "scenario.json"), draftScenarioJson(files.scenarioJson));
   await writeFile(path.join(dir, "generate_data.py"), withNewline(files.generateDataPy));
   await writeFile(path.join(dir, "solution.py"), withNewline(files.solutionPy));
   await writeFile(path.join(dir, "solution_tool.py"), withNewline(files.solutionToolPy));

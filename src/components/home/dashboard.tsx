@@ -8,7 +8,12 @@ import { buttonClass } from "@/components/ui/button";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { HistoryItem } from "@/lib/grading/history";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
-import { RUBRIC_DIMENSIONS, type RubricDimension } from "@/lib/scenarios/schema";
+import {
+  RUBRIC_DIMENSIONS,
+  type RubricDimension,
+  type ScenarioTrack,
+} from "@/lib/scenarios/schema";
+import { pickNextScenario } from "@/lib/ui/home";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 
@@ -31,6 +36,7 @@ function minutesLeft(current: Current): number | null {
 interface ScenarioSummary {
   id: string;
   title: string;
+  track: ScenarioTrack | null;
   summary: string | null;
   persona: { name: string; title: string; company: string } | null;
   timers: { part1Minutes: number; part2Minutes: number } | null;
@@ -41,7 +47,10 @@ const scoreTone = (n: number) => (n >= 3.5 ? "text-ledger" : n < 2.5 ? "text-sto
 const finished = (i: HistoryItem) =>
   i.state === "finished" && i.grade?.status === "complete" && i.grade.overall !== null;
 
-/** What to do next: resume the open session, or the playable scenario you've played least. */
+/**
+ * What to do next: resume the open session, or suggest a scenario (a practice warm-up first,
+ * then the one played least).
+ */
 function NextUp({
   current,
   scenarios,
@@ -90,9 +99,10 @@ function NextUp({
     );
   }
   const plays = (id: string) => items.filter((i) => i.scenarioId === id && finished(i));
-  const next = scenarios
-    .filter((s) => s.status.playable)
-    .sort((a, b) => plays(a.id).length - plays(b.id).length)[0];
+  const finishedPlays: Record<string, number> = {};
+  for (const i of items.filter(finished))
+    finishedPlays[i.scenarioId] = (finishedPlays[i.scenarioId] ?? 0) + 1;
+  const next = pickNextScenario(scenarios, finishedPlays);
   if (!next) {
     return (
       <section className="rounded-xl border border-dashed border-rule-strong p-6">
@@ -109,7 +119,9 @@ function NextUp({
     <section className="flex flex-col rounded-xl border border-rule bg-sheet p-6">
       <p className="text-[12px] text-ink-faint">
         {played.length === 0
-          ? "Up next: one you haven't played"
+          ? next.track === "practice"
+            ? "Up next: a short warm-up"
+            : "Up next: one you haven't played"
           : `Up next: played ${played.length} time${played.length === 1 ? "" : "s"}, best ${best.toFixed(1)}`}
       </p>
       <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
@@ -245,7 +257,7 @@ export function Dashboard() {
 
   return (
     <main className="mx-auto max-w-[1120px] px-8 pt-10 pb-24">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">Practice</h1>
+      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">Home</h1>
       <p className="mt-1.5 max-w-[64ch] text-[14.5px] leading-relaxed text-ink-muted">
         Each session is a client engagement in two timed parts: find out what the client actually
         needs, then build the tool in Python.

@@ -22,6 +22,7 @@ export const GET = jsonRoute(async () => {
         title: scenario?.title ?? id,
         domain: scenario?.domain ?? null,
         difficulty: scenario?.difficulty ?? null,
+        track: scenario?.track ?? null,
         summary: scenario?.summary ?? null,
         persona: scenario?.persona ?? null,
         timers: scenario?.timers ?? null,

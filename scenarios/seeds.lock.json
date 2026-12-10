@@ -5,12 +5,24 @@
       "hash": "b84c1cb21fb39af62c459f234979425f0980d4a765fa94d31598039d9458ddb4"
     },
     {
+      "id": "client-contact-dedupe",
+      "hash": "c80609ee14ba7330a6a85fa30078232dbbd0a80d47272a83635a612699313c09"
+    },
+    {
       "id": "duplicate-invoice-payments",
       "hash": "6f663bdc63035d065a5f5f57f4ec2544701867ec8f91f6c5e3bc9590be2901d3"
     },
     {
       "id": "meal-allowance-overages",
       "hash": "dee325ddb03ef02c701b1e2b8985dd7f18268769084c077f542b0e4d6fad1ae0"
+    },
+    {
+      "id": "office-supply-order-totals",
+      "hash": "f0ed3b0426ec8003b64cad363fba54286a4e35eaab08e07ca1c1a0b330020265"
+    },
+    {
+      "id": "overdue-invoice-count",
+      "hash": "5b6246e924d0c1c2d1d47a609efe756dc6e984d5557429b3defeb9170902808e"
     },
     {
       "id": "vendor-master-cleanup",

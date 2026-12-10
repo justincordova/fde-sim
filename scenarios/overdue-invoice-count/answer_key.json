@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 2,
+  "facts": [
+    {
+      "name": "overdue_count",
+      "value": 6,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "overdue_amount_usd",
+      "value": 20050,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "invoice_rows",
+      "value": 22,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_client_count",
+      "value": 11,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "unpaid_invoice_count",
+      "value": 14,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "unpaid_amount_usd",
+      "value": 38325.75,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "invoice_amount_total_usd",
+      "value": 47041.25,
+      "unit": "usd",
+      "tolerance": 0.01
+    }
+  ],
+  "tests": [
+    {
+      "name": "sample_clearly_overdue",
+      "sample": true,
+      "rows": {
+        "invoices": [
+          "I02",
+          "I05",
+          "I08"
+        ]
+      },
+      "expected": {
+        "overdue": [
+          "I02"
+        ],
+        "count": 1,
+        "amount_due_usd": 3400
+      }
+    },
+    {
+      "name": "sample_mixed_formats",
+      "sample": true,
+      "rows": {
+        "invoices": [
+          "I01",
+          "I04",
+          "I06",
+          "I14"
+        ]
+      },
+      "expected": {
+        "overdue": [
+          "I04",
+          "I06"
+        ],
+        "count": 2,
+        "amount_due_usd": 7300
+      }
+    },
+    {
+      "name": "hidden_whole_export",
+      "sample": false,
+      "rows": {
+        "invoices": "all"
+      },
+      "expected": {
+        "overdue": [
+          "I02",
+          "I04",
+          "I06",
+          "I09",
+          "I10",
+          "I22"
+        ],
+        "count": 6,
+        "amount_due_usd": 20050
+      }
+    },
+    {
+      "name": "hidden_as_of_boundary",
+      "sample": false,
+      "rows": {
+        "invoices": [
+          "I10",
+          "I11",
+          "I12",
+          "I22"
+        ]
+      },
+      "expected": {
+        "overdue": [
+          "I10",
+          "I22"
+        ],
+        "count": 2,
+        "amount_due_usd": 1900
+      }
+    },
+    {
+      "name": "hidden_settled_invoices",
+      "sample": false,
+      "rows": {
+        "invoices": [
+          "I03",
+          "I07",
+          "I09",
+          "I17",
+          "I21"
+        ]
+      },
+      "expected": {
+        "overdue": [
+          "I09"
+        ],
+        "count": 1,
+        "amount_due_usd": 7450
+      }
+    },
+    {
+      "name": "hidden_not_yet_due",
+      "sample": false,
+      "rows": {
+        "invoices": [
+          "I01",
+          "I13",
+          "I15",
+          "I16",
+          "I18",
+          "I19",
+          "I20"
+        ]
+      },
+      "expected": {
+        "overdue": [],
+        "count": 0,
+        "amount_due_usd": 0
+      }
+    }
+  ]
+}

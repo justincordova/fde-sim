@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 2,
+  "facts": [
+    {
+      "name": "grand_total_usd",
+      "value": 1371.37,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "largest_order_total_usd",
+      "value": 398.49,
+      "unit": "usd",
+      "tolerance": 0.01
+    },
+    {
+      "name": "order_line_rows",
+      "value": 25,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "distinct_order_count",
+      "value": 9,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "cancelled_line_count",
+      "value": 4,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "bulk_line_count",
+      "value": 6,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "units_ordered",
+      "value": 138,
+      "unit": "count",
+      "tolerance": 0
+    },
+    {
+      "name": "list_price_total_usd",
+      "value": 1614.62,
+      "unit": "usd",
+      "tolerance": 0.01
+    }
+  ],
+  "tests": [
+    {
+      "name": "sample_one_order",
+      "sample": true,
+      "rows": {
+        "order_lines": [
+          "L01",
+          "L02",
+          "L03"
+        ]
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-101",
+            "total_usd": 110.95
+          }
+        ]
+      }
+    },
+    {
+      "name": "sample_messy_formats",
+      "sample": true,
+      "rows": {
+        "order_lines": [
+          "L07",
+          "L09",
+          "L24",
+          "L25"
+        ]
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-103",
+            "total_usd": 51.99
+          },
+          {
+            "order_id": "O-109",
+            "total_usd": 62.1
+          }
+        ]
+      }
+    },
+    {
+      "name": "hidden_whole_month",
+      "sample": false,
+      "rows": {
+        "order_lines": "all"
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-101",
+            "total_usd": 110.95
+          },
+          {
+            "order_id": "O-102",
+            "total_usd": 111.68
+          },
+          {
+            "order_id": "O-103",
+            "total_usd": 398.49
+          },
+          {
+            "order_id": "O-104",
+            "total_usd": 59.7
+          },
+          {
+            "order_id": "O-105",
+            "total_usd": 293.5
+          },
+          {
+            "order_id": "O-106",
+            "total_usd": 194.62
+          },
+          {
+            "order_id": "O-107",
+            "total_usd": 32.95
+          },
+          {
+            "order_id": "O-108",
+            "total_usd": 107.38
+          },
+          {
+            "order_id": "O-109",
+            "total_usd": 62.1
+          }
+        ]
+      }
+    },
+    {
+      "name": "hidden_bulk_lines",
+      "sample": false,
+      "rows": {
+        "order_lines": [
+          "L04",
+          "L05",
+          "L08",
+          "L10"
+        ]
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-102",
+            "total_usd": 111.68
+          },
+          {
+            "order_id": "O-103",
+            "total_usd": 346.5
+          },
+          {
+            "order_id": "O-104",
+            "total_usd": 34.2
+          }
+        ]
+      }
+    },
+    {
+      "name": "hidden_cancelled_lines",
+      "sample": false,
+      "rows": {
+        "order_lines": [
+          "L11",
+          "L12",
+          "L13",
+          "L17"
+        ]
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-104",
+            "total_usd": 25.5
+          },
+          {
+            "order_id": "O-105",
+            "total_usd": 178
+          },
+          {
+            "order_id": "O-106",
+            "total_usd": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "hidden_bulk_and_cancelled",
+      "sample": false,
+      "rows": {
+        "order_lines": [
+          "L15",
+          "L16",
+          "L17",
+          "L21",
+          "L22",
+          "L23"
+        ]
+      },
+      "expected": {
+        "totals": [
+          {
+            "order_id": "O-106",
+            "total_usd": 194.62
+          },
+          {
+            "order_id": "O-108",
+            "total_usd": 107.38
+          }
+        ]
+      }
+    }
+  ]
+}

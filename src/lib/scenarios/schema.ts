@@ -138,6 +138,13 @@ export function toolProblems(tool: Tool, fileNames: string[]): string[] {
   return problems;
 }
 
+/**
+ * Practice scenarios are short warm-ups; assessments are full-length, like the real test.
+ * Optional in scenario.json, so older scenarios load as assessments.
+ */
+export const SCENARIO_TRACKS = ["practice", "assessment"] as const;
+export type ScenarioTrack = (typeof SCENARIO_TRACKS)[number];
+
 export const HiddenFactSchema = z.object({
   id: Id,
   content: z.string().min(1),
@@ -152,6 +159,7 @@ export const ScenarioSchema = z
     title: z.string().min(1).max(120),
     domain: z.string().min(1).max(60),
     difficulty: z.enum(["easy", "medium", "hard"]),
+    track: z.enum(SCENARIO_TRACKS).default("assessment"),
     summary: z.string().min(1).max(300),
     persona: z.object({
       name: z.string().min(1),

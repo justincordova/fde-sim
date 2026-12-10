@@ -13,9 +13,7 @@ const input: Omit<NewSessionInput, "id"> = {
   scenarioId: "duplicate-invoice-payments",
   scenarioHash: "h",
   runnerVersion: "1",
-  mode: "practice",
-  timers: { enabled: true, part1Minutes: 15, part2Minutes: 30 },
-  ignoreAiWait: false,
+  timers: { part1Minutes: 15, part2Minutes: 30 },
   unreliable: { enabled: false, probability: 0.3 },
   roles: { client: role, assistant: role, coach: role, grader: role, generator: role },
   serverPy: "def tool(rows: list[dict]) -> dict:\n    return {}\n",
@@ -91,10 +89,15 @@ describe("late client message delivery", () => {
     expect(await unprompted(id)).toHaveLength(1);
   });
 
-  it("waits while paused and counts only time worked after a resume", async () => {
+  it("waits while an older practice session is paused, and counts only time worked after a resume", async () => {
     const id = "20261208-150000-late-pause";
     const session = await sessionWithLateMessage(id);
-    const paused = engine.transition(session, "pause", T0 + 2 * MIN);
+    // New sessions can't pause; older practice sessions may be saved paused.
+    const paused = {
+      ...session,
+      mode: "practice" as const,
+      pausedAt: new Date(T0 + 2 * MIN).toISOString(),
+    };
     await store.saveSession(paused);
     expect((await store.loadSession(id, T0 + 11 * MIN)).lateMessageDeliveredAt).toBeNull();
 

@@ -89,6 +89,17 @@ export const SessionSchema = z.object({
 export type Session = z.infer<typeof SessionSchema>;
 
 /**
+ * What the browser may ask for when starting a session. The server decides the rest: every
+ * session runs under exam rules with the scenario's own timers, so a request that tries to
+ * choose a mode, timers or AI-wait handling is rejected.
+ */
+export const StartSessionRequestSchema = z.strictObject({
+  scenarioId: z.string(),
+  unreliable: z.strictObject({ enabled: z.boolean(), probability: z.number().min(0).max(1) }),
+});
+export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
+
+/**
  * Version 1 sessions had a CSV-writing main.py and a Part 2 summary. Their main.py becomes the
  * serverPy deliverable so History can still show them; the summary is dropped.
  */

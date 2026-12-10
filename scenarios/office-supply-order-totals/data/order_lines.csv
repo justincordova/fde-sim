@@ -1,0 +1,26 @@
+line_id,order_id,item,quantity,unit_price,status
+L01,O-101,Copy paper (case),2,$38.50,SHIPPED
+L02,O-101 ,Blue pens (box of 12),3,$6.25,Shipped 
+L03,o-101,Sticky notes (pack),4,3.80,Shipped 
+L04,O-102 ,Toner cartridge,1 ,89.00,SHIPPED
+L05,O-102,Binder clips (box),12,2.10,SHIPPED
+L06,O-102 ,Folders (pack of 25),2 ,9.75,Cancelled
+L07,o-103,Dry-erase markers (set),5 ,7.40,shipped
+L08,O-103,Copy paper (case), 10,38.5,Shipped
+L09,O-103,Stapler,1,14.99,Shipped 
+L10,O-104 ,Sticky notes (pack),9,3.80,Shipped
+L11,O-104,Blue pens (box of 12),2,6.25,Cancelled 
+L12,O-104,Hand sanitizer (bottle),6,4.25,Shipped 
+L13,O-105 ,Toner cartridge,2,89.00,Shipped
+L14,O-105,Copy paper (case), 3,38.50,SHIPPED
+L15,o-106,Exam gloves (box), 20,$ 8.60,SHIPPED
+L16,O-106,Paper cups (sleeve),15,$2.95,shipped
+L17,O-106,Toner cartridge,1,89.00,CANCELLED
+L18,O-107,Binder clips (box), 4,2.10,Shipped 
+L19,O-107,Folders (pack of 25),1,$9.75,Shipped
+L20,O-107 ,Dry-erase markers (set),2 ,7.4,SHIPPED
+L21,O-108 ,Exam gloves (box),10 ,$8.60,shipped
+L22,o-108,Hand sanitizer (bottle),12,4.25,Cancelled
+L23,O-108 ,Stapler,2,14.99,shipped
+L24,O-109 ,Copy paper (case),1,$38.50,shipped
+L25,O-109,Paper cups (sleeve),8,$ 2.95,Shipped

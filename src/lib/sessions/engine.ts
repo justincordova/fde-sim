@@ -42,17 +42,19 @@ export interface NewSessionInput {
   scenarioId: string;
   scenarioHash: string;
   runnerVersion: string;
-  mode: "exam" | "practice";
-  timers: { enabled: boolean; part1Minutes: number; part2Minutes: number };
-  ignoreAiWait: boolean;
+  /** The scenario's own timers: every new session runs under exam rules. */
+  timers: { part1Minutes: number; part2Minutes: number };
   unreliable: { enabled: boolean; probability: number };
   roles: Session["roles"];
   /** The server.py skeleton generated from the scenario's tool. */
   serverPy: string;
 }
 
+/**
+ * A new session always runs under exam rules: timers on, no pausing, AI waits count, and Part 2
+ * starts by itself after the gap. Older practice sessions on disk keep their own settings.
+ */
 export function createSession(input: NewSessionInput, now: number): Session {
-  const timersOn = input.mode === "exam" || input.timers.enabled;
   return {
     schemaVersion: SESSION_SCHEMA_VERSION,
     id: input.id,
@@ -60,16 +62,16 @@ export function createSession(input: NewSessionInput, now: number): Session {
     scenarioHash: input.scenarioHash,
     runnerVersion: input.runnerVersion,
     createdAt: iso(now),
-    mode: input.mode,
-    timers: { ...input.timers, enabled: timersOn },
-    ignoreAiWait: input.mode === "practice" && timersOn && input.ignoreAiWait,
+    mode: "exam",
+    timers: { enabled: true, ...input.timers },
+    ignoreAiWait: false,
     unreliable: input.unreliable,
     roles: input.roles,
     modelsUsed: {},
     state: "part1",
     part1: {
       startedAt: iso(now),
-      deadline: timersOn ? iso(now + input.timers.part1Minutes * 60_000) : null,
+      deadline: iso(now + input.timers.part1Minutes * 60_000),
       endedAt: null,
     },
     part2: { startedAt: null, deadline: null, endedAt: null },
@@ -182,7 +184,10 @@ export function endAiCall(session: Session, id: string): Session {
   return { ...session, aiPending: session.aiPending.filter((p) => p.id !== id) };
 }
 
-/** Ends a pause: records it and moves the current part's deadline later by its length. */
+/**
+ * Ends a pause: records it and moves the current part's deadline later by its length. New
+ * sessions can't pause; this only resumes or abandons an older practice session saved paused.
+ */
 function resumeAt(s: Session, now: number): Session {
   if (!s.pausedAt) return s;
   const part: Part = s.state === "part2" ? "part2" : "part1";
@@ -199,7 +204,7 @@ function resumeAt(s: Session, now: number): Session {
   };
 }
 
-export type Transition = "finish-part1" | "start-part2" | "finish" | "pause" | "resume" | "abandon";
+export type Transition = "finish-part1" | "start-part2" | "finish" | "resume" | "abandon";
 
 export function transition(session: Session, action: Transition, now: number): Session {
   const s = advance(session, now).session;
@@ -224,17 +229,6 @@ export function transition(session: Session, action: Transition, now: number): S
       }
       // A pause still open is recorded, so it isn't counted as time worked.
       return finishAt(resumeAt(s, now), now, "abandoned");
-    case "pause": {
-      if (s.mode !== "practice" || !s.timers.enabled) {
-        throw new SessionRuleError(
-          "rules",
-          "Pausing is only available in practice mode with timers on."
-        );
-      }
-      if (s.state !== "part1" && s.state !== "part2")
-        throw new SessionRuleError("state", "Nothing to pause.");
-      return { ...s, pausedAt: iso(now) };
-    }
     case "resume": {
       if (!s.pausedAt) throw new SessionRuleError("state", "The session isn't paused.");
       return resumeAt(s, now);
@@ -450,7 +444,10 @@ export function applySave(current: Deliverable, save: SaveRequest, now: number):
   };
 }
 
-/** Records AI wait time, and in practice with "Don't count AI waits" moves the deadline later. */
+/**
+ * Records AI wait time. Older practice sessions saved with "Don't count AI waits" also move the
+ * deadline later; new sessions never set it.
+ */
 export function recordAiWait(session: Session, part: Part, waitMs: number): Session {
   const s = {
     ...session,

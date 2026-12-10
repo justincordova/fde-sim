@@ -28,7 +28,7 @@ import {
   type Transition,
   transition,
 } from "./engine";
-import type { DeliverableName, Session } from "./schema";
+import type { DeliverableName, Session, StartSessionRequest } from "./schema";
 import {
   allocateSessionId,
   appendLog,
@@ -70,13 +70,7 @@ export class UnfinishedSessionError extends Error {
 
 // ─── Starting ────────────────────────────────────────────────────────────────
 
-export interface StartInput {
-  scenarioId: string;
-  mode: "exam" | "practice";
-  timers: { enabled: boolean; part1Minutes: number; part2Minutes: number };
-  ignoreAiWait: boolean;
-  unreliable: { enabled: boolean; probability: number };
-}
+export type StartInput = StartSessionRequest;
 
 async function preflight(roles: Session["roles"]): Promise<void> {
   const failures: Array<{ check: string; message: string }> = [];
@@ -136,6 +130,7 @@ async function createNewSession(
   scenarioHash: string,
   roles: Session["roles"]
 ): Promise<Session> {
+  const scenario = await loadScenario(input.scenarioId);
   const now = Date.now();
   const session = createSession(
     {
@@ -143,12 +138,10 @@ async function createNewSession(
       scenarioId: input.scenarioId,
       scenarioHash,
       runnerVersion: RUNNER_VERSION,
-      mode: input.mode,
-      timers: input.timers,
-      ignoreAiWait: input.ignoreAiWait,
+      timers: scenario.timers,
       unreliable: input.unreliable,
       roles,
-      serverPy: renderServerPy((await loadScenario(input.scenarioId)).tool),
+      serverPy: renderServerPy(scenario.tool),
     },
     now
   );

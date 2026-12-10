@@ -149,7 +149,7 @@ function Finished({ session }: { session: PublicSession }) {
           {session.scenario.title}
         </h1>
         <div className="flex flex-wrap gap-1.5">
-          <Pill>{session.mode === "exam" ? "Exam" : "Practice"}</Pill>
+          <Pill>{session.scenario.track === "practice" ? "Practice" : "Assessment"}</Pill>
           <Pill>
             {session.runs.length} sample test run{session.runs.length === 1 ? "" : "s"}
           </Pill>

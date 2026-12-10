@@ -268,7 +268,7 @@ export async function scenarioStatus(
 
 export type PublicScenario = Pick<
   Scenario,
-  "title" | "domain" | "difficulty" | "summary" | "brief" | "steps" | "files" | "timers"
+  "title" | "domain" | "difficulty" | "track" | "summary" | "brief" | "steps" | "files" | "timers"
 > & {
   id: string;
   persona: Pick<Scenario["persona"], "name" | "title" | "company">;
@@ -281,6 +281,7 @@ export function toPublicScenario(id: string, s: Scenario): PublicScenario {
     title: s.title,
     domain: s.domain,
     difficulty: s.difficulty,
+    track: s.track,
     summary: s.summary,
     persona: { name: s.persona.name, title: s.persona.title, company: s.persona.company },
     brief: s.brief,

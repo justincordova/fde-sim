@@ -1,0 +1,23 @@
+invoice_id,client,issue_date,due_date,amount,status
+I01,Alder Cafe,2026-01-05,2026-02-04,1250.00,Paid
+I02,Birchwood Hotel,2026-01-12,2026-02-11,3400.00,Open
+I03,Copperline Realty,2026-01-20,2026-02-19,860.50,settled 
+I04,Dunmore Residence,2026-01-28,02/27/2026,2100.00,Sent
+I05,Alder Cafe,2026-02-02,03/04/2026,$475.00,Paid
+I06,Elmstead Clinic,2026-02-06,03/08/2026,5200.00,Open
+I07,Fernhill Bakery,2026-02-10,03/12/2026,$640.00,Settled
+I08,Birchwood Hotel,2026-02-15,03/17/2026,1980,PAID
+I09,Granger Office Park,2026-02-20,03/22/2026,"$7,450.00",Sent
+I10,Copperline Realty,2026-02-25,03/27/2026,920,OPEN
+I11,Hollis Apartments,2026-03-01,03/31/2026,3150,Open
+I12,Dunmore Residence,2026-03-03,2026-04-02,"$1,375.00",OPEN
+I13,Ivybridge School,2026-03-06,2026-04-05,2640.00,Sent
+I14,Elmstead Clinic,2026-03-09,04/08/2026,890,Paid
+I15,Fernhill Bakery,2026-03-12,04/11/2026,415.75,OPEN
+I16,Juniper Lofts,2026-03-16,2026-04-15,"4,800.00",Sent
+I17,Granger Office Park,2026-03-20,04/19/2026,"1,120.00",settled 
+I18,Alder Cafe,2026-03-24,2026-04-23,560.00,open 
+I19,Larkspur Gallery,2026-03-27,04/26/2026,"2,275.00",SENT
+I20,Birchwood Hotel,2026-03-30,2026-04-29,"3,060.00",open 
+I21,Hollis Apartments,2026-01-15,2026-02-14,1500.00,Settled
+I22,Ivybridge School,2026-02-28,2026-03-30,$980.00,Open
