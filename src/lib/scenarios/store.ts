@@ -1,13 +1,18 @@
 import "server-only";
 import { lstatSync } from "node:fs";
-import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
 import { parseCsv } from "@/lib/csv";
 import { env } from "@/lib/env";
-import { readJsonIfExists, readRegularJsonIfExists, writeJsonAtomic } from "@/lib/fs/atomic";
+import {
+  readJsonIfExists,
+  readRegularJsonIfExists,
+  writeFileAtomic,
+  writeJsonAtomic,
+} from "@/lib/fs/atomic";
 import { childLogger } from "@/lib/logger";
-import { RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
+import { DATA_FILE_RE, RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
 import { contentHash } from "./hash";
 import { type AnswerKey, AnswerKeySchema, type Scenario, ScenarioSchema } from "./schema";
 import { type PublicTool, toPublicTool } from "./tool";
@@ -99,9 +104,29 @@ export async function loadAnswerKey(id: string): Promise<AnswerKey> {
   return parsed.data;
 }
 
+/**
+ * A scenario's `data/` folder, refused when it or the scenario folder is a symlink, so a shared
+ * scenario can't point reads, deletes or writes at another folder. Null when it doesn't exist.
+ */
+async function realDataDir(id: string): Promise<string | null> {
+  const root = scenarioDir(id);
+  const dir = path.join(root, "data");
+  for (const p of [root, dir]) {
+    const stat = await lstat(p).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (stat === null) return p === dir ? null : dir;
+    if (!stat.isDirectory())
+      throw new ScenarioLoadError(`${path.basename(p)} must be a real folder, not a link`);
+  }
+  return dir;
+}
+
 export async function readDataFiles(id: string): Promise<Array<{ name: string; content: string }>> {
-  const dir = path.join(scenarioDir(id), "data");
-  const names = (await readdir(dir).catch(() => [])).filter((n) => n.endsWith(".csv")).sort();
+  const dir = await realDataDir(id);
+  if (dir === null) return [];
+  const names = (await readdir(dir).catch(() => [])).filter((n) => DATA_FILE_RE.test(n)).sort();
   const files = [];
   for (const name of names) {
     if (!(await lstat(path.join(dir, name))).isFile()) continue;
@@ -115,16 +140,26 @@ export async function replaceDataFiles(
   id: string,
   files: Array<{ name: string; content: Buffer }>
 ) {
-  const dir = path.join(scenarioDir(id), "data");
+  // Writes replace links instead of following them (temp file, then rename), and only regular
+  // CSV files are removed, so a scenario can't aim these at files outside its folder.
+  const dir = (await realDataDir(id)) ?? path.join(scenarioDir(id), "data");
   for (const name of await readdir(dir).catch(() => [])) {
-    if (name.endsWith(".csv")) await rm(path.join(dir, name));
+    if (!name.endsWith(".csv")) continue;
+    const target = path.join(dir, name);
+    const stat = await lstat(target);
+    if (stat.isFile() || stat.isSymbolicLink()) await rm(target);
   }
   await mkdir(dir, { recursive: true });
-  for (const file of files) await writeFile(path.join(dir, file.name), file.content);
+  for (const file of files) {
+    if (!DATA_FILE_RE.test(file.name))
+      throw new ScenarioLoadError(`bad data file name: ${file.name}`);
+    await writeFileAtomic(path.join(dir, file.name), file.content);
+  }
 }
 
 export async function writeAnswerKey(id: string, key: AnswerKey) {
-  await writeFile(
+  await realDataDir(id);
+  await writeFileAtomic(
     path.join(scenarioDir(id), "answer_key.json"),
     `${JSON.stringify(key, null, 2)}\n`
   );

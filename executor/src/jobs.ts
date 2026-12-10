@@ -199,8 +199,7 @@ export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<
   const jobId = newJobId();
   const root = jobDir(config, jobId);
   try {
-    await stageJob(config, jobId, req);
-
+    // Files are staged only once a slot is free, so queued jobs can't fill the job volume.
     const queuedAt = Date.now();
     const ticket = { sessionId: req.sessionId, type: req.type, cancelled: false };
     queued.set(jobId, ticket);
@@ -213,6 +212,7 @@ export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<
     const queuedMs = Date.now() - queuedAt;
     try {
       if (ticket.cancelled) return cancelledResult(jobId, queuedMs);
+      await stageJob(config, jobId, req);
       return await executeStaged(config, jobId, req, queuedMs);
     } finally {
       release();

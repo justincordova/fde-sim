@@ -38,7 +38,14 @@ export const GET = jsonRoute(async () => {
             ? {
                 result: status.validation.result,
                 mode: status.validation.mode,
-                errors: status.validation.errors,
+                // A seed's errors quote its answer key, and seeds are meant to be played blind,
+                // so the details stay in the terminal. Your own scenarios show them.
+                errors:
+                  status.seed === "seed" && status.validation.errors.length > 0
+                    ? [
+                        `This scenario failed its checks. Run \`pnpm scenarios:validate ${id}\` to see why (the output shows its answers).`,
+                      ]
+                    : status.validation.errors,
                 at: status.validation.at,
               }
             : null,
