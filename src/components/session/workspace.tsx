@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { GradeReport } from "@/components/report/grade-report";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
@@ -66,10 +67,25 @@ function BetweenParts({
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <Button variant="primary" className="h-10 px-5" onClick={() => void onStart()}>
-            <Code2 className="size-4" strokeWidth={2} />
-            Start Part 2
-          </Button>
+          <ConfirmButton
+            variant="primary"
+            className="h-10 px-5"
+            label={
+              <>
+                <Code2 className="size-4" strokeWidth={2} />
+                Start Part 2
+              </>
+            }
+            title={session.timers.enabled ? "Start Part 2's clock?" : "Start Part 2?"}
+            description={
+              session.timers.enabled
+                ? `The ${session.timers.part2Minutes}-minute timer starts now. You'll build the tool in server.py with the coach, and the hidden tests run when you submit or time runs out.`
+                : "You'll build the tool in server.py with the coach. The hidden tests run when you submit."
+            }
+            confirmLabel={session.timers.enabled ? "Start the timer" : "Start Part 2"}
+            cancelLabel="Not yet"
+            onConfirm={onStart}
+          />
           {session.part2AutoStartAt && (
             <Countdown
               label="Starts by itself in"

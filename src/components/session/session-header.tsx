@@ -1,87 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { Pill } from "@/components/ui/pill";
 import type { PublicSession } from "@/lib/sessions/view";
 import { CheckpointTimeline } from "./checkpoint-timeline";
 import { Countdown } from "./countdown";
-
-const DISARM_MS = 5000;
-
-/**
- * A button that asks for a second click before acting. The confirmation takes focus, and backs
- * out on Escape, on Cancel, or by itself after a few seconds.
- */
-function ConfirmButton({
-  label,
-  confirmLabel,
-  onConfirm,
-  variant = "secondary",
-  danger = false,
-}: {
-  label: string;
-  confirmLabel: string;
-  onConfirm: () => Promise<void>;
-  variant?: "primary" | "secondary" | "quiet";
-  danger?: boolean;
-}) {
-  const [armed, setArmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!armed || busy) return;
-    confirmRef.current?.focus();
-    const timer = setTimeout(() => setArmed(false), DISARM_MS);
-    return () => clearTimeout(timer);
-  }, [armed, busy]);
-
-  const disarm = () => {
-    setArmed(false);
-    requestAnimationFrame(() => triggerRef.current?.focus());
-  };
-
-  if (!armed) {
-    return (
-      <Button ref={triggerRef} variant={variant} onClick={() => setArmed(true)}>
-        {label}
-      </Button>
-    );
-  }
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape backs out of the confirmation
-    <span
-      className="flex animate-fade-in items-center gap-1"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") disarm();
-      }}
-    >
-      <Button
-        ref={confirmRef}
-        variant={danger ? "danger" : "primary"}
-        busy={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await onConfirm();
-          } finally {
-            setBusy(false);
-            setArmed(false);
-          }
-        }}
-      >
-        {confirmLabel}
-      </Button>
-      {!busy && (
-        <Button variant="quiet" onClick={disarm}>
-          Cancel
-        </Button>
-      )}
-    </span>
-  );
-}
 
 export function SessionHeader({
   session,
@@ -144,24 +68,35 @@ export function SessionHeader({
           )}
           {s.state === "part1" && !s.pausedAt && (
             <ConfirmButton
-              label="Finish Part 1"
-              confirmLabel="Finish Part 1 now"
+              label="Submit"
+              variant="primary"
+              title="Submit Part 1?"
+              description="Your plan and note are handed in as they are, and Part 1 becomes read-only. You can't come back to it."
+              confirmLabel="Submit Part 1"
+              cancelLabel="Keep working"
               onConfirm={() => onTransition("finish-part1")}
             />
           )}
           {s.state === "part2" && !s.pausedAt && (
             <ConfirmButton
-              label="Finish session"
-              confirmLabel="Finish and hand in"
+              label="Submit"
+              variant="primary"
+              title="Submit your tool?"
+              description="server.py is handed in as it was last saved. The hidden tests run on it, then the session is graded. You can't edit it afterwards."
+              confirmLabel="Submit and grade"
+              cancelLabel="Keep working"
               onConfirm={() => onTransition("finish")}
             />
           )}
           {(s.state === "part1" || s.state === "between" || s.state === "part2") && (
             <ConfirmButton
               label="Abandon"
-              confirmLabel="Abandon session"
               variant="quiet"
-              danger
+              tone="danger"
+              title="Abandon this session?"
+              description="It stops here and won't be graded. It stays in History as abandoned."
+              confirmLabel="Abandon session"
+              cancelLabel="Keep going"
               onConfirm={() => onTransition("abandon")}
             />
           )}

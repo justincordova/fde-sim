@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton, ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -132,6 +133,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
   }, [scenarioId]);
 
   const timersEnabled = mode === "exam" || timersOn;
+  const [confirmStart, setConfirmStart] = useState(false);
 
   const start = async () => {
     setStarting(true);
@@ -240,9 +242,16 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                 You have an unfinished session. Only one can be open at a time.
               </p>
               <Button onClick={() => router.push(`/sessions/${unfinished}`)}>Resume it</Button>
-              <Button variant="quiet" onClick={() => void abandon()}>
-                Abandon it
-              </Button>
+              <ConfirmButton
+                label="Abandon it"
+                variant="quiet"
+                tone="danger"
+                title="Abandon the unfinished session?"
+                description="It stops where it is and won't be graded. It stays in History as abandoned."
+                confirmLabel="Abandon session"
+                cancelLabel="Keep it"
+                onConfirm={abandon}
+              />
             </div>
           )}
 
@@ -346,13 +355,45 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             <Button
               variant="primary"
               className="h-10 px-5 text-[14.5px]"
-              onClick={() => void start()}
+              onClick={() => setConfirmStart(true)}
               busy={starting}
               busyLabel="Checking Docker and your AI roles…"
               disabled={!scenario.status.playable}
             >
               Start session
             </Button>
+            <ConfirmDialog
+              open={confirmStart}
+              onClose={() => setConfirmStart(false)}
+              onConfirm={() => {
+                void start();
+              }}
+              title={timersEnabled ? "Start the clock?" : "Start the session?"}
+              description={
+                timersEnabled
+                  ? `Part 1's ${part1}-minute timer starts as soon as the session opens.`
+                  : "Timers are off, so take as long as you like."
+              }
+              confirmLabel={timersEnabled ? "Start the timer" : "Start session"}
+              cancelLabel="Not yet"
+            >
+              <ul className="grid gap-1.5 text-ink-muted">
+                <li>
+                  <span className="text-ink">
+                    Part 1, {timersEnabled ? `${part1} min` : "untimed"}:
+                  </span>{" "}
+                  read the brief, ask the client, profile the data, write a plan and a note.
+                </li>
+                <li>
+                  <span className="text-ink">
+                    Part 2, {timersEnabled ? `${part2} min` : "untimed"}:
+                  </span>{" "}
+                  build the tool with the coach.
+                  {mode === "exam" && " It starts by itself 2 minutes after Part 1."}
+                </li>
+                {mode === "exam" && <li>Exam mode: no pausing once it starts.</li>}
+              </ul>
+            </ConfirmDialog>
             {!scenario.status.playable && (
               <p className="text-[13px] text-flag">
                 This scenario can't be played until it passes validation.
