@@ -94,6 +94,9 @@ def to_json(value):
         return value if math.isfinite(value) else str(value)
     if isinstance(value, decimal.Decimal):
         return to_json(float(value))
+    # numpy arrays and pandas objects first: .item() only works on a single value.
+    if hasattr(value, "tolist") and type(value).__module__.split(".")[0] in ("numpy", "pandas"):
+        return to_json(value.tolist())
     if type(value).__module__ == "numpy" and hasattr(value, "item"):
         return to_json(value.item())
     if isinstance(value, dict):
@@ -143,8 +146,14 @@ class Inputs:
         return built
 
 
+# Set while a case runs; `fired` records that it ran out of time even if the tool swallowed it.
+ALARM = {"armed": False, "fired": False}
+
+
 def on_alarm(signum, frame):
-    raise CaseTimeout()
+    if ALARM["armed"]:
+        ALARM["fired"] = True
+        raise CaseTimeout()
 
 
 def call_case(function, inputs, case, filename, printed):
@@ -152,19 +161,31 @@ def call_case(function, inputs, case, filename, printed):
         args = inputs.build(case["args"])
     except SetupError as exc:
         return {"name": case["name"], "status": "setup", "result": None, "error": str(exc)}
+    timeout = {"name": case["name"], "status": "timeout", "result": None, "error": f"Took longer than {CASE_TIMEOUT_S} s"}
     signal.signal(signal.SIGALRM, on_alarm)
-    signal.setitimer(signal.ITIMER_REAL, CASE_TIMEOUT_S)
+    ALARM.update(armed=True, fired=False)
+    # The alarm repeats, so a tool that swallows one CaseTimeout in a loop still gets stopped.
+    signal.setitimer(signal.ITIMER_REAL, CASE_TIMEOUT_S, 0.5)
     try:
         with contextlib.redirect_stdout(printed):
             raw = function(**args)
     except CaseTimeout:
-        return {"name": case["name"], "status": "timeout", "result": None, "error": f"Took longer than {CASE_TIMEOUT_S} s"}
+        return timeout
     except BaseException as exc:  # noqa: BLE001 - includes SystemExit from the tool
+        if ALARM["fired"]:
+            return timeout
         return {"name": case["name"], "status": "error", "result": None, "error": describe_error(exc, filename)}
     finally:
+        ALARM["armed"] = False
         signal.setitimer(signal.ITIMER_REAL, 0)
-    result = to_json(raw)
-    size = len(json.dumps(result))
+    if ALARM["fired"]:
+        return timeout
+    # One case's odd result (a cycle, an unconvertible object) fails that case, not the whole run.
+    try:
+        result = to_json(raw)
+        size = len(json.dumps(result))
+    except BaseException as exc:  # noqa: BLE001
+        return {"name": case["name"], "status": "error", "result": None, "error": f"The result can't be turned into JSON: {type(exc).__name__}"}
     if size > MAX_RESULT_CHARS:
         return {"name": case["name"], "status": "error", "result": None, "error": f"The result is too large to compare ({size:,} characters)"}
     return {"name": case["name"], "status": "ok", "result": result, "error": None}

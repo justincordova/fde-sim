@@ -1,7 +1,7 @@
 // Shared between the Next.js app and the executor service. Node builtins only,
 // erasable TypeScript only, so the executor can run it with type stripping.
 
-export const RUNNER_VERSION = "3";
+export const RUNNER_VERSION = "4";
 export const RUNNER_IMAGE = `fde-sim-runner:${RUNNER_VERSION}`;
 export const RUNNER_VERSION_LABEL = "fde-sim.runner-version";
 export const EXEC_VOLUME = "fde-sim-exec";

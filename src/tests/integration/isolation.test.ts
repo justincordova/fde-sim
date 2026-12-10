@@ -185,6 +185,37 @@ def total(invoices: list[dict]) -> dict:
     expect(envelope?.cases[0]).toMatchObject({ status: "timeout" });
   });
 
+  it("converts numpy arrays and fails only the case whose result can't become JSON", async () => {
+    const code = [
+      "import numpy as np",
+      "def total(invoices):",
+      "    if len(invoices) == 1:",
+      "        return {'ids': np.array([1, 2])}",
+      "    loop = []",
+      "    loop.append(loop)",
+      "    return {'loop': loop}",
+    ].join("\n");
+    const sample = parseToolEnvelope((await tests(code)).stdout);
+    expect(sample?.cases[0]).toMatchObject({ status: "ok", result: { ids: [1, 2] } });
+    const hidden = parseToolEnvelope((await tests(code, undefined, "hidden")).stdout);
+    expect(hidden?.cases[0]).toMatchObject({ status: "error" });
+    expect(hidden?.cases[0]?.error).toContain("can't be turned into JSON");
+  });
+
+  it("still times out a tool that swallows the timeout", async () => {
+    const code = [
+      "def total(invoices):",
+      "    while invoices[0]['id'] == '001':",
+      "        try:",
+      "            pass",
+      "        except BaseException:",
+      "            pass",
+      "    return {}",
+    ].join("\n");
+    const envelope = parseToolEnvelope((await tests(code)).stdout);
+    expect(envelope?.cases[0]).toMatchObject({ status: "timeout" });
+  });
+
   it("kills a run that writes more than 50 MB and flags it", async () => {
     const result = await client.run({ type: "generate", sessionId: "it-session", scenarioId });
     expect(result.killReason).toBe("disk");
