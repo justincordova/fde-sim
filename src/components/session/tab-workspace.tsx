@@ -1,13 +1,21 @@
 "use client";
 
+import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { clampSplit, SPLIT_DEFAULT, sanitizeOpen, toggleTab } from "@/lib/ui/tab-layout";
+import {
+  clampSplit,
+  defaultSplitFor,
+  sanitizeOpen,
+  splitStorageKey,
+  toggleTab,
+} from "@/lib/ui/tab-layout";
 import { cn } from "@/utils/cn";
 
 export interface WorkspaceTab {
   id: string;
   label: string;
-  icon?: ReactNode;
+  /** Share of the width when split with another tab (default 1). */
+  weight?: number;
   /** Shows a dot on the tab, e.g. an unread client message. */
   attention?: boolean;
   render: () => ReactNode;
@@ -21,6 +29,34 @@ function readJson(key: string): unknown {
   }
 }
 
+/** A pane's slim title bar: what it is, its shortcut, and a way to close it. */
+function PaneHeader({
+  tab,
+  index,
+  onClose,
+}: {
+  tab: WorkspaceTab;
+  index: number;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-rule bg-sheet-2/40 pr-1.5 pl-3">
+      <span className="truncate text-[12.5px] font-medium text-ink">{tab.label}</span>
+      <span className="font-mono text-[10.5px] text-ink-faint">⌥{index + 1}</span>
+      <span className="flex-1" />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={`Close ${tab.label}`}
+        title={`Close ${tab.label}`}
+        className="flex size-6 items-center justify-center rounded text-ink-faint transition-colors hover:bg-ink/[0.07] hover:text-ink"
+      >
+        <X className="size-3.5" strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Toggleable tabs over a split screen. The first open tab fills the screen, a second splits it
  * on the right, a third replaces the right pane. Tabs stay mounted once opened, so a chat draft
@@ -30,47 +66,63 @@ export function TabWorkspace({
   tabs,
   storageKey,
   defaultOpen,
-  defaultSplit = SPLIT_DEFAULT,
+  pinnedLeft,
   onOpenChange,
 }: {
   tabs: WorkspaceTab[];
   /** Where the open tabs are remembered, per session and part. */
   storageKey: string;
   defaultOpen: string[];
-  /** Where the divider starts, in percent of the width for the left pane. */
-  defaultSplit?: number;
+  /** This tab always takes the left pane when open (the Files panel). */
+  pinnedLeft?: string;
   onOpenChange?: (open: string[]) => void;
 }) {
   const ids = tabs.map((t) => t.id);
   const [open, setOpen] = useState<string[]>(defaultOpen);
   const [mounted, setMounted] = useState<Set<string>>(() => new Set(defaultOpen));
-  const [split, setSplit] = useState(defaultSplit);
-  const splitKey = `${storageKey}:split`;
   const [dragging, setDragging] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const idsKey = ids.join(",");
 
+  const [left, right] = open;
+  const weight = (id: string | undefined) => tabs.find((t) => t.id === id)?.weight ?? 1;
+  const pairDefault = defaultSplitFor(weight(left), weight(right));
+  const pairKey = left && right ? splitStorageKey(storageKey, left, right) : null;
+  // Saved positions per pair, read once from storage and kept in step with drags.
+  const [splits, setSplits] = useState<Record<string, number>>({});
+  const split = pairKey ? (splits[pairKey] ?? pairDefault) : pairDefault;
+
   useEffect(() => {
     const known = idsKey.split(",");
-    const saved = sanitizeOpen(readJson(storageKey), known);
+    const saved = sanitizeOpen(readJson(storageKey), known, pinnedLeft);
     if (saved) {
       setOpen(saved);
       setMounted((m) => new Set([...m, ...saved]));
     }
-    const savedSplit = readJson(`${storageKey}:split`);
-    if (typeof savedSplit === "number") setSplit(clampSplit(savedSplit));
-  }, [storageKey, idsKey]);
+  }, [storageKey, idsKey, pinnedLeft]);
+
+  useEffect(() => {
+    if (!pairKey || pairKey in splits) return;
+    const saved = readJson(pairKey);
+    if (typeof saved === "number") setSplits((s) => ({ ...s, [pairKey]: clampSplit(saved) }));
+  }, [pairKey, splits]);
+
+  const saveSplit = (value: number, persist: boolean) => {
+    if (!pairKey) return;
+    setSplits((s) => ({ ...s, [pairKey]: value }));
+    if (persist) localStorage.setItem(pairKey, JSON.stringify(value));
+  };
 
   const toggle = useCallback(
     (id: string) => {
       setOpen((current) => {
-        const next = toggleTab(current, id);
+        const next = toggleTab(current, id, pinnedLeft);
         localStorage.setItem(storageKey, JSON.stringify(next));
         return next;
       });
       setMounted((m) => (m.has(id) ? m : new Set([...m, id])));
     },
-    [storageKey]
+    [storageKey, pinnedLeft]
   );
 
   const onOpenChangeRef = useRef(onOpenChange);
@@ -103,23 +155,18 @@ export function TabWorkspace({
     let last = split;
     const onMove = (ev: PointerEvent) => {
       last = clampSplit(((ev.clientX - rect.left) / rect.width) * 100);
-      setSplit(last);
+      saveSplit(last, false);
     };
     const onUp = () => {
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onUp);
       setDragging(false);
-      localStorage.setItem(splitKey, JSON.stringify(last));
+      saveSplit(last, true);
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
     handle.addEventListener("pointercancel", onUp);
-  };
-
-  const resetSplit = () => {
-    setSplit(defaultSplit);
-    localStorage.setItem(splitKey, JSON.stringify(defaultSplit));
   };
 
   const onDividerKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -127,26 +174,20 @@ export function TabWorkspace({
     let next: number | null = null;
     if (e.key === "ArrowLeft") next = split - step;
     else if (e.key === "ArrowRight") next = split + step;
-    else if (e.key === "Home") next = defaultSplit;
+    else if (e.key === "Home") next = pairDefault;
     if (next === null) return;
     e.preventDefault();
-    const clamped = clampSplit(next);
-    setSplit(clamped);
-    localStorage.setItem(splitKey, JSON.stringify(clamped));
+    saveSplit(clampSplit(next), true);
   };
-
-  const [left, right] = open;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div
-        role="toolbar"
-        aria-label="Workspace tabs"
-        className="flex shrink-0 items-center gap-3 border-b border-rule bg-sheet px-3 py-1.5"
-      >
-        {/* Two equal flexible sides keep the tabs centered whatever the hint's length. */}
-        <span aria-hidden="true" className="min-w-0 flex-1 basis-0" />
-        <div className="flex shrink-0 items-center gap-1">
+      <div className="flex h-11 shrink-0 items-center justify-center border-b border-rule bg-sheet">
+        <div
+          role="toolbar"
+          aria-label="Workspace panels"
+          className="flex items-center gap-0.5 rounded-lg border border-rule bg-sheet-2/60 p-[3px]"
+        >
           {tabs.map((tab, i) => {
             const isOpen = open.includes(tab.id);
             return (
@@ -154,23 +195,19 @@ export function TabWorkspace({
                 key={tab.id}
                 type="button"
                 aria-pressed={isOpen}
-                title={`${isOpen ? "Hide" : "Show"} ${tab.label} (Alt+${i + 1})`}
+                title={`${isOpen ? "Hide" : "Show"} ${tab.label} (⌥${i + 1})`}
                 onClick={() => toggle(tab.id)}
                 className={cn(
-                  "relative flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 active:scale-[0.97]",
+                  "relative flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] transition-[background-color,color,box-shadow] duration-150",
                   isOpen
-                    ? "bg-ledger/10 text-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ledger)_35%,transparent)]"
-                    : "text-ink-muted hover:bg-ink/[0.05] hover:text-ink"
+                    ? "bg-ink/[0.09] font-medium text-ink shadow-[inset_0_0_0_1px_rgb(var(--shadow-tint)/0.08)]"
+                    : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
                 )}
               >
-                {tab.icon}
                 {tab.label}
                 {tab.attention && (
                   <>
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-ledger"
-                    />
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-ledger" />
                     <span className="sr-only">, new message</span>
                   </>
                 )}
@@ -178,11 +215,6 @@ export function TabWorkspace({
             );
           })}
         </div>
-        <span className="min-w-0 flex-1 basis-0 truncate text-right text-[12px] text-ink-faint max-md:invisible">
-          {open.length === 2
-            ? "Drag the divider to resize"
-            : "Open a second tab to split the screen"}
-        </span>
       </div>
 
       <div
@@ -192,11 +224,11 @@ export function TabWorkspace({
         {open.length === 0 && (
           <div className="flex flex-1 animate-fade-in items-center justify-center p-8 text-center">
             <p className="max-w-[40ch] text-[14px] leading-relaxed text-ink-muted">
-              Everything is hidden. Pick a tab above to open it; a second one splits the screen.
+              No panels open. Pick one above; a second one splits the screen.
             </p>
           </div>
         )}
-        {tabs.map((tab) => {
+        {tabs.map((tab, i) => {
           if (!mounted.has(tab.id)) return null;
           const isLeft = tab.id === left;
           const isRight = tab.id === right;
@@ -209,12 +241,13 @@ export function TabWorkspace({
               className={cn(
                 "min-h-0 min-w-0 flex-col overflow-hidden",
                 visible && "flex animate-fade-in",
-                isRight && "order-3 flex-1",
-                isLeft && (right ? "order-1 shrink-0" : "order-1 flex-1")
+                isRight && "order-3 flex-1 basis-0",
+                isLeft && (right ? "order-1 shrink-0 grow-0" : "order-1 flex-1")
               )}
               style={isLeft && right ? { width: `${split}%` } : undefined}
             >
-              {tab.render()}
+              <PaneHeader tab={tab} index={i} onClose={() => toggle(tab.id)} />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">{tab.render()}</div>
             </section>
           );
         })}
@@ -224,12 +257,13 @@ export function TabWorkspace({
             role="separator"
             tabIndex={0}
             aria-orientation="vertical"
-            aria-label="Resize panes"
+            aria-label="Resize panels"
             aria-valuenow={split}
             aria-valuemin={25}
             aria-valuemax={75}
+            title="Drag to resize, double-click to reset"
             onPointerDown={onDividerDown}
-            onDoubleClick={resetSplit}
+            onDoubleClick={() => saveSplit(pairDefault, true)}
             onKeyDown={onDividerKey}
             className="group relative order-2 w-px shrink-0 cursor-col-resize bg-rule outline-none"
           >

@@ -7,7 +7,7 @@ import { ClientChat } from "./client-chat";
 import { NoteChecks } from "./deliverable-checks";
 import { DeliverableEditor } from "./deliverable-editor";
 import { type BrowserFile, FileBrowser } from "./file-browser";
-import { Brief, DataFileView, useDataPreviews } from "./materials";
+import { Brief, DataFileView, previewFacts, useDataPreviews } from "./materials";
 import { PlanEditor } from "./plan-editor";
 import { TabWorkspace, type WorkspaceTab } from "./tab-workspace";
 
@@ -84,9 +84,9 @@ export function Part1View({
   const files: BrowserFile[] = [
     {
       id: "brief",
-      name: "brief.txt",
+      path: "brief.txt",
       kind: "text",
-      note: `From ${session.scenario.persona.name}`,
+      readOnly: true,
       render: () => (
         <div className="h-full overflow-auto p-4">
           <Guide session={session} />
@@ -97,12 +97,10 @@ export function Part1View({
     ...session.scenario.files.map(
       (f): BrowserFile => ({
         id: f.name,
-        name: `data/${f.name}.csv`,
+        path: `data/${f.name}.csv`,
         kind: "table",
-        note: previews
-          ?.find((p) => p.name === f.name)
-          ?.rowCount.toLocaleString()
-          .concat(" rows"),
+        readOnly: true,
+        ...previewFacts(previews, f.name),
         render: () => <DataFileView name={f.name} previews={previews} error={error} />,
       })
     ),
@@ -176,6 +174,7 @@ export function Part1View({
       <TabWorkspace
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part1`}
+        pinnedLeft="files"
         defaultOpen={["files", "client"]}
         onOpenChange={(open) => setClientVisible(open.includes("client"))}
       />

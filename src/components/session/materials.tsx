@@ -34,11 +34,12 @@ export function Brief({ scenario }: { scenario: PublicScenario }) {
 export function DataTable({ preview }: { preview: DataPreview }) {
   return (
     <div>
-      <p className="mb-2 text-[13px] text-ink-muted">
-        <span className="font-mono text-ink">{preview.name}.csv</span>:{" "}
-        {preview.rowCount.toLocaleString()} rows, {preview.columns.length} columns.
-        {preview.rows.length < preview.rowCount && ` Showing the first ${preview.rows.length}.`}
-      </p>
+      {preview.rows.length < preview.rowCount && (
+        <p className="mb-2 text-[13px] text-ink-muted">
+          Showing the first {preview.rows.length.toLocaleString()} of{" "}
+          {preview.rowCount.toLocaleString()} rows.
+        </p>
+      )}
       <div className="overflow-auto rounded-lg border border-rule bg-sheet">
         <table className="border-collapse font-mono text-[12px] leading-tight">
           <thead className="sticky top-0 bg-paper">
@@ -78,6 +79,16 @@ export function DataTable({ preview }: { preview: DataPreview }) {
       </div>
     </div>
   );
+}
+
+/** "1,148 rows · 6 columns" for a file's header, or undefined while loading. */
+export function previewFacts(previews: DataPreview[] | null, name: string) {
+  const p = previews?.find((x) => x.name === name);
+  if (!p) return { meta: undefined, rowMeta: undefined };
+  return {
+    meta: `${p.rowCount.toLocaleString()} rows · ${p.columns.length} columns`,
+    rowMeta: p.rowCount.toLocaleString(),
+  };
 }
 
 /** Loads the preview of each data file once per session. */

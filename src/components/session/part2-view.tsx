@@ -16,7 +16,7 @@ import { CoachChat } from "./coach-chat";
 import type { EditorHandle } from "./code-editor";
 import { SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
 import { type BrowserFile, FileBrowser } from "./file-browser";
-import { Brief, DataFileView, useDataPreviews } from "./materials";
+import { Brief, DataFileView, previewFacts, useDataPreviews } from "./materials";
 import { PlanEditor } from "./plan-editor";
 import { TabWorkspace, type WorkspaceTab } from "./tab-workspace";
 import { TestResults } from "./test-results";
@@ -193,17 +193,6 @@ export function Part2View({
 
   const serverFile = (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-3 border-b border-rule px-3">
-        <span className="font-mono text-[13px] font-medium">server.py</span>
-        {editable ? (
-          <SaveIndicator state={main.state} />
-        ) : (
-          <span className="text-[12px] text-ink-faint">Read-only</span>
-        )}
-        <span className="ml-auto min-w-0">
-          <LintLine lint={lint} />
-        </span>
-      </div>
       {main.message && (
         <p className="animate-fade-in border-b border-rule px-3 py-1.5 text-[13px] text-flag">
           {main.message}
@@ -230,11 +219,41 @@ export function Part2View({
   );
 
   const files: BrowserFile[] = [
+    ...session.scenario.files.map(
+      (f): BrowserFile => ({
+        id: `data-${f.name}`,
+        path: `data/${f.name}.csv`,
+        kind: "table",
+        readOnly: true,
+        ...previewFacts(previews, f.name),
+        render: () => <DataFileView name={f.name} previews={previews} error={error} />,
+      })
+    ),
+    {
+      id: "sample",
+      path: "tests/sample.json",
+      kind: "json",
+      readOnly: true,
+      render: () => <SampleJson sessionId={session.id} />,
+    },
+    {
+      id: "server",
+      path: "server.py",
+      kind: "code",
+      readOnly: !editable,
+      headerExtra: (
+        <span className="flex min-w-0 items-center gap-3">
+          <LintLine lint={lint} />
+          {editable && <SaveIndicator state={main.state} />}
+        </span>
+      ),
+      render: () => serverFile,
+    },
     {
       id: "task",
-      name: "task.md",
+      path: "task.md",
       kind: "text",
-      note: "What to build",
+      readOnly: true,
       render: () => (
         <div className="h-full overflow-auto p-4">
           <ToolSpec scenario={session.scenario} />
@@ -242,36 +261,10 @@ export function Part2View({
       ),
     },
     {
-      id: "server",
-      name: "server.py",
-      kind: "code",
-      note: editable ? "Editable" : "Read-only",
-      render: () => serverFile,
-    },
-    {
-      id: "sample",
-      name: "tests/sample.json",
-      kind: "code",
-      note: "Read-only",
-      render: () => <SampleJson sessionId={session.id} />,
-    },
-    ...session.scenario.files.map(
-      (f): BrowserFile => ({
-        id: `data-${f.name}`,
-        name: `data/${f.name}.csv`,
-        kind: "table",
-        note: previews
-          ?.find((p) => p.name === f.name)
-          ?.rowCount.toLocaleString()
-          .concat(" rows"),
-        render: () => <DataFileView name={f.name} previews={previews} error={error} />,
-      })
-    ),
-    {
       id: "brief",
-      name: "brief.txt",
+      path: "brief.txt",
       kind: "text",
-      note: `From ${session.scenario.persona.name}`,
+      readOnly: true,
       render: () => (
         <div className="h-full overflow-auto p-4">
           <Brief scenario={session.scenario} />
@@ -284,11 +277,13 @@ export function Part2View({
     {
       id: "files",
       label: "Files",
+      weight: 3,
       render: () => <FileBrowser files={files} initial="server" />,
     },
     {
       id: "coach",
       label: "Coach",
+      weight: 2,
       render: () => (
         <div className="flex h-full min-h-0 flex-col p-4">
           <CoachChat session={session} currentCode={() => codeRef.current} send={sendCoach} />
@@ -298,6 +293,7 @@ export function Part2View({
     {
       id: "tests",
       label: "Tests",
+      weight: 2,
       render: () => (
         <div className="flex h-full min-h-0 flex-col">
           <div className="flex h-14 shrink-0 items-center gap-3 border-b border-rule px-4">
@@ -323,6 +319,7 @@ export function Part2View({
     {
       id: "plan",
       label: "Plan",
+      weight: 2,
       render: () => (
         <div className="flex h-full min-h-0 flex-col p-4">
           <PlanEditor
@@ -347,8 +344,8 @@ export function Part2View({
       <TabWorkspace
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part2`}
+        pinnedLeft="files"
         defaultOpen={["files", "coach"]}
-        defaultSplit={60}
       />
     </div>
   );
