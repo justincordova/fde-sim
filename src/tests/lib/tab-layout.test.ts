@@ -52,27 +52,3 @@ describe("defaultSplitFor", () => {
     expect(splitStorageKey("k", "files", "coach")).not.toBe(splitStorageKey("k", "coach", "files"));
   });
 });
-
-describe("toggleTab with Files pinned left", () => {
-  const t = (open: string[], id: string) => toggleTab(open, id, "files");
-
-  it("swaps other panels on the right while Files stays left", () => {
-    expect(t(["files", "client"], "plan")).toEqual(["files", "plan"]);
-    expect(t(["files"], "note")).toEqual(["files", "note"]);
-  });
-
-  it("puts Files back on the left when it's reopened, keeping the newest other panel", () => {
-    expect(t(["client"], "files")).toEqual(["files", "client"]);
-    expect(t(["client", "plan"], "files")).toEqual(["files", "plan"]);
-    expect(t([], "files")).toEqual(["files"]);
-  });
-
-  it("still lets two other panels share the screen when Files is closed", () => {
-    expect(t(["client"], "plan")).toEqual(["client", "plan"]);
-    expect(t(["files", "plan"], "files")).toEqual(["plan"]);
-  });
-
-  it("restores saved layouts with Files on the left", () => {
-    expect(sanitizeOpen(["plan", "files"], ["files", "plan"], "files")).toEqual(["files", "plan"]);
-  });
-});

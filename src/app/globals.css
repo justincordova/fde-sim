@@ -28,6 +28,10 @@
   --code-ink: #e4e9ef;
   --on-accent: #ffffff;
   --shadow-tint: 18 27 39;
+  /* Segmented controls: a sunken track and a raised selected segment. */
+  --track: #eceee9;
+  --raised: #ffffff;
+  --raised-edge: rgb(18 27 39 / 0.1);
   color-scheme: light;
 }
 
@@ -52,6 +56,9 @@
   --code-ink: #dfe5ec;
   --on-accent: #06120c;
   --shadow-tint: 0 0 0;
+  --track: #0a0e14;
+  --raised: #222c38;
+  --raised-edge: rgb(255 255 255 / 0.08);
   color-scheme: dark;
 }
 

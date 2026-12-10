@@ -344,7 +344,6 @@ export function Part2View({
       <TabWorkspace
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part2`}
-        pinnedLeft="files"
         defaultOpen={["files", "coach"]}
       />
     </div>

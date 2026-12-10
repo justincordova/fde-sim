@@ -66,15 +66,12 @@ export function TabWorkspace({
   tabs,
   storageKey,
   defaultOpen,
-  pinnedLeft,
   onOpenChange,
 }: {
   tabs: WorkspaceTab[];
   /** Where the open tabs are remembered, per session and part. */
   storageKey: string;
   defaultOpen: string[];
-  /** This tab always takes the left pane when open (the Files panel). */
-  pinnedLeft?: string;
   onOpenChange?: (open: string[]) => void;
 }) {
   const ids = tabs.map((t) => t.id);
@@ -94,12 +91,12 @@ export function TabWorkspace({
 
   useEffect(() => {
     const known = idsKey.split(",");
-    const saved = sanitizeOpen(readJson(storageKey), known, pinnedLeft);
+    const saved = sanitizeOpen(readJson(storageKey), known);
     if (saved) {
       setOpen(saved);
       setMounted((m) => new Set([...m, ...saved]));
     }
-  }, [storageKey, idsKey, pinnedLeft]);
+  }, [storageKey, idsKey]);
 
   useEffect(() => {
     if (!pairKey || pairKey in splits) return;
@@ -116,13 +113,13 @@ export function TabWorkspace({
   const toggle = useCallback(
     (id: string) => {
       setOpen((current) => {
-        const next = toggleTab(current, id, pinnedLeft);
+        const next = toggleTab(current, id);
         localStorage.setItem(storageKey, JSON.stringify(next));
         return next;
       });
       setMounted((m) => (m.has(id) ? m : new Set([...m, id])));
     },
-    [storageKey, pinnedLeft]
+    [storageKey]
   );
 
   const onOpenChangeRef = useRef(onOpenChange);
@@ -186,7 +183,7 @@ export function TabWorkspace({
         <div
           role="toolbar"
           aria-label="Workspace panels"
-          className="flex items-center gap-0.5 rounded-lg border border-rule bg-sheet-2/60 p-[3px]"
+          className="flex items-center gap-0.5 rounded-[10px] bg-[var(--track)] p-[3px] shadow-[inset_0_1px_2px_rgb(var(--shadow-tint)/0.12),inset_0_0_0_1px_var(--rule)]"
         >
           {tabs.map((tab, i) => {
             const isOpen = open.includes(tab.id);
@@ -198,16 +195,24 @@ export function TabWorkspace({
                 title={`${isOpen ? "Hide" : "Show"} ${tab.label} (⌥${i + 1})`}
                 onClick={() => toggle(tab.id)}
                 className={cn(
-                  "relative flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] transition-[background-color,color,box-shadow] duration-150",
+                  "relative flex h-7 items-center gap-2 rounded-[7px] pr-3 pl-2.5 text-[13px] transition-[background-color,color,box-shadow] duration-200 ease-[var(--ease-out)]",
                   isOpen
-                    ? "bg-ink font-medium text-sheet shadow-[0_1px_2px_rgb(var(--shadow-tint)/0.18)]"
-                    : "text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
+                    ? "bg-[var(--raised)] font-medium text-ink shadow-[0_1px_3px_rgb(var(--shadow-tint)/0.14),0_0_0_1px_var(--raised-edge)]"
+                    : "text-ink-muted hover:text-ink"
                 )}
               >
+                {/* The open marker: a brand dot that scales in; its space is kept when closed. */}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full bg-ledger transition-[transform,opacity] duration-200 ease-[var(--ease-out)]",
+                    isOpen ? "scale-100 opacity-100" : "scale-0 opacity-0"
+                  )}
+                />
                 {tab.label}
                 {tab.attention && (
                   <>
-                    <span aria-hidden="true" className="size-1.5 rounded-full bg-ledger" />
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-flag" />
                     <span className="sr-only">, new message</span>
                   </>
                 )}

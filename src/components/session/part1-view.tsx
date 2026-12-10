@@ -174,7 +174,6 @@ export function Part1View({
       <TabWorkspace
         tabs={tabs}
         storageKey={`fde-sim:tabs:${session.id}:part1`}
-        pinnedLeft="files"
         defaultOpen={["files", "client"]}
         onOpenChange={(open) => setClientVisible(open.includes("client"))}
       />
