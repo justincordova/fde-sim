@@ -233,7 +233,14 @@ export function useDeliverable(options: SaverOptions) {
       );
       revisionRef.current = result.revision;
       lastSaved.set(storageKey, { text: sending, revision: result.revision });
+      // Edits typed while this save was in flight keep their backup, now based on this revision,
+      // so a reload doesn't mistake them for edits older than the saved text.
       if (textRef.current === sending) localStorage.removeItem(storageKey);
+      else
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ text: textRef.current, at: Date.now(), base: result.revision })
+        );
       setState(dirty.current ? "unsaved" : "saved");
       setMessage(null);
       messageRef.current = null;
