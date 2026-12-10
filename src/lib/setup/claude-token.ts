@@ -1,8 +1,9 @@
 import "server-only";
 import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/lib/env";
+import { writeFileAtomic } from "@/lib/fs/atomic";
 
 /**
  * The long-lived Claude token from signing in through Settings. It lives in the app's data folder
@@ -23,6 +24,6 @@ export function readStoredClaudeToken(): string | null {
 }
 
 export async function storeClaudeToken(token: string): Promise<void> {
-  await mkdir(path.dirname(tokenPath()), { recursive: true });
-  await writeFile(tokenPath(), `${token}\n`, { mode: 0o600 });
+  await mkdir(path.dirname(tokenPath()), { recursive: true, mode: 0o700 });
+  await writeFileAtomic(tokenPath(), `${token}\n`, { mode: 0o600 });
 }

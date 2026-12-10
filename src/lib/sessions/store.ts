@@ -11,7 +11,7 @@ import {
 import path from "node:path";
 import { env } from "@/lib/env";
 import { getExecutor } from "@/lib/executor";
-import { writeFileAtomic, writeJsonAtomic } from "@/lib/fs/atomic";
+import { assertRegularFile, writeFileAtomic, writeJsonAtomic } from "@/lib/fs/atomic";
 import { childLogger } from "@/lib/logger";
 import { AnswerKeySchema, type Scenario, ScenarioSchema } from "@/lib/scenarios/schema";
 import { scenarioDir } from "@/lib/scenarios/store";
@@ -179,10 +179,9 @@ export async function createSessionFiles(session: Session): Promise<void> {
   await mkdir(path.join(dir, "scenario-snapshot"), { recursive: true });
   await mkdir(path.join(dir, "runs"), { recursive: true });
   for (const file of ["scenario.json", "answer_key.json"]) {
-    await copyFile(
-      path.join(/*turbopackIgnore: true*/ scenarioDir(session.scenarioId), file),
-      path.join(dir, "scenario-snapshot", file)
-    );
+    const source = path.join(/*turbopackIgnore: true*/ scenarioDir(session.scenarioId), file);
+    await assertRegularFile(source);
+    await copyFile(source, path.join(dir, "scenario-snapshot", file));
   }
   for (const name of LOGS) await writeFile(path.join(dir, `${name}.jsonl`), "", { flag: "a" });
   await saveSession(session);

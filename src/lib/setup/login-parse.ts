@@ -45,9 +45,14 @@ export function parseClaudeToken(raw: string): string | null {
   return stripTerminal(raw).match(/\bsk-ant-oat\d*-[A-Za-z0-9_-]{20,}/)?.[0] ?? null;
 }
 
-/** The last few meaningful lines, for an error message. Never called on output with a token. */
+/** Hides anything shaped like a Claude token, in case a CLI version prints one we don't parse. */
+export function redactTokens(text: string): string {
+  return text.replace(/sk-ant-[A-Za-z0-9_-]{10,}/g, "[redacted]");
+}
+
+/** The last few meaningful lines, for an error message, with any token-shaped text hidden. */
 export function tail(raw: string, lines = 4): string {
-  return stripTerminal(raw)
+  return redactTokens(stripTerminal(raw))
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean)

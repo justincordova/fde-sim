@@ -6,13 +6,13 @@ const EventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("paste"),
     target: z.enum(["serverPy", "plan", "note"]),
-    length: z.number().int(),
+    length: z.number().int().min(0).max(10_000_000),
   }),
   z.object({
     type: z.literal("coach-insert"),
     mode: z.enum(["insert", "replace"]),
-    coachMessageAt: z.string(),
-    lines: z.number().int(),
+    coachMessageAt: z.string().max(64),
+    lines: z.number().int().min(0).max(100_000),
   }),
 ]);
 

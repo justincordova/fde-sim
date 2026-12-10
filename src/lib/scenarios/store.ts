@@ -5,7 +5,7 @@ import path from "node:path";
 import { z } from "zod/v4";
 import { parseCsv } from "@/lib/csv";
 import { env } from "@/lib/env";
-import { readJsonIfExists, writeJsonAtomic } from "@/lib/fs/atomic";
+import { readJsonIfExists, readRegularJsonIfExists, writeJsonAtomic } from "@/lib/fs/atomic";
 import { childLogger } from "@/lib/logger";
 import { RUNNER_VERSION, SCENARIO_ID_RE } from "../../../shared/runner.ts";
 import { contentHash } from "./hash";
@@ -74,7 +74,7 @@ export async function listScenarioIds(): Promise<string[]> {
 export class ScenarioLoadError extends Error {}
 
 export async function loadScenario(id: string): Promise<Scenario> {
-  const raw = await readJsonIfExists(path.join(scenarioDir(id), "scenario.json")).catch(
+  const raw = await readRegularJsonIfExists(path.join(scenarioDir(id), "scenario.json")).catch(
     (error: Error) => {
       throw new ScenarioLoadError(`scenario.json can't be read: ${error.message}`);
     }
@@ -91,7 +91,7 @@ export async function loadScenario(id: string): Promise<Scenario> {
 }
 
 export async function loadAnswerKey(id: string): Promise<AnswerKey> {
-  const raw = await readJsonIfExists(path.join(scenarioDir(id), "answer_key.json"));
+  const raw = await readRegularJsonIfExists(path.join(scenarioDir(id), "answer_key.json"));
   if (raw === null) throw new ScenarioLoadError("answer_key.json is missing");
   const parsed = AnswerKeySchema.safeParse(raw);
   if (!parsed.success)

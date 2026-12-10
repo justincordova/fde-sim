@@ -52,13 +52,20 @@ export function jsonRoute<C = unknown>(handler: Handler<C>) {
     });
 }
 
+/** Well above the largest real body (a 200 KB server.py), so only junk is refused. */
+export const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
 export async function readJsonBody<S extends z.ZodType>(
   request: NextRequest,
   schema: S
 ): Promise<z.infer<S>> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_JSON_BODY_BYTES) throw tooLarge();
+  const text = await request.text();
+  if (Buffer.byteLength(text) > MAX_JSON_BODY_BYTES) throw tooLarge();
   let raw: unknown;
   try {
-    raw = await request.json();
+    raw = JSON.parse(text);
   } catch {
     throw new ApiError(400, "Request body must be JSON", "bad_request");
   }
@@ -72,4 +79,8 @@ export async function readJsonBody<S extends z.ZodType>(
     );
   }
   return parsed.data;
+}
+
+function tooLarge() {
+  return new ApiError(413, "Request body is larger than 1 MB", "bad_request");
 }
