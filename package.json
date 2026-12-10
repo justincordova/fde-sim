@@ -67,6 +67,7 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^6.0.2",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "description": "Local practice simulator for AI-assisted Forward Deployed Engineer interviews",
