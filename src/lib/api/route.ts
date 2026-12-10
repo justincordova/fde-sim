@@ -1,6 +1,7 @@
 import "server-only";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod/v4";
+import { TOKEN_COOKIE, TOKEN_HEADER } from "@/constants/security";
 import { ApiError, createErrorResponse, handleApiError } from "@/lib/api-error";
 import { withHttpLogging } from "@/lib/api-wrapper";
 import { ConfigError } from "@/lib/config/store";
@@ -9,10 +10,20 @@ import { GradingError } from "@/lib/grading/service";
 import { ProviderError } from "@/lib/providers/errors";
 import { GeneratorBusy } from "@/lib/scenarios/generator";
 import { ScenarioLoadError } from "@/lib/scenarios/store";
+import { getLaunchToken, hasLaunchToken } from "@/lib/security/guard";
 import { SessionRuleError } from "@/lib/sessions/engine";
 import { PreflightError, UnfinishedSessionError } from "@/lib/sessions/service";
 import { SessionDamaged, SessionNotFound } from "@/lib/sessions/store";
 import { LIMITS } from "../../../shared/runner.ts";
+
+/** Disk problems get a message the user can act on, instead of "Internal server error". */
+const STORAGE_ERRORS: Record<string, string> = {
+  ENOSPC: "The disk holding fde-sim's data folder is full. Free some space, then try again.",
+  EDQUOT: "The disk quota for fde-sim's data folder is used up. Free some space, then try again.",
+  EROFS: "fde-sim's data folder is read-only, so nothing can be saved.",
+  EACCES: "fde-sim can't write to its data folder. Check the folder's owner and permissions.",
+  EPERM: "fde-sim can't write to its data folder. Check the folder's owner and permissions.",
+};
 
 function toErrorResponse(error: unknown): NextResponse {
   if (error instanceof SessionRuleError) return createErrorResponse(409, error.message, error.code);
@@ -40,6 +51,9 @@ function toErrorResponse(error: unknown): NextResponse {
   if (error instanceof ExecutorError) {
     return createErrorResponse(error.isInfra ? 503 : 422, error.message, `executor_${error.code}`);
   }
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  if (code && STORAGE_ERRORS[code])
+    return createErrorResponse(507, STORAGE_ERRORS[code], "storage");
   return handleApiError(error);
 }
 
@@ -49,6 +63,16 @@ type Handler<C> = (request: NextRequest, context: C) => Promise<unknown>;
 export function jsonRoute<C = unknown>(handler: Handler<C>) {
   return (request: NextRequest, context: C) =>
     withHttpLogging(request, async () => {
+      // The proxy checks this too; checking here as well means a path the proxy didn't match as
+      // /api (an encoding quirk) still can't reach a handler without the token.
+      if (
+        !hasLaunchToken(
+          request.cookies.get(TOKEN_COOKIE)?.value,
+          request.headers.get(TOKEN_HEADER),
+          getLaunchToken()
+        )
+      )
+        return createErrorResponse(403, "Missing or stale launch token", "token");
       try {
         return NextResponse.json(await handler(request, context));
       } catch (error) {

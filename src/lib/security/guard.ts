@@ -35,6 +35,20 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** True when both the cookie and the header carry the server's launch token. */
+export function hasLaunchToken(
+  cookieToken: string | undefined,
+  headerToken: string | null,
+  serverToken: string
+): boolean {
+  return Boolean(
+    cookieToken &&
+      headerToken &&
+      safeEqual(cookieToken, serverToken) &&
+      safeEqual(headerToken, serverToken)
+  );
+}
+
 /** Every /api route except the bootstrap endpoint needs the launch token in both the cookie and the header. */
 export function checkLaunchToken(
   pathname: string,
@@ -43,14 +57,7 @@ export function checkLaunchToken(
   serverToken: string
 ): GuardFailure | null {
   if (!pathname.startsWith("/api/") || pathname === BOOTSTRAP_PATH) return null;
-  if (
-    cookieToken &&
-    headerToken &&
-    safeEqual(cookieToken, serverToken) &&
-    safeEqual(headerToken, serverToken)
-  ) {
-    return null;
-  }
+  if (hasLaunchToken(cookieToken, headerToken, serverToken)) return null;
   return { status: 403, code: "token", message: "Missing or stale launch token" };
 }
 

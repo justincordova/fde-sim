@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 export const HASHED_FILES = [
@@ -9,6 +9,8 @@ export const HASHED_FILES = [
   "solution_tool.py",
   "answer_key.json",
 ] as const;
+
+const MAX_HASHED_FILE_BYTES = 20 * 1024 * 1024;
 
 /** The fixed, sorted list of files a scenario's content hash covers. Other files are ignored. */
 export async function hashedFileList(scenarioDir: string): Promise<string[]> {
@@ -29,7 +31,10 @@ export async function contentHash(scenarioDir: string): Promise<string> {
   for (const rel of await hashedFileList(scenarioDir)) {
     let content: string;
     try {
-      content = (await readFile(path.join(scenarioDir, rel), "utf8")).replace(/\r\n?/g, "\n");
+      // Links and oversized files are never read (loading refuses them anyway).
+      const stat = await lstat(path.join(scenarioDir, rel));
+      if (!stat.isFile() || stat.size > MAX_HASHED_FILE_BYTES) content = "\u0000unreadable";
+      else content = (await readFile(path.join(scenarioDir, rel), "utf8")).replace(/\r\n?/g, "\n");
     } catch {
       content = "\u0000missing";
     }

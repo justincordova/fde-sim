@@ -1,12 +1,14 @@
 import "server-only";
 import { lstatSync } from "node:fs";
-import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod/v4";
 import { parseCsv } from "@/lib/csv";
 import { env } from "@/lib/env";
 import {
+  MAX_DATA_FILE_BYTES,
   readJsonIfExists,
+  readRegularFile,
   readRegularJsonIfExists,
   writeFileAtomic,
   writeJsonAtomic,
@@ -81,7 +83,9 @@ export class ScenarioLoadError extends Error {}
 export async function loadScenario(id: string): Promise<Scenario> {
   const raw = await readRegularJsonIfExists(path.join(scenarioDir(id), "scenario.json")).catch(
     (error: Error) => {
-      throw new ScenarioLoadError(`scenario.json can't be read: ${error.message}`);
+      // An OS error's message holds the absolute path; the code alone says what went wrong.
+      const reason = (error as NodeJS.ErrnoException).code ?? error.message;
+      throw new ScenarioLoadError(`scenario.json can't be read: ${reason}`);
     }
   );
   if (raw === null) throw new ScenarioLoadError("scenario.json is missing");
@@ -130,7 +134,12 @@ export async function readDataFiles(id: string): Promise<Array<{ name: string; c
   const files = [];
   for (const name of names) {
     if (!(await lstat(path.join(dir, name))).isFile()) continue;
-    files.push({ name, content: await readFile(path.join(dir, name), "utf8") });
+    const content = await readRegularFile(path.join(dir, name), MAX_DATA_FILE_BYTES).catch(
+      (error: Error) => {
+        throw new ScenarioLoadError(error.message);
+      }
+    );
+    files.push({ name, content });
   }
   return files;
 }
