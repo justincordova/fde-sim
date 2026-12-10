@@ -14,9 +14,10 @@ import { cn } from "@/utils/cn";
 import type { LintResult } from "../../../shared/runner.ts";
 import { CoachChat } from "./coach-chat";
 import type { EditorHandle } from "./code-editor";
-import { DeliverableEditor, SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
+import { SaveIndicator, useSaveErrorToast } from "./deliverable-editor";
 import { type BrowserFile, FileBrowser } from "./file-browser";
 import { Brief, DataFileView, useDataPreviews } from "./materials";
+import { PlanEditor } from "./plan-editor";
 import { TabWorkspace, type WorkspaceTab } from "./tab-workspace";
 import { TestResults } from "./test-results";
 import { ToolSpec } from "./tool-spec";
@@ -324,12 +325,10 @@ export function Part2View({
       label: "Plan",
       render: () => (
         <div className="flex h-full min-h-0 flex-col p-4">
-          <DeliverableEditor
+          <PlanEditor
             sessionId={session.id}
-            name="plan"
             label="Your Part 1 plan"
             hint="Read-only. It decides the rules your tool follows."
-            placeholder=""
             serverText={session.deliverables.plan.text}
             serverRevision={session.deliverables.plan.revision}
             editable={false}

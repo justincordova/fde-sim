@@ -1,14 +1,14 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { PLAN_PLACEHOLDER } from "@/lib/sessions/deliverable-checks";
 import type { PublicSession } from "@/lib/sessions/view";
 import { AssistantChat } from "./assistant-chat";
 import { ClientChat } from "./client-chat";
-import { NoteChecks, PlanChecks } from "./deliverable-checks";
+import { NoteChecks } from "./deliverable-checks";
 import { DeliverableEditor } from "./deliverable-editor";
 import { type BrowserFile, FileBrowser } from "./file-browser";
 import { Brief, DataFileView, useDataPreviews } from "./materials";
+import { PlanEditor } from "./plan-editor";
 import { TabWorkspace, type WorkspaceTab } from "./tab-workspace";
 
 const GUIDE_KEYS = ["read", "ask", "count", "plan", "note"] as const;
@@ -134,12 +134,9 @@ export function Part1View({
       label: "Plan",
       render: () =>
         pane(
-          <DeliverableEditor
+          <PlanEditor
             sessionId={session.id}
-            name="plan"
-            label="Plan"
             hint={PLAN_HINT}
-            placeholder={PLAN_PLACEHOLDER}
             serverText={session.deliverables.plan.text}
             serverRevision={session.deliverables.plan.revision}
             editable={a.plan === "use"}
@@ -147,7 +144,6 @@ export function Part1View({
             serverNow={serverNow}
             deadline={session.part1.deadline}
             onConflict={onConflict}
-            checks={(text) => <PlanChecks text={text} />}
           />
         ),
     },

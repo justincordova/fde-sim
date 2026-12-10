@@ -13,8 +13,6 @@ export const PLAN_HEADINGS = [
 export const PLAN_WORDS = { min: 200, max: 300 } as const;
 export const NOTE_MAX_WORDS = 60;
 
-export const PLAN_PLACEHOLDER = PLAN_HEADINGS.map((h) => `${h}:`).join("\n\n");
-
 export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
@@ -57,7 +55,8 @@ export function checkPlan(text: string): PlanCheck {
     const target = NORMALIZED_HEADINGS[i] ?? "";
     (lines.some((line) => isHeadingLine(line, target)) ? found : missing).push(heading);
   });
-  const words = countWords(text);
+  // Only what's written under the headings counts, not the heading names themselves.
+  const words = splitPlan(text).reduce((sum, section) => sum + countWords(section), 0);
   return {
     headings: { found, missing, total: PLAN_HEADINGS.length },
     words,
@@ -89,4 +88,67 @@ export function describeDeliverableChecks(plan: string, note: string): string {
     } the target).`,
     `Note length: ${n.words} words (limit ${n.max}, ${n.withinLimit ? "within" : "over"} the limit).`,
   ].join("\n");
+}
+
+/** What goes under each plan heading; shown as the box's hint. */
+export const PLAN_HINTS: Record<(typeof PLAN_HEADINGS)[number], string> = {
+  "The problem": "What the client actually needs, in a sentence or two.",
+  "What I learned and assume": "The rules the client told you, and what you're assuming.",
+  "The parts": "The steps the tool goes through, in order.",
+  "The things and how they link": "The records involved and how they connect.",
+  "The first version in a week": "What you'd ship first, and who uses it.",
+  "Risks and trade-offs": "What could go wrong, and what you chose not to do.",
+};
+
+const emptySections = () => PLAN_HEADINGS.map(() => "");
+
+/**
+ * Splits a plan into its six sections. The plan is stored as one text with each heading on its
+ * own line ("The problem:\n…\n\nWhat I learned and assume:\n…"), written by `joinPlan`, and that
+ * exact shape is read back byte for byte so typing never moves the cursor. Any other text (an older
+ * free-form plan) is matched loosely by heading; text before the first heading goes to the first.
+ */
+export function splitPlan(text: string): string[] {
+  if (text === "") return emptySections();
+  const exact = splitExact(text);
+  if (exact) return exact;
+  const sections = emptySections();
+  let current = 0;
+  const lines: string[][] = PLAN_HEADINGS.map(() => []);
+  for (const line of text.split("\n")) {
+    const n = normalize(line);
+    const at = NORMALIZED_HEADINGS.findIndex((h) => isHeadingLine(n, h));
+    if (at >= 0) {
+      current = at;
+      // Text on the heading's own line after ":" or a long dash (never a hyphen: "trade-offs").
+      const rest = /[:–—]\s*(.*)$/.exec(line)?.[1] ?? "";
+      if (rest.trim() !== "") lines[current]?.push(rest);
+      continue;
+    }
+    lines[current]?.push(line);
+  }
+  return sections.map((_, i) => (lines[i] ?? []).join("\n").trim());
+}
+
+function splitExact(text: string): string[] | null {
+  const starts: number[] = [];
+  let from = 0;
+  for (const [i, heading] of PLAN_HEADINGS.entries()) {
+    const marker = i === 0 ? `${heading}:\n` : `\n\n${heading}:\n`;
+    const at = i === 0 ? (text.startsWith(marker) ? 0 : -1) : text.indexOf(marker, from);
+    if (at < 0) return null;
+    starts.push(at);
+    from = at + marker.length;
+  }
+  return PLAN_HEADINGS.map((heading, i) => {
+    const bodyStart = (starts[i] ?? 0) + (i === 0 ? 0 : 2) + heading.length + 2;
+    const next = starts[i + 1];
+    return text.slice(bodyStart, next === undefined ? text.length : next);
+  });
+}
+
+/** Joins six sections into the stored plan text. An empty plan stays empty. */
+export function joinPlan(sections: readonly string[]): string {
+  if (sections.every((s) => s === "")) return "";
+  return PLAN_HEADINGS.map((heading, i) => `${heading}:\n${sections[i] ?? ""}`).join("\n\n");
 }

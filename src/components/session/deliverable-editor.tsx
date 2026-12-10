@@ -89,7 +89,7 @@ export function DeliverableEditor({
   serverNow: () => number;
   deadline: string | null;
   onConflict: () => void;
-  /** Live checks shown under the editor; they replace the plain word count. */
+  /** Live checks shown in the header; they replace the plain word count. */
   checks?: (text: string) => ReactNode;
 }) {
   const { text, change, state, message } = useDeliverable({
@@ -114,6 +114,7 @@ export function DeliverableEditor({
           <p className="text-[13px] text-ink-muted">{hint}</p>
         </div>
         <span className="flex items-baseline gap-3">
+          {checks?.(text)}
           {!checks && (
             <span className="font-mono text-[11.5px] text-ink-faint tabular-nums">
               {words} {words === 1 ? "word" : "words"}
@@ -145,7 +146,6 @@ export function DeliverableEditor({
           !editable && "border-rule"
         )}
       />
-      {checks && <div className="mt-2">{checks(text)}</div>}
     </div>
   );
 }

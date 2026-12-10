@@ -4,15 +4,15 @@ import {
   checkPlan,
   countWords,
   describeDeliverableChecks,
+  joinPlan,
   PLAN_HEADINGS,
-  PLAN_PLACEHOLDER,
 } from "@/lib/sessions/deliverable-checks";
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
 
 describe("plan checks", () => {
-  it("finds all six headings in the placeholder's own format", () => {
-    const c = checkPlan(PLAN_PLACEHOLDER);
+  it("finds all six headings in the format the plan boxes save", () => {
+    const c = checkPlan(joinPlan(PLAN_HEADINGS.map(() => "x")));
     expect(PLAN_HEADINGS).toHaveLength(6);
     expect(c.headings).toEqual({ found: [...PLAN_HEADINGS], missing: [], total: 6 });
   });
@@ -61,7 +61,7 @@ describe("grader summary", () => {
   it("states headings, plan length and note length", () => {
     const text = describeDeliverableChecks("The problem:\nx", words(70));
     expect(text).toContain("Plan headings: 1 of 6 (missing: What I learned and assume;");
-    expect(text).toContain("Plan length: 3 words (target 200–300, outside the target)");
+    expect(text).toContain("Plan length: 1 words (target 200–300, outside the target)");
     expect(text).toContain("Note length: 70 words (limit 60, over the limit)");
   });
 });
