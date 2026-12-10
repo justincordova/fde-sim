@@ -2,6 +2,7 @@
 
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { Pill } from "@/components/ui/pill";
+import { checkNote, checkPlan, PLAN_WORDS } from "@/lib/sessions/deliverable-checks";
 import type { PublicSession } from "@/lib/sessions/view";
 import { CheckpointTimeline } from "./checkpoint-timeline";
 import { Countdown } from "./countdown";
@@ -69,7 +70,9 @@ export function SessionHeader({
               confirmLabel="Submit Part 1"
               cancelLabel="Keep working"
               onConfirm={() => onTransition("finish-part1")}
-            />
+            >
+              <HandInWarnings warnings={part1Warnings(s)} />
+            </ConfirmButton>
           )}
           {s.state === "part2" && !s.pausedAt && (
             <ConfirmButton
@@ -80,7 +83,9 @@ export function SessionHeader({
               confirmLabel="Submit and grade"
               cancelLabel="Keep working"
               onConfirm={() => onTransition("finish")}
-            />
+            >
+              <HandInWarnings warnings={part2Warnings(s)} />
+            </ConfirmButton>
           )}
           {(s.state === "part1" || s.state === "between" || s.state === "part2") && (
             <ConfirmButton
@@ -97,5 +102,40 @@ export function SessionHeader({
         </div>
       </div>
     </div>
+  );
+}
+
+/** What's worth a second look before Part 1 is handed in (as last saved). */
+function part1Warnings(s: PublicSession): string[] {
+  const plan = checkPlan(s.deliverables.plan.text);
+  const note = checkNote(s.deliverables.note.text);
+  const warnings: string[] = [];
+  if (plan.words < PLAN_WORDS.min)
+    warnings.push(
+      `The plan has ${plan.words} words; the target is ${PLAN_WORDS.min}–${PLAN_WORDS.max}.`
+    );
+  if (note.words === 0) warnings.push("The note to the client is empty.");
+  else if (!note.withinLimit)
+    warnings.push(`The note is ${note.words} words; the limit is ${note.max}.`);
+  return warnings;
+}
+
+/** What's worth a second look before the tool is handed in. */
+function part2Warnings(s: PublicSession): string[] {
+  const last = s.runs.at(-1);
+  if (!last) return ["You haven't run the sample tests yet."];
+  if (last.passed < last.total)
+    return [`Your last sample run passed ${last.passed} of ${last.total}.`];
+  return [];
+}
+
+function HandInWarnings({ warnings }: { warnings: string[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <ul className="grid gap-1 rounded-lg bg-flag-soft px-3 py-2 text-flag">
+      {warnings.map((w) => (
+        <li key={w}>{w}</li>
+      ))}
+    </ul>
   );
 }

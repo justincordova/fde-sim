@@ -56,7 +56,9 @@ export function TestResults({
               <summary className="flex cursor-pointer items-center gap-2">
                 <StatusMark status={c.pass ? "ok" : "fail"} />
                 <span className="font-mono">{c.name}</span>
-                {!c.pass && c.reason && <span className="text-ink-muted">{c.reason}</span>}
+                {!c.pass && c.reason && c.status !== "error" && (
+                  <span className="text-ink-muted">{c.reason}</span>
+                )}
               </summary>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <div>
@@ -66,8 +68,16 @@ export function TestResults({
                   </pre>
                 </div>
                 <div>
-                  <p className="mb-1 text-[12px] text-ink-faint">Got</p>
-                  <pre className="max-h-48 overflow-auto rounded bg-paper px-2 py-1 font-mono text-[12px]">
+                  <p className="mb-1 text-[12px] text-ink-faint">
+                    {c.status === "error" ? "Raised" : "Got"}
+                  </p>
+                  {/* An error is a sentence, so it wraps instead of scrolling sideways. */}
+                  <pre
+                    className={cn(
+                      "max-h-48 overflow-auto rounded bg-paper px-2 py-1 font-mono text-[12px]",
+                      c.status !== "ok" && "whitespace-pre-wrap break-words text-stop"
+                    )}
+                  >
                     {c.status === "ok" ? show(c.actual) : (c.reason ?? c.status)}
                   </pre>
                 </div>
