@@ -87,6 +87,7 @@ export function RoleModels({
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href]");
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+      if (link.hasAttribute("download")) return;
       const url = new URL(link.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname)
         return;

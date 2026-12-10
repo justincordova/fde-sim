@@ -41,7 +41,7 @@ async function fetchOrExplain(path: string, init: RequestInit): Promise<Response
   try {
     return await fetch(path, init);
   } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
+    if (init.signal?.aborted || (error as Error).name === "AbortError") throw error;
     throw new ApiClientError(
       0,
       "Can't reach fde-sim. Check that it's still running and try again.",

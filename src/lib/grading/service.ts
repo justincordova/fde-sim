@@ -396,6 +396,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
   const limit = (minutes: number) => (session.timers.enabled ? minutes * 60_000 : null);
 
   // Part 2 can start by itself while the browser is closed; untouched, it isn't work to judge.
+  // (Opened but never touched looks the same, and isn't work to judge either.)
   const part2Untouched =
     session.part2.startedAt !== null &&
     session.deliverables.serverPy.revision === 0 &&
@@ -425,7 +426,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
         session.part2.startedAt === null
           ? "Part 2 wasn't reached, so this is the untouched server.py skeleton."
           : part2Untouched
-            ? "Part 2 started by itself and was never opened, so this is the untouched server.py skeleton."
+            ? "server.py was never edited, and no tests or coach questions were run in Part 2, so this is the untouched skeleton."
             : "The server.py saved at hand-in. The hidden tests ran on this code.",
     },
     numbers: { status: "pending", claims: [] },
