@@ -86,8 +86,10 @@ export async function getStatus(): Promise<ExecutorStatus> {
   try {
     status.dockerVersion = await docker(["version", "--format", "{{.Server.Version}}"]);
     const major = Number.parseInt(status.dockerVersion.split(".")[0] ?? "", 10);
-    const operatingSystem = await docker(["info", "--format", "{{.OperatingSystem}}"]);
-    status.dockerVersionRequired = minDockerEngineMajor(operatingSystem);
+    const [operatingSystem = "", hostName = ""] = (
+      await docker(["info", "--format", "{{.OperatingSystem}}\n{{.Name}}"])
+    ).split("\n");
+    status.dockerVersionRequired = minDockerEngineMajor(operatingSystem, hostName);
     status.dockerVersionOk = Number.isFinite(major) && major >= status.dockerVersionRequired;
     const securityOptions = await docker(["info", "--format", "{{json .SecurityOptions}}"]);
     status.rootless = securityOptions.includes("name=rootless");

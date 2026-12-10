@@ -12,9 +12,11 @@ export const MIN_DOCKER_ENGINE_MAJOR = 26;
  */
 export const MIN_DOCKER_ENGINE_MAJOR_NATIVE_LINUX = 28;
 
-/** The oldest engine major allowed for a `docker info` OperatingSystem value. */
-export function minDockerEngineMajor(operatingSystem: string): number {
-  return /docker desktop|orbstack/i.test(operatingSystem)
+/** The oldest engine major allowed, from `docker info`'s OperatingSystem and Name. */
+export function minDockerEngineMajor(operatingSystem: string, hostName = ""): number {
+  // Colima and Rancher Desktop report the VM's distro, so their VM host names identify them.
+  return /docker desktop|orbstack/i.test(operatingSystem) ||
+    /^(?:colima(?:-[\w-]+)?|lima-[\w-]+)$/i.test(hostName)
     ? MIN_DOCKER_ENGINE_MAJOR
     : MIN_DOCKER_ENGINE_MAJOR_NATIVE_LINUX;
 }

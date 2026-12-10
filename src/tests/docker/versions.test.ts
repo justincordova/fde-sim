@@ -42,5 +42,8 @@ describe("minDockerEngineMajor", () => {
   it("allows 26 on Docker Desktop and OrbStack, which run the engine in a VM", () => {
     expect(minDockerEngineMajor("Docker Desktop")).toBe(26);
     expect(minDockerEngineMajor("OrbStack")).toBe(26);
+    expect(minDockerEngineMajor("Ubuntu 24.04 LTS", "colima")).toBe(26);
+    expect(minDockerEngineMajor("Alpine Linux v3.20", "lima-rancher-desktop")).toBe(26);
+    expect(minDockerEngineMajor("Ubuntu 24.04 LTS", "build-server")).toBe(28);
   });
 });
