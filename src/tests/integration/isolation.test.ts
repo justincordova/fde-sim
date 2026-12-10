@@ -202,6 +202,24 @@ def total(invoices: list[dict]) -> dict:
     expect(hidden?.cases[0]?.error).toContain("can't be turned into JSON");
   });
 
+  it("survives an exception whose text never ends, and refuses huge arrays", async () => {
+    const code = [
+      "import numpy as np",
+      "class Odd(Exception):",
+      "    def __str__(self):",
+      "        while True:",
+      "            pass",
+      "def total(invoices):",
+      "    if len(invoices) == 1:",
+      "        raise Odd()",
+      "    return {'big': np.zeros(100_000)}",
+    ].join("\n");
+    const sample = parseToolEnvelope((await tests(code)).stdout);
+    expect(sample?.cases[0]).toMatchObject({ status: "error", error: "Odd" });
+    const hidden = parseToolEnvelope((await tests(code, undefined, "hidden")).stdout);
+    expect(hidden?.cases[0]?.error).toContain("too large");
+  });
+
   it("still times out a tool that swallows the timeout", async () => {
     const code = [
       "def total(invoices):",

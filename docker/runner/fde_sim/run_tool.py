@@ -94,8 +94,11 @@ def to_json(value):
         return value if math.isfinite(value) else str(value)
     if isinstance(value, decimal.Decimal):
         return to_json(float(value))
-    # numpy arrays and pandas objects first: .item() only works on a single value.
+    # numpy arrays and pandas objects first: .item() only works on a single value. A huge one
+    # can't be compared anyway, so it isn't expanded.
     if hasattr(value, "tolist") and type(value).__module__.split(".")[0] in ("numpy", "pandas"):
+        if getattr(value, "size", 0) > MAX_RESULT_CHARS:
+            raise ValueError("the result is too large to compare")
         return to_json(value.tolist())
     if type(value).__module__ == "numpy" and hasattr(value, "item"):
         return to_json(value.item())
@@ -166,26 +169,42 @@ def call_case(function, inputs, case, filename, printed):
     ALARM.update(armed=True, fired=False)
     # The alarm repeats, so a tool that swallows one CaseTimeout in a loop still gets stopped.
     signal.setitimer(signal.ITIMER_REAL, CASE_TIMEOUT_S, 0.5)
+    raised = None
+    # The alarm is disarmed in the inner finally, so the handlers below run with no timer: an
+    # alarm that lands as the tool returns is caught by the outer try instead of escaping.
     try:
-        with contextlib.redirect_stdout(printed):
-            raw = function(**args)
+        try:
+            with contextlib.redirect_stdout(printed):
+                raw = function(**args)
+        finally:
+            ALARM["armed"] = False
+            signal.setitimer(signal.ITIMER_REAL, 0)
     except CaseTimeout:
         return timeout
     except BaseException as exc:  # noqa: BLE001 - includes SystemExit from the tool
-        if ALARM["fired"]:
-            return timeout
-        return {"name": case["name"], "status": "error", "result": None, "error": describe_error(exc, filename)}
-    finally:
-        ALARM["armed"] = False
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        raised = exc
     if ALARM["fired"]:
         return timeout
+    if raised is not None:
+        # The exception's own text is the tool's code too, so it gets a short timer of its own.
+        message = type(raised).__name__
+        ALARM.update(armed=True, fired=False)
+        signal.setitimer(signal.ITIMER_REAL, 1.0)
+        try:
+            try:
+                message = describe_error(raised, filename)
+            finally:
+                ALARM["armed"] = False
+                signal.setitimer(signal.ITIMER_REAL, 0)
+        except BaseException:  # noqa: BLE001 - an exception whose text fails or never ends
+            pass
+        return {"name": case["name"], "status": "error", "result": None, "error": message}
     # One case's odd result (a cycle, an unconvertible object) fails that case, not the whole run.
     try:
         result = to_json(raw)
         size = len(json.dumps(result))
     except BaseException as exc:  # noqa: BLE001
-        return {"name": case["name"], "status": "error", "result": None, "error": f"The result can't be turned into JSON: {type(exc).__name__}"}
+        return {"name": case["name"], "status": "error", "result": None, "error": f"The result can't be turned into JSON: {str(exc)[:200] or type(exc).__name__}"}
     if size > MAX_RESULT_CHARS:
         return {"name": case["name"], "status": "error", "result": None, "error": f"The result is too large to compare ({size:,} characters)"}
     return {"name": case["name"], "status": "ok", "result": result, "error": None}
@@ -263,7 +282,14 @@ def main():
 
     inputs = Inputs()
     for case in spec["cases"]:
-        envelope["cases"].append(call_case(function, inputs, case, filename, printed))
+        try:
+            outcome = call_case(function, inputs, case, filename, printed)
+        except CaseTimeout:
+            # Last resort if an alarm still slipped out: this case timed out, the run goes on.
+            ALARM["armed"] = False
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            outcome = {"name": case["name"], "status": "timeout", "result": None, "error": f"Took longer than {CASE_TIMEOUT_S} s"}
+        envelope["cases"].append(outcome)
     envelope["printed"] = printed.getvalue()[:MAX_PRINTED]
     emit(envelope)
 
