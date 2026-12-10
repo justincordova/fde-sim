@@ -219,22 +219,16 @@ export function Part2View({
   );
 
   const files: BrowserFile[] = [
-    ...session.scenario.files.map(
-      (f): BrowserFile => ({
-        id: `data-${f.name}`,
-        path: `data/${f.name}.csv`,
-        kind: "table",
-        readOnly: true,
-        ...previewFacts(previews, f.name),
-        render: () => <DataFileView name={f.name} previews={previews} error={error} />,
-      })
-    ),
     {
-      id: "sample",
-      path: "tests/sample.json",
-      kind: "json",
+      id: "task",
+      path: "task.md",
+      kind: "text",
       readOnly: true,
-      render: () => <SampleJson sessionId={session.id} />,
+      render: () => (
+        <div className="h-full overflow-auto p-4">
+          <ToolSpec scenario={session.scenario} />
+        </div>
+      ),
     },
     {
       id: "server",
@@ -250,16 +244,22 @@ export function Part2View({
       render: () => serverFile,
     },
     {
-      id: "task",
-      path: "task.md",
-      kind: "text",
+      id: "sample",
+      path: "tests/sample.json",
+      kind: "json",
       readOnly: true,
-      render: () => (
-        <div className="h-full overflow-auto p-4">
-          <ToolSpec scenario={session.scenario} />
-        </div>
-      ),
+      render: () => <SampleJson sessionId={session.id} />,
     },
+    ...session.scenario.files.map(
+      (f): BrowserFile => ({
+        id: `data-${f.name}`,
+        path: `data/${f.name}.csv`,
+        kind: "table",
+        readOnly: true,
+        ...previewFacts(previews, f.name),
+        render: () => <DataFileView name={f.name} previews={previews} error={error} />,
+      })
+    ),
     {
       id: "brief",
       path: "brief.txt",

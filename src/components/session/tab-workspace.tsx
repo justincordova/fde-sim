@@ -200,8 +200,8 @@ export function TabWorkspace({
                 className={cn(
                   "relative flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] transition-[background-color,color,box-shadow] duration-150",
                   isOpen
-                    ? "bg-ink/[0.09] font-medium text-ink shadow-[inset_0_0_0_1px_rgb(var(--shadow-tint)/0.08)]"
-                    : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
+                    ? "bg-ink font-medium text-sheet shadow-[0_1px_2px_rgb(var(--shadow-tint)/0.18)]"
+                    : "text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                 )}
               >
                 {tab.label}
