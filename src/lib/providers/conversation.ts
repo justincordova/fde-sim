@@ -1,5 +1,5 @@
 import "server-only";
-import { neutralizeFenceTags } from "@/lib/security/markup";
+import { neutralizeTurnTags } from "@/lib/security/markup";
 import type { ChatMessage } from "./types";
 
 /**
@@ -8,7 +8,7 @@ import type { ChatMessage } from "./types";
  */
 export function renderConversation(messages: ChatMessage[]): string {
   const body = messages
-    .map((m) => `<message role="${m.role}">\n${neutralizeFenceTags(m.content)}\n</message>`)
+    .map((m) => `<message role="${m.role}">\n${neutralizeTurnTags(m.content)}\n</message>`)
     .join("\n");
   return `<conversation>\n${body}\n</conversation>\n\nWrite the next assistant message in this conversation, following your instructions.`;
 }
