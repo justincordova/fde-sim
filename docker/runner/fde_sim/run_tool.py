@@ -180,6 +180,9 @@ def call_case(function, inputs, case, filename, printed):
             ALARM["armed"] = False
             signal.setitimer(signal.ITIMER_REAL, 0)
     except CaseTimeout:
+        # It may have landed before the inner finally switched the timer off.
+        ALARM["armed"] = False
+        signal.setitimer(signal.ITIMER_REAL, 0)
         return timeout
     except BaseException as exc:  # noqa: BLE001 - includes SystemExit from the tool
         raised = exc
@@ -204,7 +207,7 @@ def call_case(function, inputs, case, filename, printed):
         result = to_json(raw)
         size = len(json.dumps(result))
     except BaseException as exc:  # noqa: BLE001
-        return {"name": case["name"], "status": "error", "result": None, "error": f"The result can't be turned into JSON: {str(exc)[:200] or type(exc).__name__}"}
+        return {"name": case["name"], "status": "error", "result": None, "error": f"The result can't be turned into JSON: {exc if type(exc) is ValueError else type(exc).__name__}"}
     if size > MAX_RESULT_CHARS:
         return {"name": case["name"], "status": "error", "result": None, "error": f"The result is too large to compare ({size:,} characters)"}
     return {"name": case["name"], "status": "ok", "result": result, "error": None}

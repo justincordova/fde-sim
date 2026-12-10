@@ -215,9 +215,13 @@ export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<
       await stageJob(config, jobId, req);
       return await executeStaged(config, jobId, req, queuedMs);
     } finally {
-      // The job folder goes before the slot does, so folders never outnumber slots.
-      await rm(root, { recursive: true, force: true });
-      release();
+      // The job folder goes before the slot does, so folders never outnumber slots; the slot is
+      // released even if the delete fails.
+      try {
+        await rm(root, { recursive: true, force: true });
+      } finally {
+        release();
+      }
     }
   } finally {
     await rm(root, { recursive: true, force: true });
