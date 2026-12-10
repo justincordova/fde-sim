@@ -6,8 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Shimmer } from "@/components/ui/shimmer";
 import { cn } from "@/utils/cn";
 
+/** Tallest the message box grows before it scrolls. */
+const COMPOSER_MAX_PX = 168;
+
 /**
- * A message box: Enter sends, Shift+Enter adds a line. The text leaves the box as soon as it's
+ * A message box: Enter sends, Shift+Enter adds a line. It starts one line tall, level with the
+ * send button, and grows with the text. The text leaves the box as soon as it's
  * sent (the message shows in the list right away) and comes back if sending fails.
  */
 export function Composer({
@@ -24,6 +28,17 @@ export function Composer({
   sendLabel?: string;
 }) {
   const [text, setText] = useState("");
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.height = "auto";
+    // scrollHeight leaves out the border, and the box is border-box sized.
+    const border = box.offsetHeight - box.clientHeight;
+    box.style.height = `${Math.min(box.scrollHeight + border, COMPOSER_MAX_PX)}px`;
+    box.style.overflowY = box.scrollHeight > COMPOSER_MAX_PX ? "auto" : "hidden";
+  }, [text]);
   const submit = async () => {
     const value = text.trim();
     if (!value || disabled || pending) return;
@@ -41,6 +56,7 @@ export function Composer({
       }}
     >
       <textarea
+        ref={boxRef}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -49,18 +65,18 @@ export function Composer({
             void submit();
           }
         }}
-        rows={2}
+        rows={1}
         placeholder={placeholder}
         disabled={disabled}
         aria-label={placeholder}
-        className="field min-h-[52px] flex-1 resize-y px-3 py-2 text-[14px] leading-relaxed"
+        className="field min-h-10 flex-1 resize-none px-3 py-[9px] text-[14px] leading-[20px]"
       />
       <Button
         type="submit"
         variant="primary"
         busy={pending}
         disabled={disabled || !text.trim()}
-        className="min-w-[84px]"
+        className="h-10 min-w-[84px]"
       >
         {sendLabel}
       </Button>
