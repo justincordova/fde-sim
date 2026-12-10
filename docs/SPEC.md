@@ -6,10 +6,10 @@ A local practice simulator for AI-assisted Forward Deployed Engineer (FDE) techn
 
 ## Goals
 
-- Reproduce the two-part assessment format realistically: **Part 1 (client problem)** and **Part 2 (build one FastMCP tool with a coach)**, with timers that are configurable or can be turned off. The format, the coach, the grading and the workspace layout follow a real run of the assessment.
-- Let anyone run it with their own AI access, choosing a provider and model per role (client, assistant, coach, grader, generator).
-- Ship four hand-checked seed scenarios and a generator for new ones, and load private scenarios from a git-ignored folder. All answer-key values and expected test results are computed by running code. The logic of a generated scenario was written by an LLM, so it's marked unverified until a person reviews it.
-- Train the skills the real test judges: breaking a problem down, asking the client the right questions, asking the coach well, checking your work and AI output, communicating plainly, and building correct Python under time pressure.
+- Reproduce the two-part assessment format realistically: **Part 1 (client problem)** and **Part 2 (build one FastMCP tool with a coach)**, every session under exam rules with the scenario's own timers. The format, the coach, the grading and the workspace layout follow the common format of AI-assisted FDE assessments.
+- Let anyone run it with their own AI access, choosing a provider and model per role (client, assistant, coach, grader, generator), or try it with no AI access at all in demo mode.
+- Ship seven hand-checked seed scenarios (three short practice warm-ups and four full-length assessments) and a generator for new ones, and load private scenarios from a git-ignored folder. All answer-key values and expected test results are computed by running code. The logic of a generated scenario was written by an LLM, so it's marked unverified until a person reviews it.
+- Train the skills these assessments judge: breaking a problem down, asking the client the right questions, asking the coach well, checking your work and AI output, communicating plainly, and building correct Python under time pressure.
 - Give actionable feedback after each session: hidden tests run by code plus a rubric-based AI review that cites the transcript.
 - Keep a local history of sessions so progress can be compared over time.
 - Be a clean, public, well-documented repo (MIT) that's self-contained:
@@ -19,17 +19,17 @@ A local practice simulator for AI-assisted Forward Deployed Engineer (FDE) techn
 
 ## Non-Goals
 
-- Hosting, multi-user accounts, or deployment. This is a local-only app; it executes Python and must never be exposed to a network.
-- Reproducing any real company's assessment content. Public scenarios are original; only the format and the trap types are imitated. Anything closer to a real run stays in the git-ignored `scenarios.local/`.
+- Hosting, multi-user accounts, or deployment. This is a single-user, local-only app; it executes Python and must never be exposed to a network or put behind a proxy.
+- Reproducing any real company's assessment content. Public scenarios are original; only the format and the trap types are imitated. Anything closer to a specific company's content stays in the git-ignored `scenarios.local/`.
 - Randomizing names, dates and ids per run.
-- Grading Part 2 against the rule in the candidate's own plan. Hidden tests use the scenario's rule, as in the real assessment, where the client's answers settle the rule.
+- Grading Part 2 against the rule in the candidate's own plan. Hidden tests use the scenario's rule, as in these assessments, where the client's answers settle the rule.
 - Real MCP transport. `server.py` is imported and the tool function called directly.
 - Proctoring, webcam, or anti-cheat features.
 - Languages other than Python for Part 2.
 - Configurable stage sequences beyond the two-part format (v1).
 - Token-by-token streaming of AI responses (v1). Responses arrive whole, with a pending indicator, so all four adapters behave the same.
 - Mobile or small-screen layouts. The app targets desktop browsers at least 1280 px wide.
-- First-class Windows support (v1). macOS (OrbStack or Docker Desktop) and Linux (Docker Engine) are supported and tested. Windows through Docker Desktop should work but is untested.
+- First-class Windows support (v1). macOS (OrbStack or Docker Desktop) and Linux (Docker Engine 28+) are supported and tested. Windows through Docker Desktop should work but is untested.
 - Using subscription login tokens directly against provider APIs. Subscriptions are used only through the official CLIs.
 
 ## Architecture
@@ -72,7 +72,7 @@ A local practice simulator for AI-assisted Forward Deployed Engineer (FDE) techn
   - The image carries a version label. The setup check compares that label with what the app expects and flags a stale runner after `git pull`.
 - **Run containers:** every Python execution is a fresh `docker run --rm` of the runner image, started by the executor. Each runs as the fixed uid:gid `10001:10001` and sees only its own job folder (see Code isolation). Run files never touch the host filesystem, so run containers never need the host user's uid.
 
-**Job storage:** run containers mount their job folder from the `fde-exec` named volume with `volume-subpath`. The volume has an explicit Compose `name: fde-sim-exec`, so the executor's `--mount src=` uses a fixed name that doesn't depend on the Compose project prefix. This was verified on OrbStack and needs Docker Engine 26 or later, which the setup check verifies. No host paths are ever bind-mounted into run containers, so there's no host-path resolution and nothing to redirect.
+**Job storage:** run containers mount their job folder from the `fde-exec` named volume with `volume-subpath`. The volume has an explicit Compose `name: fde-sim-exec`, so the executor's `--mount src=` uses a fixed name that doesn't depend on the Compose project prefix. This was verified on OrbStack and needs Docker Engine 26 or later, which the setup check verifies. On native Linux the minimum is **Docker Engine 28**, because older Linux engines let other hosts on the network reach ports published on `127.0.0.1`. Engines that run in a VM (Docker Desktop, OrbStack, Colima, Rancher Desktop) aren't affected and may use 26 or later. The executor tells them apart from `docker info` (`OperatingSystem`, plus the VM host name for Colima and Rancher Desktop), and the setup check reports the minimum that applies. No host paths are ever bind-mounted into run containers, so there's no host-path resolution and nothing to redirect.
 
 **Users and permissions:** the host-user question applies only to the `app`, the only service that writes host files (`data/`, `scenarios/`).
 - The `app` entrypoint starts as root and works out a **runtime uid:gid** from the owner of the mounted `data/` folder.
@@ -110,7 +110,10 @@ Every route that runs code or calls AI is a remote-code-execution surface, so ev
   - The token is created once per server process and stored on `globalThis`, so middleware and route handlers always see the same value, across dev hot reloads too.
   - If a request fails because of the token (for example after a server restart), the browser keeps all unsaved state, gets a fresh token from a bootstrap endpoint (which checks Host and Origin), and retries.
   - If that fails, it shows a "server restarted, reload to continue" banner. Unsaved edits are kept in `localStorage` and restored after the reload.
-- **Network binding:** the app's port is published on `127.0.0.1` only. In dev mode the server binds to `127.0.0.1`.
+- **Network binding:** the app's port is published on `127.0.0.1` only. In dev mode the server binds to `127.0.0.1`. The app is single-user with no accounts, and must never be published on a network address or put behind a proxy.
+- **Request size:** `/api` JSON bodies are capped at 1 MB (413 otherwise). Code and deliverable text (`server.py`, the plan, the note, the assistant's and tests' code) is capped at 200 KB measured in UTF-8 bytes, the same limit the executor enforces, so any text that saves can also run.
+- **Response headers:** a Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`), plus `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: same-origin`.
+- **Files the app reads and writes:** `scenario.json` and `answer_key.json` are read only if they're regular files; a symlink is refused. The stored Claude token is written atomically (temp file, then rename) with mode 0600, in a folder created with mode 0700.
 - **Coverage:** the Host/Origin check runs in middleware (`src/proxy.ts`) for **every** request, pages included. Server Actions are not used: all changes, AI calls and code execution go through token-checked `/api` routes. Pages render only a scenario's **public fields** (title, domain, difficulty, summary, brief, persona name, title and company, the Part 1 guide text, the file list, timers, the tool's public spec: server name, function name, params, docstring and TODOs) plus data previews. Hidden facts, the "don't know" list, the late message and example output (until the client sends them), the answer key, the tool's test cases, rubric weights and solution code are never sent to the browser. Sample test inputs and expected results are public, since the candidate gets them in `tests/sample.json`.
   - Before grading, the same applies to `/api` session responses: the honest/naive value pairs of injected errors, qualified-but-undisclosed fact ids and hidden test names and inputs are never exposed. Once a session is over, the grade report includes the hidden facts and answer key for the debrief.
   - Tests check both the page payloads and the `/api` responses. Session data is fetched through `/api`.
@@ -150,6 +153,7 @@ It has four adapters:
 - **Structured-output schemas:** they meet both providers' strict-mode rules: every property is required (optional fields are nullable, e.g. `naiveCode: string | null`) and `additionalProperties: false`. Every schema is tested against these rules.
 - **Recording:** each AI call stores the model that actually answered (from the CLI's JSON or the API response), the latency, and token usage where available.
 - **Testing:** a `fake` adapter, scripted per test, is used in automated tests.
+- **Demo mode** (`src/lib/setup/demo-mode.ts`): a switch at the top of Settings (a marker file in `data/state/`), or `FDE_SIM_DEMO=1` (`pnpm dev:demo` in dev), routes every role to a `demo` adapter (`src/lib/providers/demo.ts`) with canned replies, so the app can be tried with no sign-in or API key. The replies follow the real rules: the client reveals nothing, and the coach gives code only for an explained step, with a line left out. Canned structured replies are keyed by schema name and parse with each role's schema. Docker still runs the code, so sample and hidden tests are real. Sessions record the model `demo`; the grade gives every AI-scored dimension a 3 and is labelled a demo, and checks that need a model say they weren't done. The generator refuses in demo mode. When `FDE_SIM_DEMO` forces it on, the Settings switch can't turn it off and says so.
 
 #### Role config
 
@@ -171,7 +175,7 @@ Fable is never a default, because on a subscription `-p` mode can bill usage cre
 
 **Logging in to the CLIs inside the container:** the official CLIs do the OAuth themselves; fde-sim never implements provider OAuth.
 - **From Settings (default):** a **Sign in** button next to each CLI drives the CLI's own login flow in the app container and shows its link and code in the browser (`src/lib/setup/login.ts`, `/api/setup/login`). One sign-in runs at a time, with a 15-minute timeout, and its output is never logged because it contains the token.
-  - **Claude Pro/Max:** runs `claude setup-token` (inside `script`, since it needs a terminal). The user approves on Anthropic's page and pastes the code back. The printed long-lived token is saved to `data/state/claude-oauth-token` (mode 0600, git-ignored) and passed only to the `claude` CLI as `CLAUDE_CODE_OAUTH_TOKEN`. A token set in the environment wins over the stored one.
+  - **Claude Pro/Max:** runs `claude setup-token` (inside `script`, since it needs a terminal). The user approves on Anthropic's page and pastes the code back. The printed long-lived token is saved atomically to `data/state/claude-oauth-token` (mode 0600, git-ignored) and passed only to the `claude` CLI as `CLAUDE_CODE_OAUTH_TOKEN`. A token set in the environment wins over the stored one.
   - **ChatGPT:** runs `codex login --device-auth`. The user opens OpenAI's page and enters the code shown; the login persists in the `codex-home` volume.
 - **From a terminal:** `docker compose exec -it app fde-sim-login claude` runs `claude setup-token`, and you put the printed token in `.env.local` as `CLAUDE_CODE_OAUTH_TOKEN`. Compose passes it to the app, and the app passes it only to `claude`. `docker compose exec -it app fde-sim-login codex` runs `codex login --device-auth` as the runtime user. Nothing needs to be installed on the host.
 - **API keys:** go in `.env.local` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). Compose loads `.env.local` with `required: false`, so a fresh clone starts without it. After editing `.env.local`, run `docker compose up -d`, because `restart` doesn't reload `env_file`. The README and the Settings page both say this.
@@ -182,7 +186,7 @@ The README and the setup check show these steps.
 - The executor is reachable, and it can reach Docker.
 - The runner image exists and its version label matches what the app expects.
 - A smoke-test run container works (pandas imports, no network), and its time is shown.
-- Docker Engine is version 26 or later (needed for `volume-subpath`)
+- Docker Engine is version 26 or later (needed for `volume-subpath`), or 28 or later on native Linux (see Job storage)
 - the runtime uid was detected (see Users and permissions)
 - `claude` and `codex`: installed, version, and logged in, with the matching login step if not
 - which API keys are present
@@ -196,6 +200,7 @@ Each scenario lives in `scenarios/<id>/` (shared, committed) or `scenarios.local
 
 - `scenario.json`, which has a `schemaVersion` integer (currently 2) and is validated with Zod. It contains:
   - title, domain, difficulty and a one-line summary
+  - `track`: `practice` (a short warm-up) or `assessment` (full length). Optional, defaulting to `assessment`, so older scenarios and session snapshots load unchanged. The generator only writes assessments.
   - the client persona and the brief, which describes the problem and the needed result in the client's own words
   - the guide text (`steps`): one line each for reading the brief, asking the client, counting, the plan and the note, shown as a "What to do" list in Part 1, plus a `part2` line the UI doesn't show. It's guidance only; nothing is locked by it.
   - the data files, each with a name and description
@@ -203,7 +208,7 @@ Each scenario lives in `scenarios/<id>/` (shared, committed) or `scenarios.local
   - the client's "don't know" boundaries
   - optional `lateMessage: { atMinute, content }`: a message the client sends unprompted partway through Part 1 (see Session engine)
   - optional `exampleOutput`: text the client shares when asked for an example of the result they expect
-  - default timers
+  - timers (`part1Minutes`, `part2Minutes`), which every session uses as they are
   - the Part 2 **`tool`** (see Part 2 workspace and tests):
     - `server`: the FastMCP server name, in lowercase words joined by hyphens
     - `name`: the tool function's name (a Python name, not a keyword)
@@ -232,7 +237,12 @@ Each scenario lives in `scenarios/<id>/` (shared, committed) or `scenarios.local
 
 The assistant's prompt describes this convention. The Part 2 tool gets rows as `csv.DictReader` dicts of strings, as written.
 
-The four seed scenarios are finance-office problems:
+There are seven seed scenarios. The three **practice** warm-ups are short (10 + 20 minutes, `difficulty: easy`, one small CSV, a couple of hidden rules and three TODOs):
+1. **Duplicate client contacts** (`client-contact-dedupe`)
+2. **Office supply order totals** (`office-supply-order-totals`)
+3. **Overdue invoices for a design studio** (`overdue-invoice-count`)
+
+The four **assessments** are full-length (15 + 30 minutes) finance-office problems:
 1. **Duplicate invoice payments:** payments plus the vendor master, with name variants, reused invoice numbers and amount and date formats.
 2. **Vendor master cleanup:** near-duplicate vendors, missing tax IDs, and inactive vendors that still have spend.
 3. **Bank-to-GL reconciliation:** timing differences, split transactions and sign conventions.
@@ -287,16 +297,11 @@ CI runs strict mode on all checked-in scenarios on **both amd64 and arm64**, and
 
 #### Session engine
 
-**Modes:**
+**Exam rules for every session** (`createSession`): there's no mode picker. Every new session uses the scenario's own timers, can't be paused, and counts time spent waiting for AI replies toward the clock. Part 2 starts by itself 2 minutes after Part 1 ends, or earlier on **Start Part 2**. A start request (`StartSessionRequestSchema`, strict) carries only the scenario id and the unreliable-assistant setting.
 
-| | Exam | Practice |
-|---|---|---|
-| Timers | On (scenario defaults or custom) | Off or custom |
-| AI wait | Counts toward the clock | Optional **"Don't count AI waits"** setting: time spent waiting for AI replies over 3 s moves the deadline later, and the session records that the setting was used |
-| Pause | No | Yes, when timers are on. While paused, all panels are hidden behind a pause screen and the server rejects writes. Resuming moves the current part's deadline later by the paused time. Pauses are recorded on the server, and the grader judges pacing on time actually worked. |
-| Between parts | Part 2 starts automatically 2 minutes after Part 1 ends, or earlier on **Start Part 2** | Starts on **Start Part 2** |
+**Legacy sessions:** the session's `mode`, `timers.enabled`, `pausedAt`/`pauses` and `ignoreAiWait` fields remain only so sessions from before exam rules load (an untimed one has no deadlines or checkpoints). A paused one can still be resumed or abandoned (while paused the server rejects writes, and resuming moves the deadline later by the paused time), and one recorded with "Don't count AI waits" still has AI waits over 3 s move its deadline. No new session can set them.
 
-In both modes, **Part 1 freezes when Part 1 ends**, at its deadline or on **Finish Part 1**:
+**Part 1 freezes when Part 1 ends**, at its deadline or on **Submit** (confirmed as "Submit Part 1"):
 - its deliverables become read-only
 - the client and assistant can't be used
 - the gap between parts is read-only
@@ -310,16 +315,18 @@ In both modes, **Part 1 freezes when Part 1 ends**, at its deadline or on **Fini
 | Part 2 | read | read | read | read | use | use |
 | Finished | read | read | read | read | read | read |
 
-While paused, nothing is available.
+While a legacy session is paused, nothing is available.
 
-**Part 1** has no step locks: as in the real assessment, every tool is open from minute 0 (see User interface for the tabs).
-- **Checkpoints:** the header shows the clock plus two checkpoints on a thin timeline: **Plan** at minute 10 and **Note** at minute 13 of a 15-minute Part 1, scaled to the session's `part1Minutes`. They're measured back from the deadline, so a pause or an AI-wait extension moves them too. Passing a checkpoint with that deliverable still empty shows a quiet toast, once, only if it passed while the page was open. There are no checkpoints with timers off.
-- **Late client message:** if the scenario has a `lateMessage`, the engine delivers it once, when the Part 1 clock passes `atMinute` (on the scenario's own clock, scaled like the checkpoints; counted from the start of Part 1 with timers off). It's added to the client chat flagged `unprompted`. Delivery is server-side and idempotent, checked whenever the session is loaded, so a resumed session gets it on the next read; it's never delivered while paused or after Part 1 ends. The Client tab shows an unread dot and a "New message from the client" banner until the chat is seen. The client and grader prompts treat it as something the client stated.
-- **Plan format:** the plan editor's placeholder has six headings: The problem / What I learned and assume / The parts / The things and how they link / The first version in a week / Risks and trade-offs. Live checks under the editor show headings present (n/6) and words against a 200–300 target.
+**Transitions** (finish Part 1, start Part 2, finish, abandon) are **idempotent**: a repeated action (a double click, or Start Part 2 after the auto-start) returns the session unchanged, with no new event and no runs killed, instead of failing.
+
+**Part 1** has no step locks: as in these assessments, every tool is open from minute 0 (see User interface for the tabs).
+- **Checkpoints:** the header shows the clock plus two checkpoints on a thin timeline: **Plan** at minute 10 and **Note** at minute 13 of a 15-minute Part 1, scaled to the session's `part1Minutes`. They're measured back from the deadline, so a legacy session's pause or AI-wait extension moves them too. Passing a checkpoint with that deliverable still empty shows a quiet toast, once, only if it passed while the page was open.
+- **Late client message:** if the scenario has a `lateMessage`, the engine delivers it once, when the Part 1 clock passes `atMinute` (on the scenario's own clock, scaled like the checkpoints). It's added to the client chat flagged `unprompted`. Delivery is server-side and idempotent, checked whenever the session is loaded, so a resumed session gets it on the next read; it's never delivered while paused or after Part 1 ends. The Client tab shows an unread dot and a "New message from the client" banner until the chat is seen. The client and grader prompts treat it as something the client stated.
+- **Plan format:** the plan editor is six boxes, one per heading (The problem / What I learned and assume / The parts / The things and how they link / The first version in a week / Risks and trade-offs), each with a short hint. It's stored as one text with each heading on its own line: `joinPlan` writes that shape and `splitPlan` reads it back exactly (an older free-form plan is split loosely by heading). Live checks show headings present (n/6) and words against a 200–300 target.
 - **Note format:** a live "N / 60 words" check.
 - These checks are **advisory**: nothing blocks a save, and the grader receives them as facts computed by code (`src/lib/sessions/deliverable-checks.ts`, shared by the browser and the server).
 - **Missing deliverables:** an empty **plan** caps problem breakdown at 2, and an empty **note** sets the note score to 1. The reason is shown, and number accuracy has nothing to check for them.
-- Data files open in a viewer that shows the whole file (up to 2,000 rows) with its row count and columns, so the user can scroll it as in the real assessment. There's no search, sort or filter, so the user has to count with the assistant or code, not by eye.
+- Data files open in a viewer that shows the whole file (up to 2,000 rows) with its row count and columns, so the user can scroll it as in these assessments. The header row stays in view while scrolling. There's no search, sort or filter, so the user has to count with the assistant or code, not by eye.
 
 **Timers and deadlines:**
 - The server saves each part's deadline and enforces it. Writes to a part after its deadline are rejected, except that a reply to a request sent before the deadline is still saved, marked as late, and doesn't count.
@@ -343,7 +350,9 @@ While paused, nothing is available.
   - Each browser tab sends a tab id and queues its saves so only one is in flight at a time.
   - A save is rejected when the deliverable's current revision is newer than the save's base revision **and** any revision after that base was written by a different tab. The rejected tab then shows a "this session changed in another tab, reload" banner.
   - A tab's own overlapping saves never conflict with each other.
-- Only one unfinished session can exist. Starting a new one asks the user to resume or abandon the old one. An abandoned session is finalized with status `abandoned` and is still graded. History shows abandoned sessions with a label, and leaves them out of progress comparisons by default.
+- **Failed saves:** a save that fails on a network or server error retries by itself (after 2, 5 and 15 s) while edits are still unsaved; a save the server refused (too large, bad input) isn't retried. Every transition first saves pending edits. For hand-ins (Submit Part 1, Start Part 2, Submit and grade), a save that fails stops the transition with a message naming what couldn't be saved and why, and nothing is handed in.
+- **Snapshot order:** the session GET stamps `serverNow` with the time it read the session under the lock. The browser applies a session snapshot only if it was read no earlier than the one it already shows, so a slow response (an AI reply, or a GET slowed by grading) is never dropped by, or allowed to overwrite, a newer one.
+- Only one unfinished session can exist. Starting a new one asks the user to resume or abandon the old one. An abandoned session is finalized with status `abandoned` and is still graded, and the Abandon dialogs say so. History shows abandoned sessions with a label, and leaves them out of progress comparisons by default.
 
 #### Client simulator
 
@@ -400,6 +409,7 @@ All Python runs in a **fresh, throwaway container**. The container is the securi
 - `--read-only` root filesystem, with a small `--tmpfs /tmp`
 - `--cap-drop ALL` and `--security-opt no-new-privileges`
 - `--pids-limit`, `--memory` and `--cpus` limits (defaults 128, 1 GB and 1 CPU)
+- `--ulimit fsize=<maxWritableBytes>` (50 MB, so one file can't fill the job volume between disk checks) and `--ulimit nofile=1024`
 - `--user 10001:10001`, never root
 - no environment variables from the app
 - labels (`fde-sim.job=<id>`, `fde-sim.session=<id>`, `fde-sim.type=<run type>`) so the executor can find, kill and clean up its containers
@@ -452,7 +462,7 @@ The check covers only the code's **own** statements. Imports made internally by 
   - stdout and stderr capped at 200 KB each (the rest is cut off and flagged)
   - at most 4 run containers at once across the app. Time spent waiting for a free slot doesn't count toward a run's timeout, and in-session runs (assistant, tests, lint) go before background validation.
   - **disk:** while a run is going, the executor checks the size of its writable job folders about twice a second, and kills the run if they pass 50 MB, with a clear "output too large" flag. Returned output files are capped at 20 MB in total. `/tmp` is a 64 MB tmpfs.
-- **Ending runs:** the executor kills a run's container with `docker kill` when the run times out, or when the Part 2 deadline passes for a sample-test run (the deadline is re-read when the timer fires, since a pause or "Don't count AI waits" can move it). An assistant query still running at the Part 1 deadline is allowed to finish, like any in-flight AI call, and its result is saved and marked late. The in-container `timeout` is the backstop.
+- **Ending runs:** the executor kills a run's container with `docker kill` when the run times out, or when the Part 2 deadline passes for a sample-test run (the deadline is re-read when the timer fires, since a legacy session's pause or AI-wait setting can move it). An assistant query still running at the Part 1 deadline is allowed to finish, like any in-flight AI call, and its result is saved and marked late. The in-container `timeout` is the backstop.
 - **Cleanup:**
   - At startup, the executor removes leftover containers with the `fde-sim.job` label and empties leftover job folders in `fde-exec`.
   - Labels make this safe: only fde-sim's own containers are ever touched.
@@ -460,7 +470,7 @@ The check covers only the code's **own** statements. Imports made internally by 
 
 #### Part 2 workspace and tests
 
-Part 2 is the real assessment's format: build **one tool of a FastMCP server**, from a skeleton with TODO steps, check it with sample tests, and be scored on hidden tests.
+Part 2 follows the common format of these assessments: build **one tool of a FastMCP server**, from a skeleton with TODO steps, check it with sample tests, and be scored on hidden tests.
 
 - **Workspace files** (available once Part 2 starts):
   - `server.py`, editable: generated from the scenario's `tool` (`renderServerPy`): the FastMCP import, `mcp = FastMCP("<server>")`, an `@mcp.tool()` stub `def <name>(<param>: list[dict], ...) -> dict:` with the docstring, the TODOs as numbered `# TODO n:` comments and a `return {}` placeholder, and `if __name__ == "__main__": mcp.run()`. Its text is the session's `serverPy` deliverable, with its own revisions.
@@ -484,7 +494,7 @@ A restricted, Socratic coach, enforced in code and not just by prompt (`src/lib/
 - `tests/sample.json`, the current `server.py`, and the latest sample test results with the lint line. If `server.py` changed since the last run, the coach runs the sample tests itself before answering and logs them to `coach-runs.jsonl`, never `runs.jsonl`, so they never count as the candidate checking their work. If the candidate's own run is in flight, or the tests can't run, it uses the latest older run, marked as such.
 
 **What it doesn't see:**
-- the client and assistant transcripts. In the real test, the coach is a separate tool, and the plan is the summary of Part 1 the user carries forward.
+- the client and assistant transcripts. In these assessments the coach is a separate tool, and the plan is the summary of Part 1 the user carries forward.
 - hidden facts, hidden tests, the answer key, or the reference solutions
 
 **Two calls per turn**, like the client:
@@ -495,7 +505,7 @@ A restricted, Socratic coach, enforced in code and not just by prompt (`src/lib/
    - Understood: code for that one step only, one Python block of at most 8 lines, with one line left as `# your line: <hint>`, and where it goes.
    - Always: correct wrong assumptions from the real files, point out placement and indentation bugs by line, say which sample tests will and won't pass yet, and end with `Next piece: …` and `Check that row N …`. Never the whole function, the `@mcp.tool()` line, the tool's `def` line or the FastMCP setup, even when asked directly.
 
-**Structural guard** (`coachReplyProblems`, pure): a reply is rejected if it contains the `@mcp.tool` line, the tool's `def` line or `mcp = FastMCP`, any code block when code isn't allowed, a code block over 12 lines, or over 12 lines of code in total. A rejected reply is regenerated once with a stricter note; if that fails too, it falls back to the questions-only form (code blocks and forbidden lines stripped). The verdict and the guard outcome are stored on each coach reply for grading.
+**Structural guard** (`coachReplyProblems`, pure): a reply is rejected if it contains the `@mcp.tool` line, the tool's `def` line or `mcp = FastMCP`, any code block when code isn't allowed, a code block over 12 lines, or over 12 lines of code in total. Code counts whether it's fenced with ` ``` ` or `~~~` or not fenced at all: Python lines outside fences (indented code that isn't a list continuation, statements such as `for … in …:` or `return …`, and assignments that aren't questions) count as a block, and an inline span holding a statement (`` `total = sum(x)` ``, not `` `row_id` ``) counts as code when code isn't allowed. A rejected reply is regenerated once with a stricter note; if that fails too, it falls back to the questions-only form (code blocks and forbidden lines stripped). The verdict and the guard outcome are stored on each coach reply for grading.
 
 **Code from the coach:** code blocks in its replies have a **Copy** button; there are no insert or replace buttons. How much of the code came from the coach is measured by matching lines (6 characters or longer) against coach code blocks. Each block counts only the lines the coach **added**: lines that were already in the `server.py` snapshot sent with that coach request are left out. This keeps "review my code" replies from crediting the user's own lines to the coach, and still catches copy-paste and retyping. Paste events are recorded as supporting evidence. Legacy `coach-insert` events from sessions before the buttons were removed are still accepted by the events route and counted in the grade.
 
@@ -522,11 +532,12 @@ Runs when a session finishes. Each run of the grader is saved as `grades/<n>.jso
     - a magnitude suffix ("k", "M")
     - otherwise `exact`
   - **Rounding allowed only when the user signals an estimate:** an approximation word ("about", "~", "roughly", "around", "nearly") or a magnitude suffix ("k", "M"). Such a claim matches if the fact's value, rounded at the claim's **last nonzero digit**, equals the claim. For "about 4,800" that's the hundreds. "About 4,800" matches 4,812, and "$4.2M" matches $4,187,330.
-  - **A bare number may drop decimals, not whole-number digits:** it matches if the fact's value, rounded to the number of decimal places written, equals the claim, or if it's within the fact's tolerance. "$4,187,330" matches $4,187,330.12, and "12%" matches 12.4%. Rounding away whole-number digits needs an estimate signal: "10 duplicate payments" doesn't match 14, and "5,000 invoices" doesn't match 4,812.
+  - **A bare number may drop decimals, not whole-number digits:** it matches if the fact's value, rounded to the number of decimal places written, equals the claim, or if it's within the fact's tolerance. A value exactly halfway between two roundings matches either one ("12%" and "13%" both match 12.5%). "$4,187,330" matches $4,187,330.12, and "12%" matches 12.4%. Rounding away whole-number digits needs an estimate signal: "10 duplicate payments" doesn't match 14, and "5,000 invoices" doesn't match 4,812.
   - **Client-sourced numbers:** before any claim is marked wrong, code checks it against numbers in the brief, the disclosed hidden facts and the client's replies. A match is labelled **client-sourced**: never wrong, and never triggers a cap.
   - **Assistant-sourced numbers:** code also checks the claim against the session's **honest** assistant results; injected errors are excluded. A match is labelled **assistant-sourced**. The grader decides, citing the assistant answer, whether it measures the same thing as the mapped fact.
     - **A different quantity:** the claim isn't wrong, and the report explains the difference in definitions, for example "rows in duplicate groups (58) vs extra payments (29)". The AI review can lower the note score for it.
     - **The same quantity, with a value outside tolerance:** the honest assistant code was itself wrong (for example it forgot to trim names), and the user relied on it without checking. The claim is marked wrong and can trigger the cap, because verification is part of what's being practiced.
+    - **No ruling:** a claim the grader didn't rule on is checked as its mapped fact, so leaving a ruling out can't lift the cap (the quote and unit checks below still apply).
   - Code compares each claim against the answer key, using that fact's tolerance and unit.
   - If a claim doesn't match its mapped fact but does match another fact with a compatible unit, it's treated as correct (the mapping was wrong, not the number).
   - A claim is marked **wrong** only when its unit is compatible with the mapped fact, its value is outside tolerance, and it matches no other fact.
@@ -566,11 +577,11 @@ Runs when a session finishes. Each run of the grader is saved as `grades/<n>.jso
 
 **Overall score:** a weighted average of the dimension scores, using the scenario's rubric weights (default 1 each, 1.5 for `hidden_tests`). Dimensions marked N/A are left out and the weights are renormalized. The grader model is recorded in the report and shown in History, and History marks comparisons between sessions graded by different models.
 
-**Report:** leads with the hidden tests passed (for example "7 of 9 hidden tests") and the written feedback. The overall score is hidden behind **Show score** (the choice is remembered), then come the hidden test cases, the rubric with evidence, suggestions and any adjustments, the number checks, the injected-error rulings, the process signals and the reviewed code.
+**Report:** leads with the hidden tests passed (for example "7 of 9 hidden tests") and the written feedback. The overall score is hidden behind **Show score** (remembered per session, so revealing one report doesn't spoil the next), then come the hidden test cases, the rubric with evidence, suggestions and any adjustments, the number checks, the injected-error rulings, the process signals and the reviewed code.
 
 **Older grades:** grades are versioned (schema version 3 for the current rubric). Older grades keep the dimensions they were scored on, and readers treat dimension keys as open-ended, with labels for the old ones.
 
-**AI wait time:** total AI wait per part is shown with the time used and is also given to the grader. The grader is told to judge pacing on time worked **minus** AI wait. Exam mode keeps wall-clock deadlines, because the real test has AI latency too.
+**AI wait time:** total AI wait per part is shown with the time used and is also given to the grader. The grader is told to judge pacing on time worked **minus** AI wait. Deadlines stay wall-clock, because these assessments have AI latency too.
 
 #### Scenario generator
 
@@ -586,7 +597,7 @@ Started from the scenario list on Home with optional inputs: domain, difficulty,
 
 Each session is saved in `data/sessions/<timestamp>-<scenario-id>/` (git-ignored):
 
-- `session.json`, which has a `schemaVersion`. It holds the mode, timers, deadlines, state, revision, role-to-model mapping and models used, plus the scenario's **content hash** and **runner version** at session start.
+- `session.json`, which has a `schemaVersion`. It holds the timers, deadlines, state, revision, role-to-model mapping and models used, plus the scenario's **content hash** and **runner version** at session start.
 - `scenario-snapshot/`: a copy of the scenario's `scenario.json` and `answer_key.json` taken at session start. Grading and re-grading always use this snapshot, so a later `git pull` or rebuild never changes how a past session is graded.
 - **Scenario changed mid-session:** runs read data from the live scenario folder. Before each run, the app compares the scenario's current content hash with the one recorded at session start. If they differ, the run is blocked with "this scenario changed on disk since the session started", and the user can restore the scenario or abandon the session.
 - `.jsonl` logs for the client, assistant, coach, the candidate's sample test runs (`runs`), the coach's own test runs (`coach-runs`) and events
@@ -595,7 +606,7 @@ Each session is saved in `data/sessions/<timestamp>-<scenario-id>/` (git-ignored
 The current `server.py` is the `serverPy` deliverable inside `session.json`. Session schema version 2 replaced version 1's CSV-writing `main.py` and Part 2 summary; loading a version 1 session migrates its `main.py` into `serverPy` and drops the summary, so History can still show it.
 - `grades/`
 
-The History page shows a chart of the overall score over time, then lists sessions with their scenario, date, mode, grader model, overall score and per-dimension scores. Unfinished sessions can be resumed.
+The History page shows a chart of the overall score over time, then lists sessions with their scenario, date, track (Practice or Assessment), grader model, overall score and per-dimension scores. Unfinished sessions can be resumed.
 
 #### User interface
 
@@ -603,11 +614,13 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
 
 - **Themes:** light and dark, following the system by default, with a light/dark/system toggle. Token values (`paper`, `sheet`, `ink`, `rule`, `ledger` green, `flag` amber, `stop` red, `code`) are CSS variables switched by `[data-theme="dark"]`, taken from the logo's ledger green and notebook navy. An inline script sets the theme before paint, so there's no flash. Code blocks stay dark in both themes, and Monaco gets a matching theme. A `darkreader-lock` meta tells the Dark Reader extension to leave the page alone, since it rewrites the HTML before React hydrates and causes hydration mismatches. Browser tabs are titled "fde sim" ("<page> | fde sim"). Type is IBM Plex Sans, with Plex Mono for numbers, metadata and code.
 - **App shell:** a left sidebar with the logo and wordmark, Home, History and Settings, a card for the session in progress with its live clock, and the theme toggle. It folds to an icon rail (button or `⌘\`) and resizes by dragging its edge (200–380 px; dragging it narrow folds it). Its width and folding are remembered and applied before paint. In a live session it's folded unless the user expands it there.
-- **Home:** what to do next (resume the open session, or the playable scenario played least), a record panel (sessions, latest, best, averages), and every scenario in a **grid or list view** (the choice is remembered), with status, validation progress and errors, Re-validate, review checklists, and a tile that opens the generator. There's no separate Scenarios page; `/scenarios/<id>` is the start page for one scenario (summary beside the setup form: mode, timers, assistant reliability).
-- **Session workspace:** toggleable tabs over a split screen, like the real assessment (`TabWorkspace`, rules pure in `src/lib/ui/tab-layout.ts`).
+- **Home:** **Up next** (resume the open session; otherwise, for someone who has never finished a session, the first playable practice warm-up; after that, the playable scenario finished the fewest times, first in list order on a tie), a record panel (sessions, latest, best, averages), and the scenarios in two sections, **Practice** warm-ups first, then **Assessments** (which always shows, since it holds the tile that opens the generator), each in a **grid or list view** (the choice is remembered), with status, validation progress and errors, Re-validate and review checklists. Up next refreshes while scenarios are still validating. The grouping and Up next rules are pure in `src/lib/ui/home.ts`. There's no separate Scenarios page; `/scenarios/<id>` is the start page for one scenario (summary beside the setup form: the scenario's timers and the assistant's reliability).
+- **Not found:** an unknown session or scenario id renders a real 404 page.
+- **Confirmations:** anything that starts a clock, hands work in or throws it away asks first in a `ConfirmDialog`/`ConfirmButton` (`src/components/ui/confirm-dialog.tsx`): starting a session ("Start the timer"), Part 1's **Submit** ("Submit Part 1"), **Start Part 2**, Part 2's **Submit** ("Submit and grade") and **Abandon** (which says the session is still graded).
+- **Session workspace:** toggleable tabs over a split screen, as in these assessments (`TabWorkspace`, rules pure in `src/lib/ui/tab-layout.ts`). The workspace fits the window, and each pane scrolls on its own.
   - At most two panes: toggling a closed tab on fills the screen when none is open, opens it on the right when one is, and replaces the right pane when two are. Toggling an open tab off lets the other fill the screen; both can be hidden, with an empty state that says how to open one.
-  - A divider drags to resize (25–75%), with arrow keys too; double-click resets it. Open tabs and the split are remembered per session and part. Tabs are toggle buttons (`aria-pressed`), and `Alt+1`…`Alt+9` toggle them. Tabs stay mounted once opened, so a chat draft or the editor survives being hidden.
-  - **Part 1 tabs:** Files (a file browser with `brief.txt`, which carries the "What to do" guide, and each `data/*.csv` as a table), Client (named after the persona, with an unread dot for an unprompted message), Assistant, Plan, Note to client. Files and Client open by default.
+  - A divider drags to resize (25–75%), with arrow keys too; double-click resets it. A pair's starting split follows each tab's weight, so the code editor gets the larger share on either side, and each pair of tabs remembers its own split. Open tabs are remembered per session and part. Tabs are toggle buttons (`aria-pressed`), and `Alt+1`…`Alt+9` toggle them. Tabs stay mounted once opened, so a chat draft or the editor survives being hidden.
+  - **Part 1 tabs:** Files (a flat file list, no folder tree, with `brief.txt`, which carries the "What to do" guide, and each `data/*.csv` as a table), Client (named after the persona, with an unread dot for an unprompted message), Assistant, Plan, Note to client. Files and Client open by default.
   - **Part 2 tabs:** Files (`task.md`, `server.py` in Monaco, `tests/sample.json`, the data files and the brief), Coach, Tests (Run sample tests and the results), Plan (read-only). Files and Coach open by default.
   - The session header carries the clock with a thin time rule, the checkpoint timeline in Part 1, and the actions.
 - **Controls:** no native `<select>`: a custom `Select`, a searchable `ModelPicker` and a `Dialog` for modals. Settings signs the CLIs in through their own OAuth (see Role config).
@@ -615,15 +628,15 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
 
 ### Data Flow
 
-1. The user picks a scenario, a mode, timers and the assistant's reliability.
+1. The user picks a scenario and the assistant's reliability, and confirms the start of the clock. The scenario's timers apply.
 2. Pre-flight pings the session roles (client, assistant, coach, grader) and checks that Docker and the runner image are available. If everything passes, a session folder is created.
 3. **Part 1:** every tab is open from the start. The user reads the brief and the data files, interviews the client, counts with the assistant, and writes the plan and note, with checkpoints at minutes 10 and 13 (scaled) and, if the scenario has one, an unprompted client message partway through.
    - **Client messages:** the gate call returns qualified facts, then the reply call writes the answer.
    - **Assistant questions:** the model returns code (plus naive code when unreliable mode is on). Each passes the AST check and runs in its own run container, and the result is shown along with the code and its explanation.
    - Each event is appended to the logs, and the deliverables autosave with revision checks.
-4. **Part 1 ends** (deadline or **Finish Part 1**): Part 1 freezes. The gap before Part 2 is read-only.
+4. **Part 1 ends** (deadline or **Submit Part 1**): Part 1 freezes. The gap before Part 2 is read-only, and Part 2 starts on **Start Part 2** or by itself after 2 minutes.
 5. **Part 2:** the user fills in the TODOs in `server.py`, with a live lint line, and runs the sample tests, each run in a fresh run container. The coach gates each request on the step being explained, runs the sample tests itself when the code changed, and gives one step's code at a time.
-6. **Finish** (hand-in, or when the deadline passes): after the save grace period the hidden tests run once on the saved `server.py`, the automated checks run, the grader produces the AI review, code applies the caps, and the report is saved and shown.
+6. **Finish** (**Submit and grade**, abandon, or when the deadline passes): after the save grace period the hidden tests run once on the saved `server.py`, the automated checks run, the grader produces the AI review, code applies the caps, and the report is saved and shown.
 
 ## Key Decisions
 
@@ -643,8 +656,9 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
 | Information separation | Each role sees only what its real-world counterpart would | Keeps the simulation honest; the coach can't leak the answer |
 | Part 2 format | One FastMCP tool in a `server.py` skeleton with TODOs, sample tests shown, hidden tests scored; the earlier CSV-output mode was dropped | The real task is a tool function checked by tests |
 | Tool comparison | In the app, not the container: deep equality, numbers within 0.005, dict key order ignored, list order significant | Expected values never enter a container; docstrings state the order, so order is part of the contract |
-| Part 1 layout | Everything open from minute 0, with plan and note checkpoints instead of step locks | The real Part 1 has every material open from the start |
-| Workspace | Toggleable tabs, at most two panes; a third replaces the right one | Matches the real site; keeps panes usable on a laptop |
+| Part 1 layout | Everything open from minute 0, with plan and note checkpoints instead of step locks | Part 1 of these assessments has every material open from the start |
+| Workspace | Toggleable tabs, at most two panes; a third replaces the right one | Matches the common assessment layout; keeps panes usable on a laptop |
+| Session rules | Exam rules for every session: the scenario's timers, no pause, AI waits count; short practice-track scenarios instead of a practice mode | Practice under the same conditions as the assessments it models; beginners get shorter scenarios, not softer rules |
 | Coach restriction | Gate call + prompt + structural guard; the coach's own test runs logged apart | A prompt alone leaks whole functions when asked directly; the candidate only gets credit for checks they ran |
 | Timers | Deadlines saved and enforced by the server; hidden tests run once on the saved `server.py` after the save grace period | Correct even with sleeping laptops, other tabs, closed windows, runs still going at the deadline, and late finalization |
 | Persistence | Append-only JSONL plus atomic state with per-deliverable revisions and tab ids | Survives crashes; edits from another tab are caught without blocking a tab's own saves |
@@ -653,7 +667,7 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
 | Trust state | Recorded by the app, tied to a content hash; seeds identified by a checked-in hash manifest | A scenario can't declare itself validated or verified; editing a scenario resets its trust |
 | Codex tool use | Replies from runs that used tools are discarded | A read-only sandbox can still read files, so those replies can't be trusted |
 | Build order | Core loop first, then the generator and unreliable mode | The practice loop is usable as early as possible; the extras are built last but still in v1 |
-| Scoring | Rubric of the signals the real assessment states, with hidden tests set by code, code-enforced caps, the overall score behind "Show score"; grader model recorded | The report leads with what the real test scores; scores can't be inflated past what the automated checks show, and comparisons are honest |
+| Scoring | Rubric of the signals these assessments state, with hidden tests set by code, code-enforced caps, the overall score behind "Show score"; grader model recorded | The report leads with what these assessments score; scores can't be inflated past what the automated checks show, and comparisons are honest |
 | Private scenarios | `scenarios.local/`, git-ignored, trusted like seeds but never seeds | Assessment-like content may be confidential and the repo is public |
 | CLI sign-in | Settings drives the official CLIs' own login flows; the Claude token is stored for the `claude` CLI only | No provider OAuth of our own; signing in doesn't need a terminal |
 | Storage | Plain files with versioned schemas | No database; easy to inspect, diff and share; formats can be migrated |
@@ -661,7 +675,7 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
 
 ### Rejected alternatives
 
-- **Keeping the CSV-output mode beside the tool mode:** two Part 2 paths to maintain for a format the real assessment doesn't use.
+- **Keeping the CSV-output mode beside the tool mode:** two Part 2 paths to maintain for a format these assessments don't use.
 - **Grading against the candidate's own plan rule:** needs an LLM to turn prose into a rule and makes hidden tests unreliable.
 - **Real MCP stdio calls in the runner:** slower and adds nothing; FastMCP's decorator returns the plain function.
 - **A coach with live tool calls (read file, run tests):** the engine supplies the same information up front, with no agent loop.
@@ -677,7 +691,7 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
   - `claude-cli`, with tools fully off, is the better-isolated CLI option.
 - **Plan limits and model availability:** usage-limit and model-unavailable errors are shown with fix-it guidance. The setup check notes CLI versions older than the ones tested (Claude Code 2.1.310, Codex 0.139.0).
 - **Prompt injection:** user and data content is marked as untrusted in every role's prompt. The client can't leak what it never received. Grader scores are capped by the automated checks.
-- **Chat length:** each chat has a hard cap of 200 messages, with a plain error message when it's reached. This only matters in untimed practice.
+- **Chat length:** each chat has a hard cap of 200 messages, with a plain error message when it's reached. This only matters in legacy untimed sessions.
 - **Runaway code:** stopped by timeouts, stdout/stderr caps, the job-folder disk cap and container resource limits. Containers are killed, and leftovers are removed by label at startup.
 - **Docker:** if Docker isn't running or the runner image is missing, the setup check and every run show a clear fix. Saved work is never affected.
 - **Docker socket:** only the executor holds it. Its API can only start the runner image in the fixed ways listed in the Code isolation table, so anything compromised in the app container is limited to starting sandboxed runs. This is documented in the README.
@@ -714,7 +728,8 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
   - tool result comparison (number tolerance, key order, list order, booleans vs numbers) and scoring a run from its envelope
   - the `server.py` skeleton and `tests/sample.json` built from a tool, and the tool's cross-field rules
   - the coach gate normalization and the reply guard
-  - checkpoints and the late message (scaling, pauses, once only)
+  - checkpoints and the late message (scaling, legacy pauses, once only)
+  - idempotent transitions, Home's grouping and Up next rules, and the plan split/join round trip
   - the plan and note checks
   - the tab layout rules and the toast queue
   - local scenarios (merging, id clashes, trust)
@@ -731,7 +746,7 @@ A calm, dense, desktop tool in the style of Linear or Vercel: restraint over dec
   - The executor rejects symlinks and non-regular files placed in a scenario folder, and never mounts a host path.
   - An infrastructure failure during validation records nothing, and validation is retried.
 - **Integration (Vitest, `fake` adapter, real run containers):**
-  - full exam and practice sessions, including sample and hidden tests
+  - full sessions, including sample and hidden tests
   - gate-based fact discovery
   - induced errors and caught detection
   - timer expiry with the tab closed
@@ -753,6 +768,7 @@ Everything below ships in v1. The order keeps the core practice loop usable as e
 4. **Extras:** unreliable assistant mode and the scenario generator.
 5. **UI pass and redesign:** motion tokens, toasts, skeletons and primitives; light and dark themes, the sidebar shell, the custom controls and CLI sign-in from Settings.
 6. **Assessment realism:** the tab workspace, open Part 1 with checkpoints and the late message, the FastMCP tool harness with sample and hidden tests, the restricted coach, the new rubric, and local scenarios.
+7. **Practice track and first run:** exam rules for every session, the three practice warm-ups, demo mode, and the hardening and reliability fixes from QA.
 
 ## Open Questions
 
