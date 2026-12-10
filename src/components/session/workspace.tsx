@@ -256,7 +256,11 @@ export function SessionWorkspace({ id }: { id: string }) {
 
   const over = session.state === "finished" || session.state === "abandoned";
 
-  const act = async (action: string) => {
+  /**
+   * Runs a transition. A failure is toasted, unless it came from a ConfirmDialog (`confirmed`):
+   * then it's re-thrown so the dialog stays open and shows the error inline.
+   */
+  const act = async (action: string, { confirmed = false }: { confirmed?: boolean } = {}) => {
     try {
       // Handing work in needs the latest edits on the server; abandoning doesn't.
       await mutate(
@@ -268,8 +272,9 @@ export function SessionWorkspace({ id }: { id: string }) {
         }
       );
     } catch (err) {
-      toast.error("That didn't go through", { description: (err as Error).message });
       await refresh();
+      if (confirmed) throw err;
+      toast.error("That didn't go through", { description: (err as Error).message });
     }
   };
 
@@ -299,7 +304,7 @@ export function SessionWorkspace({ id }: { id: string }) {
           session={session}
           serverNow={serverNow}
           aiInFlight={inFlight > 0}
-          onTransition={act}
+          onTransition={(action) => act(action, { confirmed: true })}
         />
       )}
       {session.pausedAt ? (
@@ -323,7 +328,11 @@ export function SessionWorkspace({ id }: { id: string }) {
           }
         />
       ) : session.state === "between" ? (
-        <BetweenParts session={session} serverNow={serverNow} onStart={() => act("start-part2")} />
+        <BetweenParts
+          session={session}
+          serverNow={serverNow}
+          onStart={() => act("start-part2", { confirmed: true })}
+        />
       ) : session.state === "part2" ? (
         <Part2View
           session={session}

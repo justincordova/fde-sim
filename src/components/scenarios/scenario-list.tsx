@@ -12,6 +12,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { Status } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import { groupByTrack } from "@/lib/ui/home";
+import { safeStorage } from "@/lib/ui/safe-storage";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 import { GenerateScenario } from "./generate-scenario";
@@ -351,13 +352,13 @@ export function ScenarioList() {
   const [animateLayout, setAnimateLayout] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem(VIEW_KEY) === "list") setView("list");
+    if (safeStorage.get(VIEW_KEY) === "list") setView("list");
   }, []);
 
   const changeView = (next: View) => {
     setAnimateLayout(true);
     setView(next);
-    localStorage.setItem(VIEW_KEY, next);
+    safeStorage.set(VIEW_KEY, next);
   };
 
   const load = useCallback(async () => {

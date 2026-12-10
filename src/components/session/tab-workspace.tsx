@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { safeStorage } from "@/lib/ui/safe-storage";
 import {
   clampSplit,
   defaultSplitFor,
@@ -23,7 +24,7 @@ export interface WorkspaceTab {
 
 function readJson(key: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "null");
+    return JSON.parse(safeStorage.get(key) ?? "null");
   } catch {
     return null;
   }
@@ -76,6 +77,8 @@ export function TabWorkspace({
 }) {
   const ids = tabs.map((t) => t.id);
   const [open, setOpen] = useState<string[]>(defaultOpen);
+  const openRef = useRef(open);
+  openRef.current = open;
   const [mounted, setMounted] = useState<Set<string>>(() => new Set(defaultOpen));
   const [dragging, setDragging] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -107,16 +110,17 @@ export function TabWorkspace({
   const saveSplit = (value: number, persist: boolean) => {
     if (!pairKey) return;
     setSplits((s) => ({ ...s, [pairKey]: value }));
-    if (persist) localStorage.setItem(pairKey, JSON.stringify(value));
+    if (persist) safeStorage.set(pairKey, JSON.stringify(value));
   };
 
   const toggle = useCallback(
     (id: string) => {
-      setOpen((current) => {
-        const next = toggleTab(current, id);
-        localStorage.setItem(storageKey, JSON.stringify(next));
-        return next;
-      });
+      // Computed from a ref rather than inside the updater, so the write isn't a side effect of
+      // rendering.
+      const next = toggleTab(openRef.current, id);
+      openRef.current = next;
+      setOpen(next);
+      safeStorage.set(storageKey, JSON.stringify(next));
       setMounted((m) => (m.has(id) ? m : new Set([...m, id])));
     },
     [storageKey]

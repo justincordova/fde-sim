@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicSession } from "@/lib/sessions/view";
+import { backoffDelay, POLL_MS, SAVE_RETRY_MS } from "@/lib/ui/backoff";
+import { safeStorage } from "@/lib/ui/safe-storage";
 import { ApiClientError, api } from "@/utils/api-client";
 
-const POLL_MS = 10_000;
 /** Only quick round trips measure the clock offset well: half of a 40 s AI call is a 20 s error. */
 const MAX_OFFSET_RTT_MS = 1_000;
 
@@ -40,13 +41,17 @@ export function useSession(id: string) {
     setSession(next);
   }, []);
 
-  const refresh = useCallback(async () => {
+  /** Loads the session now. Resolves false when the server couldn't be reached or failed. */
+  const refresh = useCallback(async (): Promise<boolean> => {
     const sentAt = Date.now();
     try {
       accept(await api<PublicSession>(`/api/sessions/${id}`), sentAt);
       setError(null);
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      const status = err instanceof ApiClientError ? err.status : 0;
+      return !(status === 0 || status >= 500);
     }
   }, [id, accept]);
 
@@ -68,10 +73,22 @@ export function useSession(id: string) {
     [id, accept]
   );
 
+  // Polls every 10 s, backing off to 30 s and 60 s while the server is unreachable.
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
+    let cancelled = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      const reached = await refresh();
+      if (cancelled) return;
+      failures = reached ? 0 : failures + 1;
+      timer = setTimeout(() => void tick(), backoffDelay(POLL_MS, failures));
+    };
+    void tick();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [refresh]);
 
   // Refresh right after the next deadline or auto-start, so the screen changes on time.
@@ -127,7 +144,7 @@ export function latestDeliverableText(
 ): string {
   const storageKey = `fde-sim:${sessionId}:${name}`;
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = safeStorage.get(storageKey);
     if (raw) return (JSON.parse(raw) as { text: string }).text;
   } catch {
     // An unreadable backup is ignored here; the editor discards it when it mounts.
@@ -170,9 +187,6 @@ export async function flushDeliverables(sessionId: string): Promise<string[]> {
     .map((entry) => `${entry.label} (${entry.lastError() ?? "the save failed"})`);
 }
 
-/** Retry delays after a failed save (network or server error), while edits are still unsaved. */
-const RETRY_MS = [2_000, 5_000, 15_000];
-
 /**
  * Local editing state for one deliverable: debounced saves sent one at a time, a localStorage
  * backup of unsaved edits, and an immediate save 5 s before the deadline.
@@ -196,6 +210,7 @@ export function useDeliverable(options: SaverOptions) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chain = useRef<Promise<SendOutcome>>(Promise.resolve("idle"));
   const retries = useRef(0);
+  const lastOutcome = useRef<SendOutcome>("idle");
   const retryRef = useRef<() => void>(() => undefined);
   const mounted = useRef(true);
   const messageRef = useRef<string | null>(null);
@@ -218,34 +233,17 @@ export function useDeliverable(options: SaverOptions) {
     dirty.current = false;
     const sending = textRef.current;
     setState("saving");
+    let result: { revision: number };
     try {
-      const result = await api<{ revision: number }>(
-        `/api/sessions/${sessionId}/deliverables/${name}`,
-        {
-          method: "PUT",
-          body: {
-            text: sending,
-            baseRevision: revisionRef.current,
-            tabId,
-            createdAt: editedAtRef.current || serverNow(),
-          },
-        }
-      );
-      revisionRef.current = result.revision;
-      lastSaved.set(storageKey, { text: sending, revision: result.revision });
-      // Edits typed while this save was in flight keep their backup, now based on this revision,
-      // so a reload doesn't mistake them for edits older than the saved text.
-      if (textRef.current === sending) localStorage.removeItem(storageKey);
-      else
-        localStorage.setItem(
-          storageKey,
-          JSON.stringify({ text: textRef.current, at: Date.now(), base: result.revision })
-        );
-      setState(dirty.current ? "unsaved" : "saved");
-      setMessage(null);
-      messageRef.current = null;
-      retries.current = 0;
-      return "saved";
+      result = await api<{ revision: number }>(`/api/sessions/${sessionId}/deliverables/${name}`, {
+        method: "PUT",
+        body: {
+          text: sending,
+          baseRevision: revisionRef.current,
+          tabId,
+          createdAt: editedAtRef.current || serverNow(),
+        },
+      });
     } catch (err) {
       dirty.current = true;
       const error = err as ApiClientError;
@@ -268,16 +266,34 @@ export function useDeliverable(options: SaverOptions) {
         ? "error"
         : "rejected";
     }
+    revisionRef.current = result.revision;
+    lastSaved.set(storageKey, { text: sending, revision: result.revision });
+    // Edits typed while this save was in flight keep their backup, now based on this revision,
+    // so a reload doesn't mistake them for edits older than the saved text. The backup is best
+    // effort: failing to write it doesn't undo the save.
+    if (textRef.current === sending) safeStorage.remove(storageKey);
+    else
+      safeStorage.set(
+        storageKey,
+        JSON.stringify({ text: textRef.current, at: Date.now(), base: result.revision })
+      );
+    setState(dirty.current ? "unsaved" : "saved");
+    setMessage(null);
+    messageRef.current = null;
+    retries.current = 0;
+    return "saved";
   }, [sessionId, name, tabId, serverNow, storageKey, onConflict]);
 
   /** Saves now. Saves are queued, so only one is ever in flight and each uses the latest revision. */
   const save = useCallback((): Promise<SendOutcome> => {
     if (timer.current) clearTimeout(timer.current);
     chain.current = chain.current.then(send).then((outcome) => {
-      // A network or server error retries by itself, so edits don't wait for the next keystroke.
-      // Only while mounted: a retry from an editor that's gone could overwrite newer text.
-      if (outcome === "error" && mounted.current && retries.current < RETRY_MS.length) {
-        const delay = RETRY_MS[retries.current++];
+      if (outcome !== "idle") lastOutcome.current = outcome;
+      // A network or server error keeps retrying by itself (2, 5, 15, then every 30 s), so edits
+      // don't wait for the next keystroke. Only while mounted: a retry from an editor that's gone
+      // could overwrite newer text.
+      if (outcome === "error" && mounted.current) {
+        const delay = backoffDelay(SAVE_RETRY_MS, retries.current++);
         timer.current = setTimeout(() => retryRef.current(), delay);
       }
       return outcome;
@@ -301,6 +317,26 @@ export function useDeliverable(options: SaverOptions) {
       }
     };
   }, []);
+
+  // Coming back online or to this tab saves pending edits now instead of waiting out the backoff.
+  // Not after a conflict or a rejected save: retrying those can't succeed.
+  useEffect(() => {
+    const saveNow = () => {
+      if (!dirty.current || !mounted.current) return;
+      if (lastOutcome.current === "conflict" || lastOutcome.current === "rejected") return;
+      retries.current = 0;
+      void save();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") saveNow();
+    };
+    window.addEventListener("online", saveNow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", saveNow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [save]);
 
   useEffect(() => {
     const set = flushers.get(sessionId) ?? new Set();
@@ -328,12 +364,13 @@ export function useDeliverable(options: SaverOptions) {
       retries.current = 0;
       setText(next);
       setState("unsaved");
-      localStorage.setItem(
+      // The save is scheduled before the backup is written, so a failing backup never stops it.
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void save(), DEBOUNCE_MS);
+      safeStorage.set(
         storageKey,
         JSON.stringify({ text: next, at: Date.now(), base: revisionRef.current })
       );
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void save(), DEBOUNCE_MS);
     },
     [editable, serverNow, storageKey, save]
   );
@@ -343,15 +380,15 @@ export function useDeliverable(options: SaverOptions) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: restore only on mount
   useEffect(() => {
     if (!editable) return;
-    const raw = localStorage.getItem(storageKey);
+    const raw = safeStorage.get(storageKey);
     if (!raw) return;
     try {
       const backup = JSON.parse(raw) as { text: string; base?: number };
       if (backup.text === textRef.current) {
-        localStorage.removeItem(storageKey);
+        safeStorage.remove(storageKey);
       } else if (backup.base !== undefined && revisionRef.current > backup.base) {
         // Saved again elsewhere since these edits were made: restoring would overwrite that.
-        localStorage.removeItem(storageKey);
+        safeStorage.remove(storageKey);
         setMessage(
           "Older unsaved edits weren't restored, because this was saved again since then."
         );
@@ -360,7 +397,7 @@ export function useDeliverable(options: SaverOptions) {
         setMessage("Restored edits that hadn't been saved yet.");
       }
     } catch {
-      localStorage.removeItem(storageKey);
+      safeStorage.remove(storageKey);
     }
   }, [editable, storageKey]);
 

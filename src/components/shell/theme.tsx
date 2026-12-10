@@ -2,6 +2,7 @@
 
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { safeStorage } from "@/lib/ui/safe-storage";
 import { cn } from "@/utils/cn";
 
 export type ThemeChoice = "light" | "dark" | "system";
@@ -56,7 +57,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const [choice, setChoice] = useState<ThemeChoice>("system");
 
   useEffect(() => {
-    const read = () => setChoice((localStorage.getItem(KEY) as ThemeChoice | null) ?? "system");
+    const read = () => setChoice((safeStorage.get(KEY) as ThemeChoice | null) ?? "system");
     read();
     window.addEventListener(THEME_EVENT, read);
     return () => window.removeEventListener(THEME_EVENT, read);
@@ -72,7 +73,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
 
   const pick = (next: ThemeChoice) => {
     setChoice(next);
-    localStorage.setItem(KEY, next);
+    safeStorage.set(KEY, next);
     apply(next);
     window.dispatchEvent(new Event(THEME_EVENT));
   };

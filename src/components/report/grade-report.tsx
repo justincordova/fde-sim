@@ -11,6 +11,7 @@ import type { ClaimStatus } from "@/lib/grading/numbers";
 import { type DimensionScore, dimensionKeys, dimensionLabel } from "@/lib/grading/score";
 import type { Grade } from "@/lib/grading/types";
 import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
+import { safeStorage } from "@/lib/ui/safe-storage";
 import { api } from "@/utils/api-client";
 import { cn } from "@/utils/cn";
 
@@ -151,8 +152,8 @@ function isFirstView(sessionId: string, version: number | null): boolean {
   const key = `fde-sim:revealed:${sessionId}:${version}`;
   let first = revealDecisions.get(key);
   if (first === undefined) {
-    first = localStorage.getItem(key) === null;
-    localStorage.setItem(key, "1");
+    first = safeStorage.get(key) === null;
+    safeStorage.set(key, "1");
     revealDecisions.set(key, first);
   }
   return first;
@@ -213,12 +214,12 @@ function useShowScore(sessionId: string): [boolean, (show: boolean) => void] {
   const key = `fde-sim:show-score:${sessionId}`;
   const [show, setShow] = useState(false);
   useEffect(() => {
-    setShow(localStorage.getItem(key) === "1");
+    setShow(safeStorage.get(key) === "1");
   }, [key]);
   const update = useCallback(
     (next: boolean) => {
       setShow(next);
-      localStorage.setItem(key, next ? "1" : "0");
+      safeStorage.set(key, next ? "1" : "0");
     },
     [key]
   );

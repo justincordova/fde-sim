@@ -1,5 +1,7 @@
 "use client";
 
+import { safeStorage } from "@/lib/ui/safe-storage";
+
 /**
  * The sidebar's saved width and folding, applied to <html> (the pre-paint script in theme.tsx
  * reads the same key). Kept outside React so dragging doesn't re-render anything.
@@ -19,14 +21,14 @@ interface SidebarPrefs {
 
 function read(): SidebarPrefs {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as SidebarPrefs;
+    return JSON.parse(safeStorage.get(KEY) ?? "{}") as SidebarPrefs;
   } catch {
     return {};
   }
 }
 
 function write(patch: SidebarPrefs) {
-  localStorage.setItem(KEY, JSON.stringify({ ...read(), ...patch }));
+  safeStorage.set(KEY, JSON.stringify({ ...read(), ...patch }));
 }
 
 const inSession = () => document.querySelector("[data-wide-page]") !== null;
