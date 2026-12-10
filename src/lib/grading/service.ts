@@ -352,7 +352,13 @@ function reviewSections(input: {
 export async function gradeSession(sessionId: string): Promise<Grade> {
   let session = await withSessionLock(sessionId, () => loadSession(sessionId));
   if (!isOver(session)) throw new GradingError("A session can only be graded after it's finished.");
-  const scenario = await loadScenarioSnapshot(sessionId);
+  const scenario = await loadScenarioSnapshot(sessionId).catch((error: Error) => {
+    if (error.name === "ZodError")
+      throw new GradingError(
+        "This session is from an older version of fde-sim (before Part 2 tools), so it can't be re-graded. Its earlier grades are kept."
+      );
+    throw error;
+  });
   const key = await loadAnswerKeySnapshot(sessionId);
 
   // Hidden tests need the executor. If it's unavailable, the grade is saved incomplete and a
@@ -389,6 +395,12 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
   const onTimeRuns = logs.runs.filter((r) => !r.late);
   const limit = (minutes: number) => (session.timers.enabled ? minutes * 60_000 : null);
 
+  // Part 2 can start by itself while the browser is closed; untouched, it isn't work to judge.
+  const part2Untouched =
+    session.part2.startedAt !== null &&
+    session.deliverables.serverPy.revision === 0 &&
+    logs.coach.length === 0 &&
+    logs.runs.length === 0;
   const base: Omit<
     Grade,
     "dimensions" | "overall" | "summary" | "status" | "error" | "graderModel"
@@ -412,7 +424,9 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
       note:
         session.part2.startedAt === null
           ? "Part 2 wasn't reached, so this is the untouched server.py skeleton."
-          : "The server.py saved at hand-in. The hidden tests ran on this code.",
+          : part2Untouched
+            ? "Part 2 started by itself and was never opened, so this is the untouched server.py skeleton."
+            : "The server.py saved at hand-in. The hidden tests ran on this code.",
     },
     numbers: { status: "pending", claims: [] },
     process: {
@@ -441,7 +455,7 @@ export async function gradeSession(sessionId: string): Promise<Grade> {
           aiWaitMs: session.aiWaitMs.part1,
         },
         part2: {
-          workedMs: timeWorkedMs(session, "part2"),
+          workedMs: part2Untouched ? 0 : timeWorkedMs(session, "part2"),
           limitMs: limit(session.timers.part2Minutes),
           aiWaitMs: session.aiWaitMs.part2,
         },

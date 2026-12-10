@@ -37,9 +37,12 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 
 const isOpen = (item: HistoryItem) =>
   item.state === "part1" || item.state === "between" || item.state === "part2";
+// Demo grades (canned 3s) and grades on the older rubric would distort the trend.
 const comparable = (item: HistoryItem, includeAbandoned: boolean) =>
   item.grade?.status === "complete" &&
   item.grade.overall !== null &&
+  item.grade.graderModel !== "demo" &&
+  !olderRubric(item) &&
   (item.state === "finished" || (includeAbandoned && item.state === "abandoned"));
 
 function Score({ value, strong = false }: { value: number | null | undefined; strong?: boolean }) {
