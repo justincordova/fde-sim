@@ -361,10 +361,11 @@ body:has([data-wide-page]) .toaster {
   }
 }
 
-/* Theme switches cross-fade instead of every transition firing at once. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 220ms;
+/* A theme switch is instant: no element's own colour transition fires during it. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 [data-avatar] {

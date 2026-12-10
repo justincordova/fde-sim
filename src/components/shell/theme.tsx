@@ -6,6 +6,8 @@ import { cn } from "@/utils/cn";
 
 export type ThemeChoice = "light" | "dark" | "system";
 const KEY = "fde-sim:theme";
+/** Fired on window when the choice changes, so every switch on the page shows it. */
+const THEME_EVENT = "fde-sim:theme-change";
 
 /**
  * Runs in <head> before paint, so the page never flashes the wrong theme or sidebar width. Kept tiny and
@@ -17,16 +19,16 @@ function apply(choice: ThemeChoice) {
   const dark =
     choice === "dark" ||
     (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const set = () => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  };
-  // Cross-fade the whole page rather than letting every element's own transition fire.
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    doc.startViewTransition(set);
-  } else {
-    set();
-  }
+  // Swapped instantly, with transitions off for a frame, so nothing animates and no click is
+  // swallowed by a page-wide cross-fade.
+  const root = document.documentElement;
+  root.dataset.themeSwitching = "";
+  root.dataset.theme = dark ? "dark" : "light";
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      delete root.dataset.themeSwitching;
+    })
+  );
 }
 
 /** The theme actually showing ("light" or "dark"), kept current as it changes. */
@@ -54,7 +56,10 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const [choice, setChoice] = useState<ThemeChoice>("system");
 
   useEffect(() => {
-    setChoice((localStorage.getItem(KEY) as ThemeChoice | null) ?? "system");
+    const read = () => setChoice((localStorage.getItem(KEY) as ThemeChoice | null) ?? "system");
+    read();
+    window.addEventListener(THEME_EVENT, read);
+    return () => window.removeEventListener(THEME_EVENT, read);
   }, []);
 
   useEffect(() => {
@@ -69,6 +74,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
     setChoice(next);
     localStorage.setItem(KEY, next);
     apply(next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   };
 
   if (compact) {
