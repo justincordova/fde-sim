@@ -15,7 +15,7 @@ export const ROLE_LABELS: Record<Role, { name: string; job: string }> = {
   assistant: { name: "Data assistant", job: "Writes pandas to count and check the data." },
   coach: { name: "Coach", job: "Helps you build the Part 2 tool." },
   grader: { name: "Grader", job: "Reviews your session against the rubric." },
-  generator: { name: "Scenario generator", job: "Writes new practice scenarios." },
+  generator: { name: "Scenario generator", job: "Writes new full-length assessment scenarios." },
 };
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {

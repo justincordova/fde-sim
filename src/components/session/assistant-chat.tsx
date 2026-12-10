@@ -41,7 +41,7 @@ function Answer({ entry, animate }: { entry: PublicAssistantAnswer; animate: boo
             <p className="mb-1 text-[12px] text-ink-faint">
               Result
               {entry.result.rows !== null &&
-                ` (${entry.result.rows.toLocaleString()} rows${entry.result.truncated ? ", first 50 shown" : ""})`}
+                ` (${entry.result.rows.toLocaleString()} ${entry.result.rows === 1 ? "row" : "rows"}${entry.result.truncated ? ", first 50 shown" : ""})`}
             </p>
             <pre className="max-h-72 overflow-auto rounded-md bg-paper px-3 py-2 font-mono text-[12.5px] leading-snug">
               {entry.result.text}
@@ -62,7 +62,7 @@ function Answer({ entry, animate }: { entry: PublicAssistantAnswer; animate: boo
               Code that produced this
             </summary>
             <div className="relative mt-1">
-              <pre className="max-h-72 overflow-auto rounded-md bg-code py-2 pr-11 pl-3 font-mono text-[12.5px] leading-snug text-code-ink">
+              <pre className="max-h-72 overflow-auto rounded-md bg-code py-2 pr-20 pl-3 font-mono text-[12.5px] leading-snug text-code-ink">
                 {entry.code}
               </pre>
               <CopyButton
