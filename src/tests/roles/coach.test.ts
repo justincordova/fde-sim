@@ -120,6 +120,12 @@ describe("coach reply guard", () => {
     expect(coachReplyProblems("for row in rows:\n  pass", locked)).not.toEqual([]);
     expect(coachReplyProblems("return {'pairs': pairs}", locked)).not.toEqual([]);
     expect(coachReplyProblems("Try `total = sum(amounts)` here.", locked)).not.toEqual([]);
+    const afterList = "1. Strip each value:\n    cleaned.append(row['team'].strip())";
+    expect(coachReplyProblems(afterList, locked)).not.toEqual([]);
+    expect(
+      coachReplyProblems("- Then:\n\n    rows.sort(key=lambda r: r['x'])", locked)
+    ).not.toEqual([]);
+    expect(coachReplyProblems("x = df[df.amount > 0]  # right?", locked)).not.toEqual([]);
   });
 
   it("leaves prose, nested lists and names in backticks alone", () => {

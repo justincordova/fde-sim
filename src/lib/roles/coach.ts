@@ -260,6 +260,7 @@ export function extractCodeBlocks(text: string): string[] {
 // Python shapes, case-sensitive: prose starts sentences with a capital ("For each team:").
 const INDENTED = /^(?: {4,}|\t)\S/;
 const CODE_LIKE = /[=()[\]{}]|:\s*$|^\s*(?:return|import|for|if|def|while|with)\b/;
+const CALL_OR_INDEX = /\w\(|\w\[|\)\.\w/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
 const BLOCK_STATEMENT = new RegExp(
   [
@@ -285,12 +286,15 @@ function bareCodeFlags(lines: string[]): boolean[] {
     if (line.trim() === "") return false;
     const continuesProse =
       LIST_ITEM.test(previous) || (INDENTED.test(previous) && !CODE_LIKE.test(previous));
-    const indentedCode = INDENTED.test(line) && CODE_LIKE.test(line) && !continuesProse;
+    // A call or subscript on a name is code even right after a list item.
+    const indentedCode =
+      INDENTED.test(line) && CODE_LIKE.test(line) && (!continuesProse || CALL_OR_INDEX.test(line));
+    const bare = line.replace(/\s+#.*$/, "");
     const code =
       indentedCode ||
       BLOCK_STATEMENT.test(line) ||
       SIMPLE_STATEMENT.test(line) ||
-      ASSIGNMENT.test(line);
+      ASSIGNMENT.test(bare);
     previous = code ? "" : line;
     return code;
   });
