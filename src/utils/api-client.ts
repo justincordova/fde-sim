@@ -70,8 +70,14 @@ export async function api<T>(
   if (response.status === 403) {
     const error = await toError(response);
     if (error.code !== "token") throw error;
+    // A network failure here is handled like a refused bootstrap: the banner asks for a reload.
     const bootstrap = await fetch(BOOTSTRAP_PATH, { credentials: "same-origin" }).catch(() => null);
     if (bootstrap?.ok) response = await send(path, init);
+    if (bootstrap?.ok && response.status === 403) {
+      // Only a second token failure means a restart; any other 403 is that request's own error.
+      const retried = await toError(response);
+      if (retried.code !== "token") throw retried;
+    }
     if (!bootstrap?.ok || response.status === 403) {
       window.dispatchEvent(new Event(SERVER_RESTARTED_EVENT));
       throw new ApiClientError(403, "The server restarted. Reload to continue.", "token");

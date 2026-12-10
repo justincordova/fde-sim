@@ -91,6 +91,8 @@ export interface PublicSession {
  * qualified or were disclosed, and any naive code or values from unreliable mode.
  */
 export async function publicSession(session: Session): Promise<PublicSession> {
+  // Taken before the logs are read, so the browser can order snapshots by when they were read.
+  const serverNow = new Date().toISOString();
   const scenario = await loadScenarioSnapshot(session.id);
   const clientLog = await readLog<ClientLogEntry>(session.id, "client");
   const assistantLog = await readLog<AssistantLogEntry>(session.id, "assistant");
@@ -164,6 +166,6 @@ export async function publicSession(session: Session): Promise<PublicSession> {
           }
         : null,
     aiWaitMs: session.aiWaitMs,
-    serverNow: new Date().toISOString(),
+    serverNow,
   };
 }

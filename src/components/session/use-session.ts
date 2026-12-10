@@ -15,18 +15,22 @@ export function useSession(id: string) {
   const [conflict, setConflict] = useState(false);
   const offsetRef = useRef(0);
   const offsetMeasured = useRef(false);
-  const requestSeq = useRef(0);
-  const appliedSeq = useRef(0);
+  const appliedAt = useRef(0);
   // Per page load, never from sessionStorage: duplicated tabs copy sessionStorage, and two tabs
   // sharing an id would defeat conflict detection.
   const [tabId, setTabId] = useState("");
 
   useEffect(() => setTabId(crypto.randomUUID().slice(0, 12)), []);
 
-  /** Applies a response unless a newer request's response was already applied. */
-  const accept = useCallback((next: PublicSession, seq: number, sentAt: number) => {
-    if (seq < appliedSeq.current) return;
-    appliedSeq.current = seq;
+  /**
+   * Applies a response unless a snapshot read later on the server was already applied. Ordering by
+   * server read time, not send order, keeps a slow AI reply from being dropped by a poll sent
+   * while it was running.
+   */
+  const accept = useCallback((next: PublicSession, sentAt: number) => {
+    const readAt = Date.parse(next.serverNow);
+    if (readAt < appliedAt.current) return;
+    appliedAt.current = readAt;
     const receivedAt = Date.now();
     const rtt = receivedAt - sentAt;
     if (rtt <= MAX_OFFSET_RTT_MS || !offsetMeasured.current) {
@@ -37,24 +41,30 @@ export function useSession(id: string) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const seq = ++requestSeq.current;
     const sentAt = Date.now();
     try {
-      accept(await api<PublicSession>(`/api/sessions/${id}`), seq, sentAt);
+      accept(await api<PublicSession>(`/api/sessions/${id}`), sentAt);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
   }, [id, accept]);
 
-  /** Runs a mutating call that returns the updated session. Pending edits are saved first. */
+  /**
+   * Runs a mutating call that returns the updated session. Pending edits are saved first; with
+   * `requireSaved` (handing work in), a save that fails stops the call.
+   */
   const mutate = useCallback(
-    async (path: string, body: unknown) => {
-      await flushDeliverables(id);
-      const seq = ++requestSeq.current;
+    async (path: string, body: unknown, options: { requireSaved?: boolean } = {}) => {
+      const failed = await flushDeliverables(id);
+      if (options.requireSaved && failed.length > 0) {
+        throw new Error(
+          `Couldn't save ${failed.join(" and ")}. Nothing was handed in; check your connection and try again.`
+        );
+      }
       const sentAt = Date.now();
       const next = await api<PublicSession>(path, { method: "POST", body });
-      accept(next, seq, sentAt);
+      accept(next, sentAt);
       return next;
     },
     [id, accept]
@@ -128,12 +138,33 @@ export function latestDeliverableText(
   return cached && cached.revision > server.revision ? cached.text : server.text;
 }
 
-/** Every mounted deliverable's flush, so a transition can save first. */
-const flushers = new Map<string, Set<() => Promise<void>>>();
+type SendOutcome = "idle" | "saved" | "conflict" | "locked" | "error";
 
-export async function flushDeliverables(sessionId: string): Promise<void> {
-  await Promise.all([...(flushers.get(sessionId) ?? [])].map((flush) => flush()));
+const FILE_LABELS: Record<SaverOptions["name"], string> = {
+  plan: "the plan",
+  note: "the client note",
+  serverPy: "server.py",
+};
+
+interface Flusher {
+  label: string;
+  flush: () => Promise<SendOutcome>;
 }
+
+/** Every mounted deliverable's flush, so a transition can save first. */
+const flushers = new Map<string, Set<Flusher>>();
+
+/** Saves every mounted deliverable now and returns the labels of those whose save failed. */
+export async function flushDeliverables(sessionId: string): Promise<string[]> {
+  const entries = [...(flushers.get(sessionId) ?? [])];
+  const outcomes = await Promise.all(entries.map((entry) => entry.flush()));
+  return entries
+    .filter((_, i) => outcomes[i] === "error" || outcomes[i] === "conflict")
+    .map((entry) => entry.label);
+}
+
+/** Retry delays after a failed save (network or server error), while edits are still unsaved. */
+const RETRY_MS = [2_000, 5_000, 15_000];
 
 /**
  * Local editing state for one deliverable: debounced saves sent one at a time, a localStorage
@@ -156,7 +187,9 @@ export function useDeliverable(options: SaverOptions) {
   const editedAtRef = useRef(0);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const chain = useRef<Promise<void>>(Promise.resolve());
+  const chain = useRef<Promise<SendOutcome>>(Promise.resolve("idle"));
+  const retries = useRef(0);
+  const retryRef = useRef<() => void>(() => undefined);
   const deadlineRef = useRef(options.deadline);
   useEffect(() => {
     deadlineRef.current = options.deadline;
@@ -171,8 +204,8 @@ export function useDeliverable(options: SaverOptions) {
     }
   }, [options.serverText, options.serverRevision]);
 
-  const send = useCallback(async () => {
-    if (!dirty.current || !tabId) return;
+  const send = useCallback(async (): Promise<SendOutcome> => {
+    if (!dirty.current || !tabId) return "idle";
     dirty.current = false;
     const sending = textRef.current;
     setState("saving");
@@ -194,37 +227,54 @@ export function useDeliverable(options: SaverOptions) {
       if (textRef.current === sending) localStorage.removeItem(storageKey);
       setState(dirty.current ? "unsaved" : "saved");
       setMessage(null);
+      retries.current = 0;
+      return "saved";
     } catch (err) {
       dirty.current = true;
       const error = err as ApiClientError;
+      setMessage(error.message);
       if (error.code === "conflict") {
         onConflict();
         setState("error");
-      } else if (error.code === "time" || error.code === "locked") {
+        return "conflict";
+      }
+      if (error.code === "time" || error.code === "locked") {
         dirty.current = false;
         setState("locked");
-      } else {
-        setState("error");
+        return "locked";
       }
-      setMessage(error.message);
+      setState("error");
+      return "error";
     }
   }, [sessionId, name, tabId, serverNow, storageKey, onConflict]);
 
   /** Saves now. Saves are queued, so only one is ever in flight and each uses the latest revision. */
-  const save = useCallback(() => {
+  const save = useCallback((): Promise<SendOutcome> => {
     if (timer.current) clearTimeout(timer.current);
-    chain.current = chain.current.then(send);
+    chain.current = chain.current.then(send).then((outcome) => {
+      // A network or server error retries by itself, so edits don't wait for the next keystroke.
+      if (outcome === "error" && retries.current < RETRY_MS.length) {
+        const delay = RETRY_MS[retries.current++];
+        timer.current = setTimeout(() => retryRef.current(), delay);
+      }
+      return outcome;
+    });
     return chain.current;
   }, [send]);
 
   useEffect(() => {
+    retryRef.current = () => void save();
+  }, [save]);
+
+  useEffect(() => {
     const set = flushers.get(sessionId) ?? new Set();
-    set.add(save);
+    const entry: Flusher = { label: FILE_LABELS[name], flush: save };
+    set.add(entry);
     flushers.set(sessionId, set);
     return () => {
-      set.delete(save);
+      set.delete(entry);
     };
-  }, [sessionId, save]);
+  }, [sessionId, name, save]);
 
   const change = useCallback(
     (next: string) => {
@@ -235,6 +285,7 @@ export function useDeliverable(options: SaverOptions) {
       textRef.current = next;
       editedAtRef.current = serverNow();
       dirty.current = true;
+      retries.current = 0;
       setText(next);
       setState("unsaved");
       localStorage.setItem(storageKey, JSON.stringify({ text: next, at: Date.now() }));

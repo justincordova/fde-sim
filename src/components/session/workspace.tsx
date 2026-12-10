@@ -255,7 +255,12 @@ export function SessionWorkspace({ id }: { id: string }) {
 
   const act = async (action: string) => {
     try {
-      await mutate(`/api/sessions/${id}/transition`, { action });
+      // Handing work in needs the latest edits on the server; abandoning doesn't.
+      await mutate(
+        `/api/sessions/${id}/transition`,
+        { action },
+        { requireSaved: action !== "abandon" }
+      );
     } catch (err) {
       toast.error("That didn't go through", { description: (err as Error).message });
       await refresh();
