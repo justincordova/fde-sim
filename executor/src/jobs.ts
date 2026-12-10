@@ -27,7 +27,7 @@ import {
   ScenarioFileError,
 } from "./scenario-files.ts";
 import { PrioritySlots } from "./slots.ts";
-import type { ParsedRunRequest } from "./validate.ts";
+import { type ParsedRunRequest, RequestError } from "./validate.ts";
 
 export class InfraError extends Error {}
 
@@ -194,8 +194,14 @@ async function stageJob(config: JobConfig, jobId: string, req: ParsedRunRequest)
   }
 }
 
+/** More waiting runs than this for one session means a loop or a flood, not a person. */
+export const MAX_QUEUED_PER_SESSION = 8;
+
 export async function runJob(config: JobConfig, req: ParsedRunRequest): Promise<RunResult> {
   await ensureInfraReady();
+  const waiting = [...queued.values()].filter((t) => t.sessionId === req.sessionId).length;
+  if (waiting >= MAX_QUEUED_PER_SESSION)
+    throw new RequestError(`too many runs are already waiting for session ${req.sessionId}`);
   const jobId = newJobId();
   const root = jobDir(config, jobId);
   try {

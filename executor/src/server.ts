@@ -54,10 +54,26 @@ function sendError(res: ServerResponse, status: number, code: ExecutorErrorCode,
   send(res, status, { error, code } satisfies ExecutorErrorBody);
 }
 
+/** A client that stops sending mid-body can't hold the connection open forever. */
+const BODY_TIMEOUT_MS = 30_000;
+
+let statusCache: { at: number; status: Promise<Awaited<ReturnType<typeof getStatus>>> } | null =
+  null;
+function cachedStatus() {
+  if (!statusCache || Date.now() - statusCache.at > 5_000)
+    statusCache = { at: Date.now(), status: getStatus() };
+  return statusCache.status;
+}
+
 function readBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    const timer = setTimeout(() => {
+      reject(new RequestError("request body took too long"));
+      req.destroy();
+    }, BODY_TIMEOUT_MS);
+    req.on("close", () => clearTimeout(timer));
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
@@ -97,7 +113,8 @@ async function main() {
     const url = req.url ?? "/";
     try {
       if (req.method === "GET" && url === "/health") {
-        const status = await getStatus();
+        // Unauthenticated, so it's served from a short cache instead of running docker each time.
+        const status = await cachedStatus();
         send(res, isStatusHealthy(status) ? 200 : 503, { ok: isStatusHealthy(status) });
         return;
       }
@@ -138,7 +155,7 @@ async function main() {
       else if (error instanceof InfraError) sendError(res, 503, "infra", error.message);
       else {
         log("error", "unhandled executor error", { error: (error as Error).message, url });
-        sendError(res, 503, "infra", `executor error: ${(error as Error).message}`);
+        sendError(res, 503, "infra", "unexpected executor error (details are in the executor log)");
       }
     }
   });

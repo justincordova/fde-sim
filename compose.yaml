@@ -26,6 +26,22 @@ services:
       - ./scenarios.local:/scenarios.local:ro
       - exec-jobs:/exec
       - exec-secret:/secret
+    # It holds the Docker socket, so it gets nothing else: a read-only root, no privilege
+    # escalation, and only the capabilities it uses (handing job folders to the run user and
+    # cleaning them up afterwards).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOME: /tmp
     networks:
       - exec-internal
     restart: unless-stopped

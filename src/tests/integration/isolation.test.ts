@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createExecutorClient } from "@/lib/executor/client";
 import { parseToolEnvelope } from "@/lib/grading/tool-compare";
-import type { RunResult } from "../../../shared/runner.ts";
+import { LIMITS, type RunResult } from "../../../shared/runner.ts";
 
 const repo = path.resolve(__dirname, "../../..");
 if (existsSync(path.join(repo, ".env.local"))) process.loadEnvFile(path.join(repo, ".env.local"));
@@ -251,6 +251,56 @@ def total(invoices: list[dict]) -> dict:
     const result = await tests("import sys\nsys.__stdout__.write('x' * 300_000)\n");
     expect(result.stdoutTruncated).toBe(true);
     expect(result.stdout.length).toBeLessThanOrEqual(200_000);
+  });
+
+  it("runs with no capabilities, no privilege gain, a read-only root and the resource limits", async () => {
+    const result = await tests(`
+import json, os, resource, subprocess, sys
+checks = {}
+status = dict(l.split(":", 1) for l in open("/proc/self/status").read().splitlines() if ":" in l)
+checks["cap_eff"] = status["CapEff"].strip()
+checks["cap_bnd"] = status["CapBnd"].strip()
+checks["no_new_privs"] = status["NoNewPrivs"].strip()
+root = [l.split() for l in open("/proc/self/mounts") if l.split()[1] == "/"][0]
+checks["root_ro"] = "ro" in root[3].split(",")
+tmp = [l.split() for l in open("/proc/self/mounts") if l.split()[1] == "/tmp"][0]
+checks["tmp_noexec"] = "noexec" in tmp[3].split(",")
+checks["nofile"] = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+checks["fsize"] = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
+def cgroup(name):
+    try:
+        return open("/sys/fs/cgroup/" + name).read().strip()
+    except OSError:
+        return None
+checks["memory_max"] = cgroup("memory.max")
+checks["pids_max"] = cgroup("pids.max")
+sys.__stdout__.write("LIMITS:" + json.dumps(checks) + "\\n")
+`);
+    const line = result.stdout.split("\n").find((l) => l.startsWith("LIMITS:")) ?? "LIMITS:{}";
+    const checks = JSON.parse(line.slice("LIMITS:".length));
+    expect(checks).toMatchObject({
+      cap_eff: "0000000000000000",
+      cap_bnd: "0000000000000000",
+      no_new_privs: "1",
+      root_ro: true,
+      tmp_noexec: true,
+      nofile: 1024,
+      fsize: LIMITS.maxWritableBytes,
+    });
+    // cgroup v2 hosts expose the limits inside the container; v1 hosts may not.
+    if (checks.memory_max !== null) expect(checks.memory_max).toBe(String(1024 ** 3));
+    if (checks.pids_max !== null) expect(checks.pids_max).toBe("128");
+  });
+
+  it("leaves no run container behind after a timeout", async () => {
+    await tests("while True:\n    pass\n", 2_000);
+    const { execFileSync } = await import("node:child_process");
+    const left = execFileSync(
+      "docker",
+      ["ps", "-aq", "--filter", "label=fde-sim.session=it-session"],
+      { encoding: "utf8" }
+    ).trim();
+    expect(left).toBe("");
   });
 });
 
