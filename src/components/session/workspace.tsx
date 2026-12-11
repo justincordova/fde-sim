@@ -38,7 +38,7 @@ function ReadOnlyText({ title, text }: { title: string; text: string }) {
 /** Wide like the workspace, so its left edge lines up with the header; the content stays narrow. */
 function Page({ children, width }: { children: React.ReactNode; width: string }) {
   return (
-    <main className="mx-auto max-w-[1600px] px-6 pt-12 pb-24">
+    <main className="mx-auto max-w-[1600px] animate-fade-in px-6 pt-12 pb-24">
       <div className={width}>{children}</div>
     </main>
   );
@@ -103,7 +103,7 @@ function BetweenParts({
 function Paused({ onResume }: { onResume: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   return (
-    <main className="mx-auto mt-24 flex max-w-[520px] flex-col items-start border-t border-rule-strong pt-5">
+    <main className="mx-auto mt-24 flex max-w-[520px] animate-fade-in flex-col items-start border-t border-rule-strong pt-5">
       <h2 className="text-[24px] font-semibold tracking-[-0.015em]">Paused</h2>
       <p className="mt-2 max-w-[52ch] text-[15px] leading-relaxed text-ink-muted">
         The clock is stopped and your work is hidden. Resuming moves the deadline later by the time
@@ -129,7 +129,7 @@ function Paused({ onResume }: { onResume: () => Promise<void> }) {
 function Finished({ session }: { session: PublicSession }) {
   const abandoned = session.state === "abandoned";
   return (
-    <main className="mx-auto max-w-[1120px] px-8 pt-8 pb-24">
+    <main className="mx-auto max-w-[1120px] animate-fade-in px-8 pt-8 pb-24">
       <Link
         href="/history"
         className="inline-flex items-center gap-1 text-[13px] text-ink-faint transition-colors hover:text-ink"

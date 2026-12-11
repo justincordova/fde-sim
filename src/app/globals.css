@@ -221,6 +221,23 @@
   .disclosure[open] > summary::before {
     transform: rotate(45deg);
   }
+  /* The body opens to its own height instead of snapping (browsers without support just snap). */
+  .disclosure {
+    interpolate-size: allow-keywords;
+  }
+  .disclosure::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      block-size 200ms var(--ease-out),
+      opacity 200ms var(--ease-out),
+      content-visibility 200ms allow-discrete;
+  }
+  .disclosure[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 
   /* Muted text with a light band sweeping across it: "the AI is working on it". */
   .shimmer-text {
@@ -319,6 +336,14 @@ html[data-resizing] .sidebar {
   }
 }
 
+/* Labels fade in once the unfolding sidebar has some width, instead of wrapping while it grows. */
+.sidebar .sidebar-label {
+  transition: opacity 140ms var(--ease-out) 80ms;
+  @starting-style {
+    opacity: 0;
+  }
+}
+
 /* In the workspace, toasts sit above the chat box instead of covering its Send button. */
 body:has([data-wide-page]) .toaster {
   bottom: 104px;
@@ -334,13 +359,26 @@ body:has([data-wide-page]) .toaster {
     scroll-behavior: auto;
   }
   /* Keep a gentle fade for things that appear; drop the movement. */
-  .animate-rise-in {
+  .animate-rise-in,
+  .animate-fade-in {
     animation: fade-in 160ms ease-out both;
+  }
+  .disclosure::details-content {
+    transition:
+      opacity 160ms ease-out,
+      content-visibility 160ms allow-discrete;
   }
   .shimmer-text {
     animation: none;
     background: none;
     color: var(--ink-muted);
+  }
+}
+
+/* A scenario that just arrived (generated while the list was open) flashes once. */
+@keyframes arrived {
+  from {
+    background-color: var(--ledger-soft);
   }
 }
 

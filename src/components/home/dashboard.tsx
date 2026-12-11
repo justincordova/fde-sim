@@ -318,7 +318,7 @@ export function Dashboard() {
       {historyError && (
         <p
           role="alert"
-          className="mt-5 rounded-md border border-stop/25 bg-stop-soft px-4 py-2.5 text-[14px] text-stop"
+          className="mt-5 animate-fade-in rounded-md border border-stop/25 bg-stop-soft px-4 py-2.5 text-[14px] text-stop"
         >
           Couldn't load your past sessions, so this page may look empty: {historyError}
         </p>

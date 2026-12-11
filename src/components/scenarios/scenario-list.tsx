@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
+import { PopoverPanel } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -180,14 +181,14 @@ function OverflowMenu({ label, items, busy }: { label: string; items: MenuItem[]
       >
         {busy ? <Spinner /> : <MoreHorizontal className="size-4" strokeWidth={1.8} />}
       </button>
-      {open && (
+      <PopoverPanel open={open} align="end" className="w-max min-w-40">
         <div
           ref={menuRef}
           id={menuId}
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          className="absolute top-full right-0 z-20 mt-1 grid min-w-40 animate-fade-in rounded-lg border border-rule bg-sheet p-1 shadow-float"
+          className="grid p-1"
         >
           {items.map((item) => (
             <button
@@ -207,8 +208,8 @@ function OverflowMenu({ label, items, busy }: { label: string; items: MenuItem[]
               {item.label}
             </button>
           ))}
-        </div>
-      )}
+        </div>{" "}
+      </PopoverPanel>
     </div>
   );
 }
@@ -219,9 +220,12 @@ function ScenarioRow({
   onRevalidate,
   onVerify,
   view,
+  fresh = false,
 }: {
   item: ScenarioItem;
   view: View;
+  /** Just arrived (a scenario generated while this page was open): it enters and flashes once. */
+  fresh?: boolean;
   validating: boolean;
   onRevalidate: () => Promise<void>;
   onVerify: () => Promise<void>;
@@ -344,7 +348,13 @@ function ScenarioRow({
 
   if (view === "grid") {
     return (
-      <li className="relative flex min-w-0 flex-col bg-paper p-5">
+      <li
+        className={cn(
+          "relative flex min-w-0 flex-col bg-paper p-5",
+          fresh &&
+            "animate-[rise-in_240ms_var(--ease-out)_both,arrived_1600ms_var(--ease-out)_both]"
+        )}
+      >
         <div className="flex items-start gap-3">
           {meta}
           <span className="flex-1" />
@@ -368,7 +378,12 @@ function ScenarioRow({
     );
   }
   return (
-    <li className="relative min-w-0 py-4">
+    <li
+      className={cn(
+        "relative min-w-0 py-4",
+        fresh && "animate-[rise-in_240ms_var(--ease-out)_both,arrived_1600ms_var(--ease-out)_both]"
+      )}
+    >
       <div className="flex items-center gap-5">
         <div className="min-w-0 flex-1">
           <h4 className="truncate text-[15px] leading-snug font-semibold tracking-[-0.015em]">
@@ -425,6 +440,8 @@ export function ScenarioList() {
   const [error, setError] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [view, setView] = useState<View>("grid");
+  const known = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (safeStorage.get(VIEW_KEY) === "list") setView("list");
@@ -447,6 +464,22 @@ export function ScenarioList() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Scenarios that appear after the first load (a generated one) get a one-off entrance.
+  useEffect(() => {
+    if (!data) return;
+    const ids = data.scenarios.map((s) => s.id);
+    if (known.current === null) {
+      known.current = new Set(ids);
+      return;
+    }
+    const added = ids.filter((id) => !known.current?.has(id));
+    if (added.length === 0) return;
+    for (const id of added) known.current.add(id);
+    setFresh(new Set(added));
+    const timer = setTimeout(() => setFresh(new Set()), 2000);
+    return () => clearTimeout(timer);
+  }, [data]);
 
   const busy =
     data !== null &&
@@ -517,7 +550,7 @@ export function ScenarioList() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-center justify-between gap-6 rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mb-4 flex animate-fade-in items-center justify-between gap-6 rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           <p>Couldn't load scenarios: {error}</p>
           <Button onClick={() => void load()}>Try again</Button>
@@ -526,7 +559,7 @@ export function ScenarioList() {
       {data?.validation.infraError && (
         <p
           role="alert"
-          className="mb-4 rounded-md border border-flag/25 bg-flag-soft px-4 py-3 text-[14px] text-flag"
+          className="mb-4 animate-fade-in rounded-md border border-flag/25 bg-flag-soft px-4 py-3 text-[14px] text-flag"
         >
           Scenarios can't be validated right now: {data.validation.infraError} Fix it in Settings
           and this page will retry.
@@ -563,6 +596,7 @@ export function ScenarioList() {
                     key={item.id}
                     item={item}
                     view={view}
+                    fresh={fresh.has(item.id)}
                     validating={validating.has(item.id)}
                     onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
                     onVerify={() =>

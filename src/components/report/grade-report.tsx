@@ -40,25 +40,6 @@ function scoreTone(score: number | null) {
   return "text-stop";
 }
 
-/** Decided once per grade version and page load, so re-renders agree. */
-const revealDecisions = new Map<string, boolean>();
-
-/**
- * Whether this is the first time this grade version is shown in this browser: the reveal plays
- * once, and is instant when you come back from History.
- */
-function isFirstView(sessionId: string, version: number | null): boolean {
-  if (version === null || typeof window === "undefined") return false;
-  const key = `fde-sim:revealed:${sessionId}:${version}`;
-  let first = revealDecisions.get(key);
-  if (first === undefined) {
-    first = safeStorage.get(key) === null;
-    safeStorage.set(key, "1");
-    revealDecisions.set(key, first);
-  }
-  return first;
-}
-
 /**
  * Whether the overall score is shown. Hidden by default and remembered per session, so revealing
  * one report's score doesn't spoil the next report's hidden-tests-first view.
@@ -173,15 +154,7 @@ function DimensionRow({ id, d }: { id: string; d: DimensionScore }) {
 }
 
 /** The rubric as a statement: hidden tests, one line per dimension, then the total under a double rule. */
-function Statement({
-  grade,
-  showScore,
-  reveal,
-}: {
-  grade: Grade;
-  showScore: boolean;
-  reveal: boolean;
-}) {
+function Statement({ grade, showScore }: { grade: Grade; showScore: boolean }) {
   const keys = dimensionKeys(grade.dimensions);
   const overallNotes = keys.flatMap((id) =>
     (grade.dimensions?.[id]?.adjustments ?? []).filter(isOverallNote)
@@ -199,7 +172,7 @@ function Statement({
         <div className="border-t-[3px] border-double border-ink pt-3">
           {showScore &&
             overallNotes.map((note) => (
-              <p key={note} className="pb-2 pl-4 text-[13px] text-ink-muted">
+              <p key={note} className="animate-fade-in pb-2 pl-4 text-[13px] text-ink-muted">
                 {note}
               </p>
             ))}
@@ -210,7 +183,7 @@ function Statement({
               grade.overall === null ? (
                 <span className="text-[15px] font-normal text-ink-muted">No overall score</span>
               ) : showScore ? (
-                <span className={cn(reveal && "animate-fade-in")}>
+                <span className="animate-fade-in">
                   <OutOfFive value={grade.overall} />
                 </span>
               ) : (
@@ -570,13 +543,11 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
 
   const grade = data?.grade ?? null;
   const latest = data?.versions.at(-1) ?? null;
-  const shown = version ?? latest;
-  const reveal = isFirstView(sessionId, grade && !grading ? shown : null);
 
   if (!data && !error) return <ReportSkeleton />;
 
   return (
-    <div>
+    <div className="animate-fade-in">
       <header className={cn("transition-opacity duration-300", grading && "opacity-50")}>
         {grade?.summary ? (
           <p className="max-w-[65ch] text-[20px] leading-snug tracking-[-0.015em] text-balance">
@@ -629,12 +600,12 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
       </header>
 
       {error && (
-        <p role="alert" className="mt-4 text-[14px] text-stop">
+        <p role="alert" className="mt-4 animate-fade-in text-[14px] text-stop">
           {error}
         </p>
       )}
       {data?.error && !grading && (
-        <p role="alert" className="mt-4 text-[14px] text-stop">
+        <p role="alert" className="mt-4 animate-fade-in text-[14px] text-stop">
           Grading failed: {data.error}
         </p>
       )}
@@ -644,7 +615,9 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
       )}
 
       {grade && (
-        <div className={cn("transition-opacity duration-300", grading && "opacity-50")}>
+        <div
+          className={cn("animate-fade-in transition-opacity duration-300", grading && "opacity-50")}
+        >
           {grade.status === "incomplete" && (
             <div
               role="alert"
@@ -657,7 +630,7 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
             </div>
           )}
           <Card id="report-rubric" title="Rubric" className="mt-8">
-            <Statement grade={grade} showScore={showScore} reveal={reveal} />
+            <Statement grade={grade} showScore={showScore} />
           </Card>
           <Card id="report-hidden-tests" title="Hidden tests" className="mt-6">
             <HiddenTestsResult grade={grade} />

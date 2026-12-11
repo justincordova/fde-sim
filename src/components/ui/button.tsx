@@ -48,7 +48,9 @@ export function Button({
       aria-busy={busy || undefined}
       {...props}
     >
-      {busy && <Spinner />}
+      {busy && (
+        <Spinner className="transition-opacity duration-150 ease-[var(--ease-out)] starting:opacity-0" />
+      )}
       {busy && busyLabel ? busyLabel : children}
     </button>
   );

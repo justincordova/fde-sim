@@ -103,7 +103,7 @@ export function SetupCheck({
       {error && (
         <p
           role="alert"
-          className="mt-1 rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mt-1 animate-fade-in rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           The setup check couldn't run: {error}
         </p>

@@ -14,7 +14,7 @@ export function ServerRestartBanner() {
 
   if (!visible) return null;
   return (
-    <div role="alert" className="border-b border-flag/30 bg-flag-soft">
+    <div role="alert" className="animate-fade-in border-b border-flag/30 bg-flag-soft">
       <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-6 px-8 py-2.5 text-[14px]">
         <p>
           The server restarted. Your unsaved edits are kept in this browser. Reload to continue.

@@ -190,7 +190,7 @@ export function RoleModels({
       {error && (
         <div
           role="alert"
-          className="mt-1 flex items-center justify-between rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mt-1 flex animate-fade-in items-center justify-between rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           <span>{error}</span>
           <Button onClick={onRetry}>Try again</Button>
