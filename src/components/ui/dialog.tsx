@@ -96,7 +96,7 @@ export function Dialog({
             }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
             className={cn(
-              "relative w-full max-w-[460px] rounded-xl border border-rule bg-sheet shadow-float outline-none",
+              "relative w-full max-w-[460px] rounded-lg border border-rule bg-sheet shadow-float outline-none",
               className
             )}
           >

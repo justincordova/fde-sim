@@ -9,17 +9,15 @@ const TONES: Record<PillTone, string> = {
   stop: "border-stop/25 bg-stop-soft text-stop",
 };
 
-/** A small rounded status label. `dot` adds a leading dot; `live` makes it pulse. */
+/** A small rounded status label. `dot` adds a leading dot. */
 export function Pill({
   tone = "neutral",
   dot = false,
-  live = false,
   className,
   children,
 }: {
   tone?: PillTone;
   dot?: boolean;
-  live?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -31,14 +29,7 @@ export function Pill({
         className
       )}
     >
-      {dot && (
-        <span className="relative flex size-1.5">
-          {live && (
-            <span className="absolute inset-0 animate-ping rounded-full bg-current opacity-50 motion-reduce:hidden" />
-          )}
-          <span className="relative size-1.5 rounded-full bg-current" />
-        </span>
-      )}
+      {dot && <span className="size-1.5 rounded-full bg-current" />}
       {children}
     </span>
   );

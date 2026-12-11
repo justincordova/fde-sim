@@ -149,7 +149,7 @@ export function GenerateScenario({
   return (
     <div
       className={cn(
-        "rounded-xl border border-rule bg-sheet shadow-card transition-[margin,opacity] duration-200",
+        "rounded-md border border-rule bg-sheet transition-[margin,opacity] duration-200",
         open || job ? "mb-5 opacity-100" : "mb-0 hidden opacity-0"
       )}
     >

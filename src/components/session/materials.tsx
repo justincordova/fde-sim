@@ -42,7 +42,7 @@ export function DataTable({ preview }: { preview: DataPreview }) {
           {preview.rowCount.toLocaleString()} rows.
         </p>
       )}
-      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-rule bg-sheet">
+      <div className="min-h-0 flex-1 overflow-auto rounded-md border border-rule bg-sheet">
         <table className="border-separate border-spacing-0 font-mono text-[12px] leading-tight">
           <thead>
             <tr>
@@ -83,12 +83,12 @@ export function DataTable({ preview }: { preview: DataPreview }) {
   );
 }
 
-/** "1,148 rows · 6 columns" for a file's header, or undefined while loading. */
+/** "1,148 rows, 6 columns" for a file's header, or undefined while loading. */
 export function previewFacts(previews: DataPreview[] | null, name: string) {
   const p = previews?.find((x) => x.name === name);
   if (!p) return { meta: undefined, rowMeta: undefined };
   return {
-    meta: `${p.rowCount.toLocaleString()} rows · ${p.columns.length} columns`,
+    meta: `${p.rowCount.toLocaleString()} rows, ${p.columns.length} columns`,
     rowMeta: p.rowCount.toLocaleString(),
   };
 }

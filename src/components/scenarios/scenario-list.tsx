@@ -1,14 +1,14 @@
 "use client";
 
-import { ArrowRight, LayoutGrid, List, Timer } from "lucide-react";
-import { motion } from "motion/react";
+import { LayoutGrid, List, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import type { Status } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import { groupByTrack } from "@/lib/ui/home";
@@ -53,16 +53,13 @@ const VIEW_KEY = "fde-sim:scenario-view";
 
 type View = "grid" | "list";
 
-/** Cards slide to their new place; sizes snap, so text never stretches mid-move. */
-const LAYOUT_SPRING = { type: "spring", duration: 0.38, bounce: 0 } as const;
-
 function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   const options = [
     { id: "grid" as const, label: "Grid view", Icon: LayoutGrid },
     { id: "list" as const, label: "List view", Icon: List },
   ];
   return (
-    <fieldset className="m-0 flex h-9 min-w-0 items-center rounded-lg border border-rule bg-sheet p-0.5">
+    <fieldset className="m-0 flex h-9 min-w-0 items-center rounded-md border border-rule bg-sheet p-0.5">
       <legend className="sr-only">Scenario layout</legend>
       {options.map(({ id, label, Icon }) => {
         const active = view === id;
@@ -75,17 +72,12 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
             title={label}
             onClick={() => onChange(id)}
             className={cn(
-              "relative flex h-full w-8 items-center justify-center rounded-md transition-[color,transform] duration-150 active:scale-[0.94]",
+              "relative flex h-full w-8 items-center justify-center rounded-[4px] transition-[color,transform] duration-150 active:scale-[0.94]",
               active ? "text-ink" : "text-ink-faint hover:text-ink"
             )}
           >
             {active && (
-              <motion.span
-                layoutId="scenario-view"
-                aria-hidden="true"
-                className="absolute inset-0 rounded-md bg-ink/[0.07]"
-                transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
-              />
+              <span aria-hidden="true" className="absolute inset-0 rounded-[4px] bg-ink/[0.07]" />
             )}
             <Icon className="relative size-4" strokeWidth={1.8} />
           </button>
@@ -107,19 +99,123 @@ function describeStatus(item: ScenarioItem, validating: boolean): { status: Stat
   return { status: "ok", text: "Ready" };
 }
 
+interface MenuItem {
+  label: string;
+  ariaLabel?: string;
+  title?: string;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+
+/** A quiet `⋯` button that opens a small menu of secondary actions. */
+const enabledMenuItems = (menu: HTMLElement | null) =>
+  Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+
+function OverflowMenu({ label, items, busy }: { label: string; items: MenuItem[]; busy: boolean }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    enabledMenuItems(menuRef.current)[0]?.focus();
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const onMenuKeyDown = (e: React.KeyboardEvent) => {
+    const all = enabledMenuItems(menuRef.current);
+    if (all.length === 0) return;
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    let next: number | null = null;
+    if (e.key === "ArrowDown") next = (at + 1) % all.length;
+    else if (e.key === "ArrowUp") next = (at - 1 + all.length) % all.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = all.length - 1;
+    else if (e.key === "Tab") setOpen(false);
+    if (next === null) return;
+    e.preventDefault();
+    all[next]?.focus();
+  };
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-busy={busy || undefined}
+        disabled={busy || items.every((item) => item.disabled)}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+          e.preventDefault();
+          setOpen(true);
+        }}
+        className={buttonClass("quiet", "w-8 px-0")}
+      >
+        {busy ? <Spinner /> : <MoreHorizontal className="size-4" strokeWidth={1.8} />}
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+          className="absolute top-full right-0 z-20 mt-1 grid min-w-40 animate-fade-in rounded-lg border border-rule bg-sheet p-1 shadow-float"
+        >
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              aria-label={item.ariaLabel}
+              title={item.title}
+              disabled={item.disabled}
+              onClick={() => {
+                setOpen(false);
+                triggerRef.current?.focus();
+                item.onSelect();
+              }}
+              className="rounded-md px-2.5 py-1.5 text-left text-[13.5px] whitespace-nowrap text-ink hover:bg-ink/[0.05] focus-visible:bg-ink/[0.05] disabled:text-ink-faint disabled:hover:bg-transparent"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ScenarioRow({
   item,
-  index,
   validating,
   onRevalidate,
   onVerify,
   view,
-  animateLayout,
 }: {
   item: ScenarioItem;
-  index: number;
   view: View;
-  animateLayout: boolean;
   validating: boolean;
   onRevalidate: () => Promise<void>;
   onVerify: () => Promise<void>;
@@ -149,26 +245,27 @@ function ScenarioRow({
           : "neutral";
   const busyStatus = validating || item.status.generating;
 
-  const pills = (
-    <>
-      {item.difficulty && (
-        <Pill tone={DIFFICULTY_TONE[item.difficulty]}>
-          <span className="capitalize">{item.difficulty}</span>
-        </Pill>
+  const meta = (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-muted">
+      {item.difficulty && <span className="capitalize">{item.difficulty}</span>}
+      {item.domain && <span>{item.domain}</span>}
+      {item.timers && (
+        <span className="tabular-nums" title="Default timers: Part 1 + Part 2">
+          {item.timers.part1Minutes} + {item.timers.part2Minutes} min
+        </span>
       )}
-      {item.domain && <Pill>{item.domain}</Pill>}
       {item.status.local && <Pill>Local</Pill>}
-    </>
+    </span>
   );
   const statusPill = (
-    <Pill tone={tone} dot live={busyStatus}>
+    <Pill tone={tone} dot>
       {busyStatus ? <Shimmer className="text-[11.5px]">{text}</Shimmer> : text}
     </Pill>
   );
   const notices = (
     <>
       {errors.length > 0 && !validating && (
-        <details className="disclosure mt-4 rounded-lg bg-stop-soft px-3.5 py-2.5 text-[13px] text-stop">
+        <details className="disclosure mt-4 rounded-md bg-stop-soft px-3.5 py-2.5 text-[13px] text-stop">
           <summary className="font-medium">
             {errors.length} problem{errors.length > 1 ? "s" : ""} found
           </summary>
@@ -193,122 +290,101 @@ function ScenarioRow({
   );
   const persona = item.persona && (
     <span className="flex min-w-0 items-center gap-2.5">
-      <Avatar name={item.persona.name} size={30} />
-      <span className="min-w-0 text-[12.5px] leading-tight">
+      <Avatar name={item.persona.name} size={28} />
+      <span className="min-w-0 text-[13px] leading-tight">
         <span className="block truncate font-medium text-ink">{item.persona.name}</span>
-        <span className="block truncate text-ink-faint">
+        <span className="block truncate text-ink-muted">
           {item.persona.title}, {item.persona.company}
         </span>
       </span>
     </span>
   );
-  const timers = item.timers && (
-    <span
-      className="flex shrink-0 items-center gap-1 font-mono text-[12px] text-ink-faint tabular-nums"
-      title="Default timers: Part 1 + Part 2"
-    >
-      <Timer className="size-3.5" strokeWidth={1.8} />
-      {item.timers.part1Minutes}+{item.timers.part2Minutes}m
-    </span>
-  );
+  const menuItems: MenuItem[] = [
+    {
+      label: "Re-validate",
+      ariaLabel: `Re-validate ${item.title}`,
+      title: "Run validation again",
+      disabled: validating || item.status.generating || busy !== null,
+      onSelect: () => void run("revalidate", onRevalidate)(),
+    },
+  ];
   const actions = (
     <>
-      <Button
-        variant="quiet"
-        onClick={run("revalidate", onRevalidate)}
-        busy={busy === "revalidate"}
-        disabled={validating || item.status.generating}
-        title="Run validation again"
-        aria-label={`Re-validate ${item.title}`}
-        className="px-2.5 text-[13px]"
-      >
-        Re-validate
-      </Button>
-      {view === "grid" && <span className="flex-1" />}
       {canVerify && (
-        <Button busy={busy === "verify"} onClick={run("verify", onVerify)}>
+        <Button
+          busy={busy === "verify"}
+          disabled={busy !== null}
+          onClick={() => void run("verify", onVerify)()}
+        >
           Mark verified
         </Button>
       )}
+      <OverflowMenu
+        label={`More actions for ${item.title}`}
+        items={menuItems}
+        busy={busy === "revalidate"}
+      />
       {item.status.playable && !validating && (
         <Link
           href={`/scenarios/${item.id}`}
           aria-label={`Start ${item.title}`}
-          className={buttonClass("primary", "group/start pr-3")}
+          className={buttonClass("primary")}
         >
           Start
-          <ArrowRight
-            className="size-3.5 transition-transform duration-200 group-hover/start:translate-x-0.5"
-            strokeWidth={2.2}
-          />
         </Link>
       )}
     </>
   );
 
+  if (view === "grid") {
+    return (
+      <li className="relative flex min-w-0 flex-col bg-paper p-5">
+        <div className="flex items-start gap-3">
+          {meta}
+          <span className="flex-1" />
+          {statusPill}
+        </div>
+        <h4 className="mt-3 text-[16.5px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+          {item.title}
+        </h4>
+        {item.summary && (
+          <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
+            {item.summary}
+          </p>
+        )}
+        {notices}
+        <div className="flex-1" />
+        <div className="mt-5 flex items-center gap-2">
+          <span className="min-w-0 flex-1">{persona}</span>
+          {actions}
+        </div>
+      </li>
+    );
+  }
   return (
-    <motion.li
-      layout={animateLayout ? "position" : false}
-      transition={LAYOUT_SPRING}
-      className={cn(
-        "group relative flex min-w-0 animate-rise-in flex-col rounded-xl border border-rule bg-sheet transition-[border-color,box-shadow] duration-200 hover:border-rule-strong hover:shadow-card",
-        view === "grid" ? "p-5" : "px-5 py-4"
-      )}
-      // One entrance for the grid: cards settle in quick succession, only on first load.
-      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
-    >
-      {view === "grid" ? (
-        <div key="grid" className="flex flex-1 animate-fade-in flex-col">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {pills}
-            <span className="flex-1" />
-            {statusPill}
-          </div>
-          <h4 className="mt-3.5 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+    <li className="relative min-w-0 py-4">
+      <div className="flex items-center gap-5">
+        <div className="min-w-0 flex-1">
+          <h4 className="truncate text-[15px] leading-snug font-semibold tracking-[-0.015em]">
             {item.title}
           </h4>
-          {item.summary && (
-            <p className="mt-1.5 line-clamp-3 text-[14px] leading-relaxed text-ink-muted">
-              {item.summary}
-            </p>
-          )}
-          {notices}
-          <div className="flex-1" />
-          <div className="mt-5 flex items-center gap-3 border-t border-rule pt-4">
-            <span className="min-w-0 flex-1">{persona}</span>
-            {timers}
+          <div className="mt-1 flex min-w-0 items-center gap-3">
+            <span className="shrink-0">{meta}</span>
+            {item.summary && (
+              <p className="hidden min-w-0 truncate text-[13px] text-ink-muted md:block">
+                {item.summary}
+              </p>
+            )}
           </div>
-          <div className="mt-4 flex items-center gap-2">{actions}</div>
         </div>
-      ) : (
-        <div key="list" className="min-w-0 animate-fade-in">
-          <div className="flex items-center gap-5">
-            <div className="min-w-0 flex-1">
-              <h4 className="truncate text-[15.5px] leading-snug font-semibold tracking-[-0.015em]">
-                {item.title}
-              </h4>
-              <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
-                <span className="flex shrink-0 items-center gap-1.5">{pills}</span>
-                {item.summary && (
-                  <p className="ml-1.5 min-w-0 truncate text-[13.5px] text-ink-muted">
-                    {item.summary}
-                  </p>
-                )}
-              </div>
-            </div>
-            <span className="hidden w-[220px] shrink-0 lg:block">{persona}</span>
-            <span className="hidden md:block">{timers}</span>
-            <span className="shrink-0">{statusPill}</span>
-            <div className="flex shrink-0 items-center gap-2">{actions}</div>
-          </div>
-          {notices}
-        </div>
-      )}
-    </motion.li>
+        <span className="hidden w-[220px] shrink-0 lg:block">{persona}</span>
+        <span className="shrink-0">{statusPill}</span>
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      </div>
+      {notices}
+    </li>
   );
 }
-
-const DIFFICULTY_TONE = { easy: "ledger", medium: "neutral", hard: "flag" } as const;
 
 const REVIEW_CHECKLIST = [
   "The brief reads like a real client, and the task fits in 15 + 30 minutes.",
@@ -320,20 +396,15 @@ const REVIEW_CHECKLIST = [
 
 function ReviewChecklist({ id }: { id: string }) {
   return (
-    <details className="disclosure mt-4 rounded-lg border border-flag/30 bg-flag-soft/60 px-3.5 py-2.5 text-[13px]">
+    <details className="disclosure mt-4 rounded-md border border-flag/30 bg-flag-soft/60 px-3.5 py-2.5 text-[13px]">
       <summary className="font-medium text-flag">Review before you trust it</summary>
       <p className="mt-2 text-ink-muted">
         This scenario wasn't written or checked by a person yet. Open{" "}
         <code className="font-mono">scenarios/{id}/</code> and check:
       </p>
-      <ul className="mt-2 grid gap-1.5">
+      <ul className="mt-2 grid list-disc gap-1.5 pl-5 marker:text-ink-muted">
         {REVIEW_CHECKLIST.map((item) => (
-          <li key={item} className="flex gap-2">
-            <span aria-hidden="true" className="text-ink-faint">
-              ☐
-            </span>
-            {item}
-          </li>
+          <li key={item}>{item}</li>
         ))}
       </ul>
       <p className="mt-2 text-ink-muted">
@@ -348,15 +419,12 @@ export function ScenarioList() {
   const [error, setError] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [view, setView] = useState<View>("grid");
-  // Restoring the saved view on load shouldn't animate; only the user's own switches do.
-  const [animateLayout, setAnimateLayout] = useState(false);
 
   useEffect(() => {
     if (safeStorage.get(VIEW_KEY) === "list") setView("list");
   }, []);
 
   const changeView = (next: View) => {
-    setAnimateLayout(true);
     setView(next);
     safeStorage.set(VIEW_KEY, next);
   };
@@ -417,14 +485,19 @@ export function ScenarioList() {
   const count = data?.scenarios.length ?? 0;
   const ready = data?.scenarios.filter((x) => x.status.playable).length ?? 0;
 
+  const listClass =
+    view === "grid"
+      ? "grid gap-px border-y border-rule bg-rule md:grid-cols-2 md:[&>li:last-child:nth-child(odd)]:col-span-2"
+      : "divide-y divide-rule border-y border-rule";
+
   return (
-    <section aria-labelledby="scenarios-heading" className="mt-12">
-      <div className="mb-4 flex items-end justify-between gap-4">
+    <section aria-labelledby="scenarios-heading" className="mt-12 border-t border-rule-strong">
+      <div className="flex items-center justify-between gap-4 py-3">
         <div>
-          <h2 id="scenarios-heading" className="text-[18px] font-semibold tracking-[-0.02em]">
+          <h2 id="scenarios-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
             Scenarios
           </h2>
-          <p className="mt-0.5 text-[13px] text-ink-muted">
+          <p className="mt-0.5 text-[13px] text-ink-muted tabular-nums">
             {data ? `${ready} of ${count} ready to play` : "Checking scenarios…"}
           </p>
         </div>
@@ -438,7 +511,7 @@ export function ScenarioList() {
       {error && (
         <div
           role="alert"
-          className="mb-4 flex items-center justify-between gap-6 rounded-xl border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mb-4 flex items-center justify-between gap-6 rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           <p>Couldn't load scenarios: {error}</p>
           <Button onClick={() => void load()}>Try again</Button>
@@ -447,7 +520,7 @@ export function ScenarioList() {
       {data?.validation.infraError && (
         <p
           role="alert"
-          className="mb-4 rounded-xl border border-flag/25 bg-flag-soft px-4 py-3 text-[14px] text-flag"
+          className="mb-4 rounded-md border border-flag/25 bg-flag-soft px-4 py-3 text-[14px] text-flag"
         >
           Scenarios can't be validated right now: {data.validation.infraError} Fix it in Settings
           and this page will retry.
@@ -460,34 +533,30 @@ export function ScenarioList() {
       />
       {!data && !error && <ScenarioSkeleton />}
       {data && data.scenarios.length === 0 && (
-        <div className="rounded-xl border border-dashed border-rule-strong px-8 py-12 text-center">
-          <p className="text-[15px] font-medium">No scenarios yet</p>
-          <p className="mt-1 text-[14px] text-ink-muted">
-            Generate one, or add a folder under <code className="font-mono">scenarios/</code>.
-          </p>
-        </div>
+        <p className="py-2 text-[14px] text-ink-muted">
+          No scenarios yet. Generate one, or add a folder under{" "}
+          <code className="font-mono">scenarios/</code>.
+        </p>
       )}
       {data && data.scenarios.length > 0 && (
-        <div className="grid gap-10">
+        <div className="mt-3 grid gap-10">
           {groups.map((group) => (
             <section key={group.id} aria-labelledby={`track-${group.id}`}>
               <div className="mb-3">
                 <h3
                   id={`track-${group.id}`}
-                  className="text-[15px] font-semibold tracking-[-0.015em]"
+                  className="text-[14px] font-semibold tracking-[-0.01em]"
                 >
                   {group.title}
                 </h3>
                 <p className="mt-0.5 text-[13px] text-ink-muted">{group.description}</p>
               </div>
-              <ul className={cn("grid", view === "grid" ? "gap-4 md:grid-cols-2" : "gap-2.5")}>
+              <ul className={listClass}>
                 {group.items.map((item) => (
                   <ScenarioRow
                     key={item.id}
                     item={item}
-                    index={data.scenarios.indexOf(item)}
                     view={view}
-                    animateLayout={animateLayout}
                     validating={validating.has(item.id)}
                     onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
                     onVerify={() =>
@@ -500,11 +569,7 @@ export function ScenarioList() {
                   />
                 ))}
                 {group.id === "assessment" && (
-                  <motion.li
-                    layout={animateLayout ? "position" : false}
-                    transition={LAYOUT_SPRING}
-                    className="min-w-0"
-                  >
+                  <li className={cn("min-w-0", view === "grid" && "bg-paper")}>
                     <button
                       type="button"
                       onClick={() => {
@@ -514,13 +579,13 @@ export function ScenarioList() {
                           ?.scrollIntoView({ behavior: "smooth", block: "start" });
                       }}
                       className={cn(
-                        "flex w-full rounded-xl border border-dashed border-rule-strong text-left transition-[border-color,background-color] duration-200 hover:border-ledger/50 hover:bg-sheet",
+                        "group/new flex w-full text-left",
                         view === "grid"
-                          ? "h-full min-h-[200px] flex-col justify-end p-5"
-                          : "items-baseline gap-3 px-5 py-3.5"
+                          ? "h-full min-h-[180px] flex-col justify-end p-5 transition-colors duration-150 hover:bg-sheet"
+                          : "items-baseline gap-3 py-3.5"
                       )}
                     >
-                      <span className="shrink-0 text-[15px] font-semibold tracking-[-0.015em]">
+                      <span className="shrink-0 text-[15px] font-semibold tracking-[-0.015em] group-hover/new:underline group-hover/new:underline-offset-4">
                         New scenario
                       </span>
                       <span
@@ -533,7 +598,7 @@ export function ScenarioList() {
                         before you can play it.
                       </span>
                     </button>
-                  </motion.li>
+                  </li>
                 )}
               </ul>
             </section>
@@ -546,24 +611,28 @@ export function ScenarioList() {
 
 function ScenarioSkeleton() {
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" className="mt-3">
       <span className="sr-only" role="status">
         Loading scenarios
       </span>
-      <ul className="grid gap-4 md:grid-cols-2">
+      <Skeleton className="mb-3 h-4 w-28" />
+      <ul className="grid gap-px border-y border-rule bg-rule md:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <li key={i} className="rounded-xl border border-rule bg-sheet p-5">
-            <div className="flex gap-1.5">
+          <li key={i} className="bg-paper p-5">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-3.5 w-14" />
+              <Skeleton className="h-3.5 w-24" />
+              <span className="flex-1" />
               <Skeleton className="h-[22px] w-20 rounded-full" />
-              <Skeleton className="h-[22px] w-28 rounded-full" />
             </div>
-            <Skeleton className="mt-4 h-5 w-64" />
+            <Skeleton className="mt-3.5 h-5 w-64" />
             <SkeletonText lines={3} className="mt-3" />
-            <div className="mt-5 flex items-center gap-2.5 border-t border-rule pt-4">
-              <Skeleton className="size-[30px] rounded-full" />
+            <div className="mt-5 flex items-center gap-2.5">
+              <Skeleton className="size-7 rounded-full" />
               <Skeleton className="h-3 w-40" />
+              <span className="flex-1" />
+              <Skeleton className="h-8 w-16" />
             </div>
-            <Skeleton className="mt-4 h-8 w-full" />
           </li>
         ))}
       </ul>

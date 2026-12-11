@@ -32,7 +32,7 @@ export function ClientChat({
                 {m.unprompted && (
                   <p
                     className={cn(
-                      "mb-2 flex items-center gap-2 rounded-lg border border-flag/30 bg-flag-soft px-3 py-2 text-[13px] font-medium text-ink",
+                      "mb-2 flex items-center gap-2 rounded-md border border-flag/30 bg-flag-soft px-3 py-2 text-[13px] font-medium text-ink",
                       isNew(i) && "animate-rise-in"
                     )}
                   >

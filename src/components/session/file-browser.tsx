@@ -9,7 +9,7 @@ export interface BrowserFile {
   /** Path as the candidate sees it, e.g. `data/payments.csv`. */
   path: string;
   kind: "text" | "table" | "code" | "json";
-  /** Facts shown in the open file's header, e.g. "1,148 rows · 6 columns". */
+  /** Facts shown in the open file's header, e.g. "1,148 rows, 6 columns". */
   meta?: string;
   /** A compact fact on the right of the file's row, e.g. "1,148". */
   rowMeta?: string;

@@ -32,7 +32,10 @@ export function PageHeader({
   );
 }
 
-/** A titled surface: the standard container for a group of settings or results. */
+/**
+ * A titled ledger section: a heading on a strong rule, then its rows. It sits on the page, so it
+ * has no box or shadow; boxes and shadows are for things that float (dialogs, menus, toasts).
+ */
 export function Card({
   title,
   description,
@@ -51,12 +54,9 @@ export function Card({
   id?: string;
 }) {
   return (
-    <section
-      aria-labelledby={id}
-      className={cn("rounded-xl border border-rule bg-sheet shadow-card", className)}
-    >
+    <section aria-labelledby={id} className={cn("border-t border-rule-strong", className)}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
+        <div className="flex items-center justify-between gap-4 py-3">
           <div className="min-w-0">
             {title && (
               <h2 id={id} className="text-[15px] font-semibold tracking-[-0.015em]">
@@ -68,7 +68,7 @@ export function Card({
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={cn("px-5 py-4", bodyClassName)}>{children}</div>
+      <div className={cn("pb-4", bodyClassName)}>{children}</div>
     </section>
   );
 }

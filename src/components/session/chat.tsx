@@ -191,7 +191,7 @@ export function Bubble({
       </span>
       <div
         className={cn(
-          "max-w-[88%] rounded-lg px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap transition-opacity duration-200",
+          "max-w-[88%] rounded-md px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap transition-opacity duration-200",
           from === "user" && "bg-ledger-soft text-ink",
           from === "other" && "border border-rule bg-sheet",
           from === "error" && "bg-stop-soft text-stop",

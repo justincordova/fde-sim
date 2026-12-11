@@ -50,7 +50,7 @@ function Score({ value, strong = false }: { value: number | null | undefined; st
   return (
     <span
       className={cn(
-        "font-mono tabular-nums",
+        "tabular-nums",
         strong && "text-[15px] font-medium",
         value >= 3.5 ? "text-ledger" : value < 2.5 ? "text-stop" : "text-ink"
       )}
@@ -103,7 +103,6 @@ function Progress({
   const line = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
     .join(" ");
-  const area = `${line} L${x(ordered.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
   const active = hover === null ? null : points[hover];
 
   return (
@@ -118,17 +117,11 @@ function Progress({
           {toggle}
         </span>
       }
-      bodyClassName="px-3 pt-3 pb-2"
+      bodyClassName="pt-1 pb-2"
     >
       <div ref={box} className="relative" style={{ height: CHART_H }}>
         {width > 0 && (
           <svg width={width} height={CHART_H} role="img" aria-label="Overall score by session">
-            <defs>
-              <linearGradient id="score-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="var(--ledger)" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="var(--ledger)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
             {[0, 1, 2, 3, 4, 5].map((v) => (
               <g key={v}>
                 <line
@@ -143,13 +136,12 @@ function Progress({
                   x={PAD.left - 10}
                   y={y(v) + 3.5}
                   textAnchor="end"
-                  className="fill-ink-faint font-mono text-[10px]"
+                  className="fill-ink-muted text-[10px] tabular-nums"
                 >
                   {v}
                 </text>
               </g>
             ))}
-            <path d={area} fill="url(#score-fill)" className="animate-fade-in" />
             <path
               d={line}
               fill="none"
@@ -157,8 +149,6 @@ function Progress({
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
-              pathLength={1}
-              className="[animation:line-draw_900ms_var(--ease-out)_both] [stroke-dasharray:1]"
             />
             {points.map((p, i) => {
               const other = p.item.grade?.graderModel !== latestModel;
@@ -203,7 +193,7 @@ function Progress({
             className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full animate-fade-in rounded-lg border border-rule bg-sheet px-3 py-2 text-[12px] whitespace-nowrap shadow-float"
             style={{ left: active.x, top: active.y - 10 }}
           >
-            <span className="font-mono text-[14px] font-medium tabular-nums">
+            <span className="text-[14px] font-medium tabular-nums">
               {(active.item.grade?.overall ?? 0).toFixed(1)}
             </span>
             <span className="ml-2 text-ink-muted">{active.item.scenarioTitle}</span>
@@ -258,9 +248,9 @@ export function HistoryList() {
   if (!items) return <HistorySkeleton />;
   if (items.length === 0) {
     return (
-      <div className="mt-10 animate-fade-in rounded-md border border-dashed border-rule-strong px-8 py-12 text-center">
+      <div className="mt-10 animate-fade-in border-t border-rule-strong pt-6">
         <h2 className="text-[17px] font-semibold tracking-[-0.01em]">No sessions yet</h2>
-        <p className="mx-auto mt-1 max-w-[46ch] text-[14px] text-ink-muted">
+        <p className="mt-1 max-w-[52ch] text-[14px] text-ink-muted">
           Finished sessions show up here with their grade, and your scores over time once you have
           two.
         </p>
@@ -276,7 +266,7 @@ export function HistoryList() {
   const hasAbandoned = items.some((i) => i.state === "abandoned");
 
   return (
-    <div className="mt-8 grid gap-5">
+    <div className="mt-8 grid gap-10">
       <Progress
         items={progress}
         latestModel={latestModel}
@@ -302,8 +292,8 @@ export function HistoryList() {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[13.5px]">
             <thead>
-              <tr className="border-b border-rule bg-sheet-2/50 text-left text-[12px] text-ink-faint">
-                <th className="py-2.5 pr-4 pl-5 font-normal">Date</th>
+              <tr className="border-b border-rule text-left text-[12.5px] text-ink-muted">
+                <th className="py-2.5 pr-4 font-normal">Date</th>
                 <th className="py-2.5 pr-4 font-normal">Scenario</th>
                 <th className="py-2.5 pr-4 font-normal">Track</th>
                 <th className="py-2.5 pr-4 text-right font-normal">Overall</th>
@@ -316,16 +306,16 @@ export function HistoryList() {
                     {SHORT[d]}
                   </th>
                 ))}
-                <th className="py-2.5 pr-5 pl-3 font-normal">Grader</th>
+                <th className="py-2.5 pl-3 font-normal">Grader</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  className="border-b border-rule align-baseline transition-colors duration-100 last:border-b-0 hover:bg-sheet-2/60"
+                  className="border-b border-rule align-baseline transition-colors duration-100 last:border-b-0 hover:bg-sheet-2/50"
                 >
-                  <td className="py-3 pr-4 pl-5 whitespace-nowrap text-ink-muted">
+                  <td className="py-3 pr-4 whitespace-nowrap text-ink-muted tabular-nums">
                     {dateFormat.format(new Date(item.createdAt))}
                   </td>
                   <td className="py-2.5 pr-4">
@@ -390,7 +380,7 @@ export function HistoryList() {
                       </td>
                     ))
                   )}
-                  <td className="py-3 pr-5 pl-3 font-mono text-[12px] text-ink-faint">
+                  <td className="py-3 pl-3 font-mono text-[12px] text-ink-muted">
                     {item.grade?.graderModel ?? ""}
                   </td>
                 </tr>
@@ -409,15 +399,15 @@ function HistorySkeleton() {
       <span className="sr-only" role="status">
         Loading your sessions
       </span>
-      <Skeleton className="h-[232px] w-full rounded-xl" />
-      <div className="rounded-xl border border-rule bg-sheet">
-        <div className="border-b border-rule px-5 py-4">
+      <Skeleton className="h-[232px] w-full rounded-md" />
+      <div className="border-t border-rule-strong">
+        <div className="py-4">
           <Skeleton className="h-4 w-24" />
         </div>
         {[0, 1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="flex items-center gap-6 border-b border-rule px-5 py-3.5 last:border-b-0"
+            className="flex items-center gap-6 border-b border-rule py-3.5 last:border-b-0"
           >
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="h-3.5 w-64" />

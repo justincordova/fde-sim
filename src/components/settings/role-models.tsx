@@ -165,11 +165,8 @@ export function RoleModels({
   };
 
   return (
-    <section
-      aria-labelledby="models-heading"
-      className="rounded-xl border border-rule bg-sheet shadow-card"
-    >
-      <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
+    <section aria-labelledby="models-heading" className="border-t border-rule-strong">
+      <div className="flex items-center justify-between gap-4 py-3">
         <h2 id="models-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
           Models for each role
         </h2>
@@ -193,7 +190,7 @@ export function RoleModels({
       {error && (
         <div
           role="alert"
-          className="mx-5 mt-4 flex items-center justify-between rounded-lg bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mt-1 flex items-center justify-between rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           <span>{error}</span>
           <Button onClick={onRetry}>Try again</Button>
@@ -201,14 +198,14 @@ export function RoleModels({
       )}
 
       {response?.autoConfigured && draft && !dirty && (
-        <p className="mx-5 mt-4 text-[14px] text-ink-muted">
+        <p className="mt-1 text-[14px] text-ink-muted">
           Set up automatically for {PROVIDER_LABELS[draft.roles.client.provider]}. Test each role
           before your first session.
         </p>
       )}
 
       {response && !response.config && !draft && (
-        <div className="max-w-[70ch] px-5 py-5">
+        <div className="max-w-[70ch] py-4">
           <p className="text-[15px] leading-relaxed">
             No AI provider is ready yet. Fix one of the AI access checks above and check again, or
             pick a provider to start from.
@@ -230,7 +227,7 @@ export function RoleModels({
       )}
 
       {draft && (
-        <table className="w-full border-collapse text-left text-[14px] [&_td:last-child]:pr-5 [&_th:first-child]:pl-5">
+        <table className="w-full border-collapse text-left text-[14px] [&_td:last-child]:pr-0 [&_th:first-child]:pl-0">
           <thead>
             <tr className="text-[12px] text-ink-faint">
               <th scope="col" className="w-[24%] py-3 font-medium">

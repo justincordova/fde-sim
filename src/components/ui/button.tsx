@@ -5,8 +5,7 @@ import { Spinner } from "./spinner";
 type Variant = "primary" | "secondary" | "quiet" | "danger";
 
 const VARIANTS: Record<Variant, string> = {
-  primary:
-    "bg-ledger text-on-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(var(--shadow-tint)/0.12)] hover:bg-ledger-strong disabled:bg-rule-strong disabled:shadow-none",
+  primary: "bg-ledger text-on-accent hover:bg-ledger-strong disabled:bg-rule-strong",
   secondary:
     "border border-rule-strong bg-sheet text-ink hover:border-ink-faint hover:bg-paper/60 disabled:text-ink-faint disabled:hover:border-rule-strong disabled:hover:bg-sheet",
   quiet:

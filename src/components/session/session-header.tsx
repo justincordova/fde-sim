@@ -24,19 +24,22 @@ export function SessionHeader({
   const deadline =
     s.state === "part1" ? s.part1.deadline : s.state === "part2" ? s.part2.deadline : null;
   const limitMinutes = s.state === "part2" ? s.timers.part2Minutes : s.timers.part1Minutes;
+  const live = s.state === "part1" || s.state === "between" || s.state === "part2";
 
   return (
     <div className="relative border-b border-rule bg-sheet">
       <div className="mx-auto flex max-w-[1600px] items-center gap-6 px-6 py-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-[12px] text-ink-faint">
-            <Pill
-              tone={s.scenario.track === "practice" ? "ledger" : "flag"}
-              className="h-[18px] px-1.5 text-[10.5px]"
-            >
-              {s.scenario.track === "practice" ? "Practice" : "Assessment"}
-            </Pill>
-          </p>
+          {!live && (
+            <p className="flex items-center gap-2 truncate text-[12px] text-ink-faint">
+              <Pill
+                tone={s.scenario.track === "practice" ? "ledger" : "flag"}
+                className="h-[18px] px-1.5 text-[10.5px]"
+              >
+                {s.scenario.track === "practice" ? "Practice" : "Assessment"}
+              </Pill>
+            </p>
+          )}
           <h1
             className="truncate text-[17px] font-semibold tracking-[-0.01em]"
             title={s.scenario.title}
@@ -48,7 +51,7 @@ export function SessionHeader({
           <CheckpointTimeline session={s} serverNow={serverNow} />
         )}
         {part && (
-          <span className="flex h-10 items-center rounded-lg border border-rule bg-sheet-2/50 px-3">
+          <span className="flex h-10 items-center">
             <Countdown
               label={part}
               deadline={deadline}
@@ -87,7 +90,7 @@ export function SessionHeader({
               <HandInWarnings warnings={part2Warnings(s)} />
             </ConfirmButton>
           )}
-          {(s.state === "part1" || s.state === "between" || s.state === "part2") && (
+          {live && (
             <ConfirmButton
               label="Abandon"
               variant="quiet"
@@ -132,7 +135,7 @@ function part2Warnings(s: PublicSession): string[] {
 function HandInWarnings({ warnings }: { warnings: string[] }) {
   if (warnings.length === 0) return null;
   return (
-    <ul className="grid gap-1 rounded-lg bg-flag-soft px-3 py-2 text-flag">
+    <ul className="grid gap-1 rounded-md bg-flag-soft px-3 py-2 text-flag">
       {warnings.map((w) => (
         <li key={w}>{w}</li>
       ))}

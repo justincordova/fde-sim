@@ -83,11 +83,8 @@ export function SetupCheck({
 }) {
   const [signingIn, setSigningIn] = useState<LoginProvider | null>(null);
   return (
-    <section
-      aria-labelledby="setup-heading"
-      className="rounded-xl border border-rule bg-sheet shadow-card"
-    >
-      <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
+    <section aria-labelledby="setup-heading" className="border-t border-rule-strong">
+      <div className="flex items-center justify-between gap-4 py-3">
         <h2 id="setup-heading" className="text-[15px] font-semibold tracking-[-0.015em]">
           Setup check
         </h2>
@@ -106,18 +103,18 @@ export function SetupCheck({
       {error && (
         <p
           role="alert"
-          className="mx-5 mt-4 rounded-lg bg-stop-soft px-4 py-3 text-[14px] text-stop"
+          className="mt-1 rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
         >
           The setup check couldn't run: {error}
         </p>
       )}
 
-      <div className="grid gap-x-10 px-5 pb-2 lg:grid-cols-2">
+      <div className="grid gap-x-10 pb-2 lg:grid-cols-2">
         {GROUPS.map((group) => {
           const items = report?.items.filter((i) => i.group === group.id) ?? [];
           return (
             <div key={group.id}>
-              <h3 className="pt-4 pb-1 text-[12px] font-medium text-ink-faint">{group.title}</h3>
+              <h3 className="pt-2 pb-1 text-[13px] font-medium text-ink-muted">{group.title}</h3>
               <ul className="divide-y divide-rule" aria-busy={checking}>
                 {checking && !report
                   ? group.placeholder.map((label) => <PendingRow key={label} label={label} />)
@@ -128,7 +125,7 @@ export function SetupCheck({
         })}
       </div>
 
-      <p className="border-t border-rule bg-sheet-2/40 px-5 py-3 text-[12.5px] leading-relaxed text-ink-muted">
+      <p className="border-t border-rule py-3 text-[13px] leading-relaxed text-ink-muted">
         After editing <code className="font-mono">.env.local</code>, run{" "}
         <code className="font-mono">docker compose up -d</code>. A plain restart doesn't reload it.
       </p>

@@ -97,7 +97,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <fieldset className="flex rounded-lg border border-rule bg-sheet-2/60 p-0.5">
+    <fieldset className="flex rounded-lg bg-[var(--track)] p-0.5">
       <legend className="sr-only">Theme</legend>
       {OPTIONS.map(({ id, label, Icon }) => (
         <button
@@ -109,7 +109,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
           className={cn(
             "flex h-7 flex-1 items-center justify-center rounded-md transition-[background-color,color,box-shadow] duration-150",
             choice === id
-              ? "bg-sheet text-ink shadow-card ring-1 ring-rule"
+              ? "bg-[var(--raised)] text-ink shadow-[0_1px_2px_rgb(var(--shadow-tint)/0.12),0_0_0_1px_var(--raised-edge)]"
               : "text-ink-faint hover:text-ink"
           )}
         >

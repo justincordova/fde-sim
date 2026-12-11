@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ScenarioList } from "@/components/scenarios/scenario-list";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonClass } from "@/components/ui/button";
+import { Card } from "@/components/ui/page-header";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import type { HistoryItem } from "@/lib/grading/history";
 import { DIMENSION_LABELS } from "@/lib/grading/score";
@@ -15,7 +16,6 @@ import {
 } from "@/lib/scenarios/schema";
 import { pickNextScenario } from "@/lib/ui/home";
 import { api } from "@/utils/api-client";
-import { cn } from "@/utils/cn";
 
 interface Current {
   id: string;
@@ -77,23 +77,16 @@ function NextUp({
         ? "Part 1 is handed in. Part 2 starts soon."
         : `${part} is running${left === null ? "" : `, about ${left} min left`}.`;
     return (
-      <section className="flex flex-col rounded-xl border border-ledger/35 bg-sheet p-6">
-        <p className="flex items-center gap-2 text-[12px] font-medium text-ledger">
-          <span className="relative flex size-1.5">
-            <span className="absolute inset-0 animate-ping rounded-full bg-ledger opacity-50 motion-reduce:hidden" />
-            <span className="relative size-1.5 rounded-full bg-ledger" />
-          </span>
+      <section className="border-t border-rule-strong pt-3">
+        <p className="flex items-center gap-2 text-[13px] font-medium text-ledger">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-ledger" />
           In progress
         </p>
-        <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
+        <h2 className="mt-3 text-[24px] leading-tight font-semibold tracking-[-0.03em] text-balance">
           {current.title}
         </h2>
-        <p className="mt-1 text-[14px] text-ink-muted">{status}</p>
-        <div className="flex-1" />
-        <Link
-          href={`/sessions/${current.id}`}
-          className={buttonClass("primary", "mt-6 self-start")}
-        >
+        <p className="mt-1.5 text-[14px] text-ink-muted">{status}</p>
+        <Link href={`/sessions/${current.id}`} className={buttonClass("primary", "mt-5")}>
           Resume
         </Link>
       </section>
@@ -101,11 +94,11 @@ function NextUp({
   }
   if (!scenarios || !items) {
     return (
-      <section className="rounded-xl border border-rule bg-sheet p-6">
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="mt-3 h-6 w-72" />
+      <section className="border-t border-rule-strong pt-3">
+        <Skeleton className="h-3.5 w-40" />
+        <Skeleton className="mt-3.5 h-7 w-80" />
         <SkeletonText lines={2} className="mt-3" />
-        <Skeleton className="mt-6 h-8 w-28" />
+        <Skeleton className="mt-5 h-8 w-32" />
       </section>
     );
   }
@@ -116,30 +109,35 @@ function NextUp({
   const next = pickNextScenario(scenarios, finishedPlays);
   if (!next) {
     return (
-      <section className="rounded-xl border border-dashed border-rule-strong p-6">
-        <h2 className="text-[17px] font-semibold">
+      <section className="border-t border-rule-strong pt-3">
+        <h2 className="text-[15px] font-semibold tracking-[-0.015em]">
           {checking ? "Checking scenarios…" : "Nothing to play yet"}
         </h2>
-        <p className="mt-1 text-[14px] text-ink-muted">
+        <p className="mt-1 max-w-[60ch] text-[14px] leading-relaxed text-ink-muted">
           {checking
             ? "Each scenario's code is run once to check it. This takes a minute on first start."
             : "Scenarios become playable once they pass validation. Check Settings if they're stuck."}
         </p>
+        {!checking && (
+          <Link href="/settings" className={buttonClass("secondary", "mt-4")}>
+            Open Settings
+          </Link>
+        )}
       </section>
     );
   }
   const played = plays(next.id);
   const best = played.reduce((m, i) => Math.max(m, i.grade?.overall ?? 0), 0);
   return (
-    <section className="flex flex-col rounded-xl border border-rule bg-sheet p-6">
-      <p className="text-[12px] text-ink-faint">
+    <section className="border-t border-rule-strong pt-3">
+      <p className="text-[13px] font-medium text-ink-muted">
         {played.length === 0
           ? next.track === "practice"
             ? "Up next: a short warm-up"
             : "Up next: one you haven't played"
           : `Up next: played ${played.length} time${played.length === 1 ? "" : "s"}, best ${best.toFixed(1)}`}
       </p>
-      <h2 className="mt-2 text-[20px] leading-snug font-semibold tracking-[-0.025em]">
+      <h2 className="mt-3 text-[24px] leading-tight font-semibold tracking-[-0.03em] text-balance">
         {next.title}
       </h2>
       {next.summary && (
@@ -147,8 +145,7 @@ function NextUp({
           {next.summary}
         </p>
       )}
-      <div className="flex-1" />
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div className="mt-5 flex flex-wrap items-center gap-4">
         <Link href={`/scenarios/${next.id}`} className={buttonClass("primary")}>
           Set up a session
         </Link>
@@ -163,7 +160,8 @@ function NextUp({
   );
 }
 
-function Figure({
+/** One statement line: a label with its detail on the left, the figure right-aligned. */
+function Line({
   label,
   children,
   detail,
@@ -173,29 +171,41 @@ function Figure({
   detail: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 px-5 py-4">
-      <p className="text-[12px] text-ink-faint">{label}</p>
-      <div className="mt-1.5 font-mono text-[24px] leading-none font-medium tracking-[-0.03em] tabular-nums">
-        {children}
-      </div>
-      <p className="mt-1.5 truncate text-[12.5px] text-ink-muted">{detail}</p>
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="min-w-0">
+        <span className="block text-[14px]">{label}</span>
+        <span className="block truncate text-[13px] text-ink-muted">{detail}</span>
+      </dt>
+      <dd className="shrink-0 text-right text-[15px] font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
 
-/** Your record in one panel: four figures in a grid, split by hairlines. */
+/** Your record as a short ledger: four statement lines split by hairlines. */
 function Record({ items }: { items: HistoryItem[] | null }) {
-  if (!items) return <Skeleton className="h-full min-h-[200px] rounded-xl" />;
+  if (!items) {
+    return (
+      <Card title="Your record" id="record-heading">
+        <div className="divide-y divide-rule border-t border-rule">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4 py-3">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3.5 w-8" />
+            </div>
+          ))}
+        </div>
+      </Card>
+    );
+  }
   const graded = items.filter(finished);
   if (graded.length === 0) {
     return (
-      <section className="flex flex-col justify-center rounded-xl border border-dashed border-rule-strong p-6">
-        <h2 className="text-[15px] font-semibold">No scores yet</h2>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">
-          Finish a session and its grade lands here, with your best score and the part of the rubric
-          to work on.
+      <Card title="Your record" id="record-heading">
+        <p className="max-w-[48ch] text-[14px] leading-relaxed text-ink-muted">
+          No scores yet. Finish a session and its grade lands here, with your best score and the
+          part of the rubric to work on.
         </p>
-      </section>
+      </Card>
     );
   }
   const overall = (i: HistoryItem) => i.grade?.overall ?? 0;
@@ -214,41 +224,38 @@ function Record({ items }: { items: HistoryItem[] | null }) {
   }
 
   return (
-    <section
-      aria-label="Your record"
-      className="grid grid-cols-2 rounded-xl border border-rule bg-sheet [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-rule [&>*:nth-child(odd)]:border-r [&>*:nth-child(odd)]:border-rule"
-    >
-      <Figure
-        label="Latest"
-        detail={
-          delta === null ? (
-            latest.scenarioTitle
-          ) : delta === 0 ? (
-            "Same as the one before"
-          ) : (
-            <span className={delta > 0 ? "text-ledger" : "text-stop"}>
-              {delta > 0 ? "Up" : "Down"} {Math.abs(delta).toFixed(1)} on the one before
-            </span>
-          )
-        }
-      >
-        <span className={scoreTone(overall(latest))}>{overall(latest).toFixed(1)}</span>
-      </Figure>
-      <Figure label="Best" detail={best.scenarioTitle}>
-        <span className={scoreTone(overall(best))}>{overall(best).toFixed(1)}</span>
-      </Figure>
-      <Figure label="Graded sessions" detail={`${items.length} started`}>
-        {graded.length}
-      </Figure>
-      <Figure
-        label="Weakest area"
-        detail={focus ? `Averaging ${focus.avg.toFixed(1)}` : "Not enough grades yet"}
-      >
-        <span className="font-sans text-[16px] font-semibold tracking-[-0.02em]">
+    <Card title="Your record" id="record-heading">
+      <dl className="divide-y divide-rule border-t border-rule">
+        <Line
+          label="Latest"
+          detail={
+            delta === null ? (
+              latest.scenarioTitle
+            ) : delta === 0 ? (
+              "Same as the one before"
+            ) : (
+              <span className={delta > 0 ? "text-ledger" : "text-stop"}>
+                {delta > 0 ? "Up" : "Down"} {Math.abs(delta).toFixed(1)} on the one before
+              </span>
+            )
+          }
+        >
+          <span className={scoreTone(overall(latest))}>{overall(latest).toFixed(1)}</span>
+        </Line>
+        <Line label="Best" detail={best.scenarioTitle}>
+          <span className={scoreTone(overall(best))}>{overall(best).toFixed(1)}</span>
+        </Line>
+        <Line label="Graded sessions" detail={`${items.length} started`}>
+          {graded.length}
+        </Line>
+        <Line
+          label="Weakest area"
+          detail={focus ? `Averaging ${focus.avg.toFixed(1)}` : "Not enough grades yet"}
+        >
           {focus ? DIMENSION_LABELS[focus.d].replace(/ (of|and) .*/, "") : "—"}
-        </span>
-      </Figure>
-    </section>
+        </Line>
+      </dl>
+    </Card>
   );
 }
 
@@ -309,11 +316,14 @@ export function Dashboard() {
         needs, then build the tool in Python.
       </p>
       {historyError && (
-        <p role="alert" className="mt-5 rounded-lg bg-stop-soft px-4 py-2.5 text-[14px] text-stop">
+        <p
+          role="alert"
+          className="mt-5 rounded-md border border-stop/25 bg-stop-soft px-4 py-2.5 text-[14px] text-stop"
+        >
           Couldn't load your past sessions, so this page may look empty: {historyError}
         </p>
       )}
-      <div className={cn("mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]")}>
+      <div className="mt-8 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <NextUp current={current} scenarios={scenarios} items={items} checking={checking} />
         <Record items={items} />
       </div>

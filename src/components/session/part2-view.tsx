@@ -98,7 +98,7 @@ function SampleJson({ sessionId }: { sessionId: string }) {
       ) : text === null ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <pre className="rounded-lg border border-rule bg-code p-3 font-mono text-[12px] leading-relaxed text-code-ink">
+        <pre className="rounded-md border border-rule bg-code p-3 font-mono text-[12px] leading-relaxed text-code-ink">
           {text}
         </pre>
       )}

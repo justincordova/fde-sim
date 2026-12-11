@@ -24,7 +24,7 @@ export function TestResults({
   return (
     <div>
       {running && (
-        <p className="sticky top-0 z-10 flex animate-fade-in items-center gap-3 border-b border-rule bg-sheet/95 px-3 py-2 backdrop-blur-sm">
+        <p className="sticky top-0 z-10 flex animate-fade-in items-center gap-3 border-b border-rule bg-sheet px-3 py-2">
           <Shimmer>Running the sample tests in a fresh container…</Shimmer>
         </p>
       )}

@@ -39,7 +39,7 @@ function Guide({ session }: { session: PublicSession }) {
   const plan = checkpointMinute(session, session.checkpoints.plan);
   const note = checkpointMinute(session, session.checkpoints.note);
   return (
-    <details className="disclosure relative mb-4 overflow-hidden rounded-xl border border-rule bg-sheet py-3 pr-4 pl-5 shadow-card before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-ledger">
+    <details open className="disclosure mb-4 border-y border-rule-strong py-3">
       <summary className="text-[14px] font-medium">
         What to do
         <span className="ml-2 font-normal text-ink-muted">

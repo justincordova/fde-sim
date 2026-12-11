@@ -35,7 +35,7 @@ export function DemoMode({ onChanged }: { onChanged: () => void }) {
   return (
     <section
       aria-labelledby="demo-heading"
-      className="flex items-start gap-5 rounded-xl border border-rule bg-sheet px-5 py-4 shadow-card"
+      className="flex items-start gap-5 border-t border-rule-strong pt-3 pb-4"
     >
       <div className="min-w-0 flex-1">
         <h2 id="demo-heading" className="text-[15px] font-semibold tracking-[-0.015em]">

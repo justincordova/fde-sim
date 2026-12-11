@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowRight,
   FlaskConical,
   History,
   House,
@@ -93,28 +92,21 @@ function SessionCard({ pathname }: { pathname: string }) {
   return (
     <Link
       href={`/sessions/${current.id}`}
-      className="group mx-3 mb-3 block animate-rise-in rounded-xl border border-rule bg-sheet p-3 shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-ledger/40 hover:shadow-lift"
+      className="group mx-3 mb-3 block border-t border-rule-strong px-2 pt-3 pb-1 transition-colors duration-150 hover:text-ledger"
     >
-      <span className="flex items-center gap-1.5 text-[11px] font-medium text-ledger">
-        <span className="relative flex size-1.5">
-          {!current.pausedAt && (
-            <span className="absolute inset-0 animate-ping rounded-full bg-ledger opacity-60 motion-reduce:hidden" />
-          )}
-          <span className="relative size-1.5 rounded-full bg-ledger" />
+      <span className="flex items-baseline justify-between gap-2 text-[12px] text-ink-muted">
+        <span className="flex items-center gap-1.5">
+          <span
+            className={cn("size-1.5 rounded-full", current.pausedAt ? "bg-flag" : "bg-ledger")}
+          />
+          {current.pausedAt ? "Paused" : STATE_LABEL[current.state]}
         </span>
-        {current.pausedAt ? "Paused" : "In progress"}
+        {left !== null && (
+          <span className="font-mono text-[13px] text-ink tabular-nums">{formatClock(left)}</span>
+        )}
       </span>
-      <span className="mt-1.5 line-clamp-2 block text-[13px] leading-snug font-medium text-ink">
+      <span className="mt-1 line-clamp-2 block text-[13px] leading-snug font-medium text-ink group-hover:text-ledger">
         {current.title}
-      </span>
-      <span className="mt-2 flex items-center justify-between text-[12px] text-ink-muted">
-        <span>
-          {STATE_LABEL[current.state]}
-          {left !== null && (
-            <span className="ml-1.5 font-mono text-ink tabular-nums">{formatClock(left)}</span>
-          )}
-        </span>
-        <ArrowRight className="size-3.5 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ledger" />
       </span>
     </Link>
   );
@@ -282,7 +274,7 @@ export function Sidebar() {
 
   const foldLabel = folded ? "Expand sidebar" : "Collapse sidebar";
   return (
-    <aside className="sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r border-rule bg-sheet/60 backdrop-blur-md">
+    <aside className="sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r border-rule bg-sheet">
       <ResizeHandle folded={folded} />
       <div className="sidebar-header mx-3 mt-3 mb-4 flex items-center gap-1">
         <Link

@@ -62,7 +62,7 @@ export function Countdown({
     return (
       <span className="flex items-baseline gap-2">
         <span className="text-[12px] text-ink-faint">{label}</span>
-        <span className="font-mono text-[15px] text-ink-faint">No timer</span>
+        <span className="text-[15px] text-ink-faint">No timer</span>
       </span>
     );
   }

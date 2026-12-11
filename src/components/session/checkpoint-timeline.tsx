@@ -96,10 +96,7 @@ export function CheckpointTimeline({
           <span
             key={m.key}
             title={`${m.label} by minute ${m.minute}`}
-            className={cn(
-              "absolute -translate-x-1/2 text-[11.5px] leading-none whitespace-nowrap",
-              m.passed ? "text-ink-muted" : "text-ink-faint"
-            )}
+            className="absolute -translate-x-1/2 text-[12px] leading-none whitespace-nowrap text-ink-muted"
             style={{ left: `${m.p * 100}%` }}
           >
             {m.label}

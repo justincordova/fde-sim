@@ -42,7 +42,7 @@
   --ink: #e6ebf1;
   --ink-muted: #9ba6b3;
   --ink-faint: #6f7b89;
-  --rule: #1f2935;
+  --rule: #243040;
   --rule-strong: #2c3846;
   --ledger: #3fbf7f;
   --ledger-strong: #62d39a;
@@ -86,9 +86,6 @@
   --color-code-ink: var(--code-ink);
   --color-on-accent: var(--on-accent);
 
-  --shadow-card: 0 1px 2px rgb(var(--shadow-tint) / 0.04), 0 1px 1px rgb(var(--shadow-tint) / 0.03);
-  --shadow-lift:
-    0 6px 16px -6px rgb(var(--shadow-tint) / 0.14), 0 2px 4px -2px rgb(var(--shadow-tint) / 0.06);
   --shadow-float:
     0 0 0 1px rgb(var(--shadow-tint) / 0.08), 0 4px 12px -2px rgb(var(--shadow-tint) / 0.14),
     0 12px 32px -8px rgb(var(--shadow-tint) / 0.18);
@@ -100,10 +97,6 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --default-transition-duration: 150ms;
   --default-transition-timing-function: var(--ease-out);
-
-  --shadow-float:
-    0 0 0 1px rgb(23 32 46 / 0.08), 0 4px 12px -2px rgb(23 32 46 / 0.12),
-    0 12px 32px -8px rgb(23 32 46 / 0.14);
 
   --animate-rise-in: rise-in 240ms var(--ease-out) both;
   --animate-fade-in: fade-in 200ms var(--ease-out) both;
@@ -130,16 +123,6 @@
     }
     50% {
       opacity: 0.55;
-    }
-  }
-  @keyframes bar-fill {
-    from {
-      transform: scaleX(0);
-    }
-  }
-  @keyframes line-draw {
-    from {
-      stroke-dashoffset: 1;
     }
   }
   @keyframes shimmer {

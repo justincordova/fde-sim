@@ -47,7 +47,7 @@ export function SettingsView() {
   }, [runCheck, loadConfig]);
 
   return (
-    <div className="mt-8 grid gap-6">
+    <div className="mt-8 grid gap-10">
       <DemoMode onChanged={runCheck} />
       <SetupCheck report={report} error={reportError} checking={checking} onRecheck={runCheck} />
       <RoleModels

@@ -9,6 +9,10 @@ import {
   type RubricDimension,
 } from "@/lib/scenarios/schema";
 
+/** Adjustment notes that start with this are about the overall score, not their dimension. */
+export const OVERALL_NOTE_PREFIX = "The overall score is";
+export const isOverallNote = (note: string) => note.startsWith(OVERALL_NOTE_PREFIX);
+
 export const DIMENSION_LABELS: Record<RubricDimension, string> = {
   problem_breakdown: "Problem breakdown",
   client_questions: "Questions to the client",
@@ -168,7 +172,7 @@ export function scoreDimensions(input: ScoreInput): {
   if (overall !== null && rate < HIDDEN_CAP_PASS_RATE && overall > OVERALL_CAP) {
     overall = OVERALL_CAP;
     hidden.adjustments.push(
-      `The overall score is capped at ${OVERALL_CAP} because fewer than half the hidden tests passed.`
+      `${OVERALL_NOTE_PREFIX} capped at ${OVERALL_CAP} because fewer than half the hidden tests passed.`
     );
   }
   return { dimensions, overall };

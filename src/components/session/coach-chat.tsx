@@ -26,7 +26,7 @@ function UserMessage({ text, sending = false }: { text: string; sending?: boolea
     <div className="mb-4 flex justify-end">
       <p
         className={cn(
-          "max-w-[88%] rounded-lg bg-ledger-soft px-3.5 py-2.5 text-[14px] break-words whitespace-pre-wrap",
+          "max-w-[88%] rounded-md bg-ledger-soft px-3.5 py-2.5 text-[14px] break-words whitespace-pre-wrap",
           sending && "opacity-70"
         )}
       >
@@ -42,7 +42,7 @@ function CoachMessage({ message, animate }: { message: PublicCoachMessage; anima
     return (
       <p
         className={cn(
-          "mb-4 rounded-lg bg-stop-soft px-3.5 py-2.5 text-[14px] text-stop",
+          "mb-4 rounded-md bg-stop-soft px-3.5 py-2.5 text-[14px] text-stop",
           animate && "animate-rise-in"
         )}
       >
@@ -56,8 +56,7 @@ function CoachMessage({ message, animate }: { message: PublicCoachMessage; anima
         Coach
         {message.step && (
           <span>
-            {" "}
-            · Step {message.step.n}
+            , step {message.step.n}
             {!message.step.explained && ", explain it to get code"}
           </span>
         )}

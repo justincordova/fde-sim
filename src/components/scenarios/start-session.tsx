@@ -1,13 +1,13 @@
 "use client";
 
-import { ChevronLeft, CircleAlert, Dices, Timer } from "lucide-react";
+import { ChevronLeft, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton, ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Pill } from "@/components/ui/pill";
+import { Card } from "@/components/ui/page-header";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
@@ -125,9 +125,11 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
         <Skeleton className="h-3 w-16" />
         <Skeleton className="mt-2.5 h-8 w-96" />
         <SkeletonText lines={2} className="mt-4" />
-        <Skeleton className="mt-12 h-4 w-14" />
-        <Skeleton className="mt-4 h-[66px] w-full" />
-        <Skeleton className="mt-2 h-[66px] w-full" />
+        <div className="mt-8 border-t border-rule-strong pt-3">
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="mt-4 h-4 w-full" />
+          <Skeleton className="mt-4 h-4 w-full" />
+        </div>
       </main>
     );
   }
@@ -157,7 +159,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           {unfinished && (
             <div
               role="alert"
-              className="mt-6 flex animate-rise-in items-center gap-4 rounded-xl border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
+              className="mt-6 flex animate-rise-in items-center gap-4 rounded-md border border-flag/30 bg-flag-soft px-4 py-3 text-[14px]"
             >
               <CircleAlert className="size-4 shrink-0 text-flag" strokeWidth={2} />
               <p className="flex-1">
@@ -178,39 +180,31 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             </div>
           )}
 
-          <section
-            aria-labelledby="timers-heading"
-            className="mt-8 rounded-xl border border-rule bg-sheet p-5 shadow-card"
-          >
-            <h2 id="timers-heading" className="flex items-center gap-2 text-[14px] font-semibold">
-              <Timer className="size-4 text-ink-faint" strokeWidth={1.8} />
-              Timers
-            </h2>
-            <dl className="mt-4 flex flex-wrap gap-8 text-[14px]">
-              <div className="flex items-baseline gap-2">
-                <dt className="text-ink-muted">Part 1</dt>
-                <dd className="font-mono">{part1} min</dd>
+          <Card title="Timers" id="timers-heading" className="mt-8">
+            <dl className="divide-y divide-rule border-y border-rule text-[14px]">
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt>Part 1</dt>
+                <dd className="tabular-nums">{part1} min</dd>
               </div>
-              <div className="flex items-baseline gap-2">
-                <dt className="text-ink-muted">Part 2</dt>
-                <dd className="font-mono">{part2} min</dd>
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt>Part 2</dt>
+                <dd className="tabular-nums">{part2} min</dd>
               </div>
             </dl>
-            <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-relaxed text-ink-muted">
+            <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">
               Set by the scenario. There's no pausing, and Part 2 starts by itself two minutes after
               Part 1 ends.
             </p>
-          </section>
+          </Card>
 
-          <fieldset className="mt-4 rounded-xl border border-rule bg-sheet p-5 shadow-card">
+          <fieldset className="m-0 mt-6 min-w-0 border-0 border-t border-rule-strong p-0 pt-3 pb-4">
             <legend className="sr-only">Data assistant</legend>
             <div className="flex items-start justify-between gap-6">
               <span className="text-[14px]">
-                <span className="flex items-center gap-2 font-semibold">
-                  <Dices className="size-4 text-ink-faint" strokeWidth={1.8} />
+                <span className="block text-[15px] font-semibold tracking-[-0.015em]">
                   Unreliable assistant
                 </span>
-                <span className="mt-1 block text-[13px] leading-relaxed text-ink-muted">
+                <span className="mt-1 block max-w-[64ch] text-[13px] leading-relaxed text-ink-muted">
                   Like a real AI tool, it sometimes returns a subtly wrong count, from a sloppy but
                   plausible method. You won't be told when. The report shows which errors you
                   caught.
@@ -230,12 +224,12 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
                   onChange={(e) => setProbability(Number(e.target.value))}
                   className="w-48 accent-[var(--ledger)]"
                 />
-                <span className="w-10 font-mono tabular-nums">{probability}%</span>
+                <span className="w-10 tabular-nums">{probability}%</span>
               </label>
             )}
           </fieldset>
 
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center gap-4">
             <Button
               variant="primary"
               className="h-10 px-5 text-[14.5px]"
@@ -278,7 +272,7 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           {error && !unfinished && (
             <div
               role="alert"
-              className="mt-4 animate-rise-in rounded-xl border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
+              className="mt-4 animate-rise-in rounded-md border border-stop/25 bg-stop-soft px-4 py-3 text-[14px] text-stop"
             >
               {failures.length === 0 ? (
                 <p>{error}</p>
@@ -300,35 +294,23 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
           )}
         </div>
 
-        <aside className="rounded-xl border border-rule bg-sheet p-6 shadow-card lg:sticky lg:top-8">
-          <div className="flex flex-wrap gap-1.5">
-            {scenario.track === "practice" && <Pill>Practice</Pill>}
-            {scenario.difficulty && (
-              <Pill
-                tone={
-                  scenario.difficulty === "hard"
-                    ? "flag"
-                    : scenario.difficulty === "easy"
-                      ? "ledger"
-                      : "neutral"
-                }
-              >
-                <span className="capitalize">{scenario.difficulty}</span>
-              </Pill>
-            )}
-            {scenario.domain && <Pill>{scenario.domain}</Pill>}
-          </div>
-          <h2 className="mt-3 text-[19px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
+        <aside className="border-t border-rule-strong pt-4 lg:sticky lg:top-8">
+          <p className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-ink-muted">
+            {scenario.track === "practice" && <span>Practice</span>}
+            {scenario.difficulty && <span className="capitalize">{scenario.difficulty}</span>}
+            {scenario.domain && <span>{scenario.domain}</span>}
+          </p>
+          <h2 className="mt-2 text-[19px] leading-snug font-semibold tracking-[-0.02em] text-pretty">
             {scenario.title}
           </h2>
           {scenario.summary && (
             <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">{scenario.summary}</p>
           )}
           {scenario.persona && (
-            <div className="mt-5 flex items-center gap-3 rounded-lg border border-rule bg-sheet/80 p-3">
+            <div className="mt-5 flex items-center gap-3 border-y border-rule py-3">
               <Avatar name={scenario.persona.name} size={36} />
               <span className="min-w-0 text-[13px] leading-tight">
-                <span className="block text-[11px] text-ink-faint">Your client</span>
+                <span className="block text-ink-muted">Your client</span>
                 <span className="mt-0.5 block font-medium">{scenario.persona.name}</span>
                 <span className="block truncate text-ink-muted">
                   {scenario.persona.title}, {scenario.persona.company}
@@ -337,30 +319,20 @@ export function StartSession({ scenarioId }: { scenarioId: string }) {
             </div>
           )}
           <ol className="mt-5 grid gap-3 text-[13px]">
-            <li className="flex gap-3">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ledger-soft font-mono text-[11px] text-ledger">
-                1
-              </span>
+            <li className="flex gap-2.5">
+              <span className="w-4 shrink-0 text-ink-muted tabular-nums">1.</span>
               <span>
                 <span className="font-medium">Understand the problem</span>
-                <span className="ml-2 font-mono text-[12px] whitespace-nowrap text-ink-faint">
-                  {part1} min
-                </span>
                 <span className="block text-ink-muted">
                   Read the data, ask the client, profile it with the assistant, then write a plan
                   and a note.
                 </span>
               </span>
             </li>
-            <li className="flex gap-3">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ledger-soft font-mono text-[11px] text-ledger">
-                2
-              </span>
+            <li className="flex gap-2.5">
+              <span className="w-4 shrink-0 text-ink-muted tabular-nums">2.</span>
               <span>
                 <span className="font-medium">Build the tool</span>
-                <span className="ml-2 font-mono text-[12px] whitespace-nowrap text-ink-faint">
-                  {part2} min
-                </span>
                 <span className="block text-ink-muted">
                   Fill in one FastMCP tool with a coach, scored on hidden tests.
                 </span>

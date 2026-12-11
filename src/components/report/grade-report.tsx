@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/page-header";
+import { Pill, type PillTone } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
 import { Shimmer } from "@/components/ui/shimmer";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { StatusMark } from "@/components/ui/status-mark";
 import { toast } from "@/components/ui/toast";
 import type { ClaimStatus } from "@/lib/grading/numbers";
-import { type DimensionScore, dimensionKeys, dimensionLabel } from "@/lib/grading/score";
+import {
+  type DimensionScore,
+  dimensionKeys,
+  dimensionLabel,
+  isOverallNote,
+} from "@/lib/grading/score";
 import type { Grade } from "@/lib/grading/types";
 import { RUBRIC_DIMENSIONS } from "@/lib/scenarios/schema";
 import { safeStorage } from "@/lib/ui/safe-storage";
@@ -33,113 +40,6 @@ function scoreTone(score: number | null) {
   return "text-stop";
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-5 rounded-xl border border-rule bg-sheet shadow-card">
-      <h2 className="border-b border-rule px-5 py-3.5 text-[15px] font-semibold tracking-[-0.015em]">
-        {title}
-      </h2>
-      <div className="px-5 py-4">{children}</div>
-    </section>
-  );
-}
-
-const RING = 132;
-const STROKE = 9;
-
-/** The overall score as a ring that fills to score / 5, with the number in the middle. */
-function ScoreRing({
-  value,
-  final,
-  dim,
-  reveal,
-}: {
-  value: number | null;
-  final: number | null;
-  dim: boolean;
-  reveal: boolean;
-}) {
-  const r = (RING - STROKE) / 2;
-  const fraction = value === null ? 0 : Math.min(1, Math.max(0, value / 5));
-  const tone =
-    final === null
-      ? "var(--rule-strong)"
-      : final >= 3.5
-        ? "var(--ledger)"
-        : final >= 2.5
-          ? "var(--flag)"
-          : "var(--stop)";
-  return (
-    <div
-      className={cn(
-        "relative shrink-0 transition-opacity duration-300",
-        dim && "opacity-40",
-        reveal && "animate-rise-in"
-      )}
-      style={{ width: RING, height: RING }}
-    >
-      <svg width={RING} height={RING} className="-rotate-90" aria-hidden="true">
-        <circle
-          cx={RING / 2}
-          cy={RING / 2}
-          r={r}
-          fill="none"
-          stroke="var(--rule)"
-          strokeWidth={STROKE}
-        />
-        <circle
-          cx={RING / 2}
-          cy={RING / 2}
-          r={r}
-          fill="none"
-          stroke={tone}
-          strokeWidth={STROKE}
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray="100"
-          strokeDashoffset={100 - fraction * 100}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span
-          className={cn(
-            "font-mono text-[34px] leading-none font-medium tracking-[-0.04em] tabular-nums",
-            scoreTone(final)
-          )}
-        >
-          {value != null ? value.toFixed(1) : "—"}
-        </span>
-        <span className="mt-1 font-mono text-[11px] text-ink-faint">out of 5</span>
-      </div>
-      {final !== null && <span className="sr-only">Overall score {final.toFixed(1)} out of 5</span>}
-    </div>
-  );
-}
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Counts from 0 up to the score once, easing out; shows the value straight away otherwise. */
-function useCountUp(target: number | null, play: boolean): number | null {
-  const [value, setValue] = useState<number | null>(null);
-  useEffect(() => {
-    if (target === null || !play || prefersReducedMotion()) {
-      setValue(target);
-      return;
-    }
-    setValue(0);
-    const start = performance.now();
-    const DURATION = 800;
-    let frame = requestAnimationFrame(function tick(now) {
-      const t = Math.min(1, (now - start) / DURATION);
-      setValue(target * (1 - (1 - t) ** 4));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target, play]);
-  return play ? (value ?? 0) : target;
-}
-
 /** Decided once per grade version and page load, so re-renders agree. */
 const revealDecisions = new Map<string, boolean>();
 
@@ -157,53 +57,6 @@ function isFirstView(sessionId: string, version: number | null): boolean {
     revealDecisions.set(key, first);
   }
   return first;
-}
-
-/** The lead figure: hidden tests passed, which is what these assessments score on. */
-function HiddenTestsFigure({
-  grade,
-  dim,
-  reveal,
-}: {
-  grade: Grade | null;
-  dim: boolean;
-  reveal: boolean;
-}) {
-  const h = grade?.hiddenTests;
-  const tone = !h
-    ? "text-ink-faint"
-    : h.total > 0 && h.passed === h.total
-      ? "text-ledger"
-      : h.passed * 2 >= h.total
-        ? "text-ink"
-        : "text-stop";
-  return (
-    <div
-      className={cn(
-        "flex w-[132px] shrink-0 flex-col items-center text-center transition-opacity duration-300",
-        dim && "opacity-40",
-        reveal && "animate-rise-in"
-      )}
-    >
-      <span
-        className={cn(
-          "font-mono text-[34px] leading-none font-medium tracking-[-0.04em] tabular-nums",
-          tone
-        )}
-      >
-        {h ? `${h.passed} of ${h.total}` : "—"}
-      </span>
-      <span className="mt-1.5 text-[12.5px] text-ink-muted">
-        {h
-          ? "hidden tests passed"
-          : h === null
-            ? "hidden tests couldn't run"
-            : grade
-              ? "no hidden tests on this grade"
-              : "hidden tests"}
-      </span>
-    </div>
-  );
 }
 
 /**
@@ -226,70 +79,88 @@ function useShowScore(sessionId: string): [boolean, (show: boolean) => void] {
   return [show, update];
 }
 
-function ScoreBar({
-  value,
-  reveal,
-  order,
+function hiddenTestsTone(h: Grade["hiddenTests"]) {
+  if (!h) return "text-ink-faint";
+  if (h.total > 0 && h.passed === h.total) return "text-ledger";
+  if (h.passed * 2 >= h.total) return "text-ink";
+  return "text-stop";
+}
+
+/** One statement line: label on the left, a dotted leader, the figure on the right. */
+function StatementLine({
+  label,
+  figure,
+  className,
 }: {
-  value: number | null;
-  reveal: boolean;
-  order: number;
+  label: React.ReactNode;
+  figure: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <span className="flex gap-0.5" aria-hidden="true">
-      {[1, 2, 3, 4, 5].map((tick) => {
-        const filled = value !== null && value >= tick - 0.25;
-        return (
-          <span key={tick} className="h-1.5 w-5 overflow-hidden rounded-full bg-rule">
-            {filled && (
-              <span
-                className={cn(
-                  "block h-full origin-left rounded-full bg-ink",
-                  reveal && "[animation:bar-fill_420ms_var(--ease-out)_both]"
-                )}
-                style={reveal ? { animationDelay: `${300 + order * 70 + tick * 45}ms` } : undefined}
-              />
-            )}
-          </span>
-        );
-      })}
-    </span>
+    <div className={cn("flex items-end", className)}>
+      <span>{label}</span>
+      <span
+        aria-hidden="true"
+        className="mx-3 mb-1.5 min-w-6 flex-1 border-b border-dotted border-rule-strong"
+      />
+      <span className="shrink-0 text-right tabular-nums">{figure}</span>
+    </div>
   );
 }
 
-function DimensionRow({
-  id,
-  d,
-  reveal,
-  order,
-}: {
-  id: string;
-  d: DimensionScore;
-  reveal: boolean;
-  order: number;
-}) {
+function OutOfFive({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-ink-muted">N/A</span>;
   return (
-    <li
-      className={cn("border-b border-rule py-4 last:border-b-0", reveal && "animate-rise-in")}
-      style={reveal ? { animationDelay: `${200 + order * 70}ms` } : undefined}
-    >
-      <div className="flex items-baseline gap-4">
-        <span className="flex-1 text-[15px] font-medium">{dimensionLabel(id)}</span>
-        <ScoreBar value={d.final} reveal={reveal} order={order} />
-        <span
-          className={cn("w-12 text-right font-mono text-[18px] tabular-nums", scoreTone(d.final))}
-        >
-          {d.final === null ? "N/A" : d.final.toFixed(1)}
-        </span>
-      </div>
-      {d.adjustments.length > 0 && (
-        <p className="mt-1 text-[13px] text-ink-muted">
-          {d.ai !== null && <span className="font-mono">AI {d.ai} · </span>}
-          {d.adjustments.join(" ")}
+    <>
+      <span className={scoreTone(value)}>{value.toFixed(1)}</span>
+      <span className="text-ink-muted"> / 5</span>
+    </>
+  );
+}
+
+function HiddenTestsLine({ grade }: { grade: Grade }) {
+  const h = grade.hiddenTests;
+  return (
+    <li className="py-3.5">
+      <StatementLine
+        className="text-[15px]"
+        label={<span className="font-medium">Hidden tests</span>}
+        figure={
+          h ? (
+            <>
+              <span className={hiddenTestsTone(h)}>
+                {h.passed} of {h.total}
+              </span>
+              <span className="text-ink-muted"> passed</span>
+            </>
+          ) : (
+            <span className="text-ink-muted">
+              {h === null ? "Couldn't run" : "Not on this grade"}
+            </span>
+          )
+        }
+      />
+    </li>
+  );
+}
+
+function DimensionRow({ id, d }: { id: string; d: DimensionScore }) {
+  const notes = d.adjustments.filter((a) => !isOverallNote(a));
+  return (
+    <li className="py-3.5">
+      <StatementLine
+        className="text-[15px]"
+        label={<span className="font-medium">{dimensionLabel(id)}</span>}
+        figure={<OutOfFive value={d.final} />}
+      />
+      {notes.length > 0 && (
+        <p className="mt-1 flex flex-wrap gap-x-3 pl-4 text-[13px] text-ink-muted">
+          {d.ai !== null && <span className="tabular-nums">AI {d.ai}</span>}
+          <span>{notes.join(" ")}</span>
         </p>
       )}
       {!d.na && (
-        <div className="mt-2 grid gap-2 text-[14px] leading-relaxed md:grid-cols-2 md:gap-6">
+        <div className="mt-1.5 grid max-w-[70ch] gap-1 text-[14px] leading-relaxed">
           <p className="text-ink-muted">{d.evidence}</p>
           <p>
             <span className="font-medium">Try: </span>
@@ -301,15 +172,67 @@ function DimensionRow({
   );
 }
 
-const CLAIM_LABELS: Record<ClaimStatus, { text: string; className: string }> = {
-  correct: { text: "Correct", className: "bg-ledger-soft text-ledger" },
-  "client-sourced": { text: "From the client", className: "bg-ledger-soft text-ledger" },
-  "assistant-sourced": { text: "From the assistant", className: "bg-paper text-ink-muted" },
-  "different-quantity": { text: "Different quantity", className: "bg-flag-soft text-flag" },
-  unmapped: { text: "Not checked", className: "bg-paper text-ink-muted" },
-  "unit-mismatch": { text: "Not checked", className: "bg-paper text-ink-muted" },
-  "unverified-mapping": { text: "Unverified", className: "bg-flag-soft text-flag" },
-  wrong: { text: "Wrong", className: "bg-stop-soft text-stop" },
+/** The rubric as a statement: hidden tests, one line per dimension, then the total under a double rule. */
+function Statement({
+  grade,
+  showScore,
+  reveal,
+}: {
+  grade: Grade;
+  showScore: boolean;
+  reveal: boolean;
+}) {
+  const keys = dimensionKeys(grade.dimensions);
+  const overallNotes = keys.flatMap((id) =>
+    (grade.dimensions?.[id]?.adjustments ?? []).filter(isOverallNote)
+  );
+  return (
+    <>
+      <ul className="divide-y divide-rule">
+        <HiddenTestsLine grade={grade} />
+        {keys.map((id) => {
+          const d = grade.dimensions?.[id];
+          return d ? <DimensionRow key={id} id={id} d={d} /> : null;
+        })}
+      </ul>
+      {grade.dimensions && (
+        <div className="border-t-[3px] border-double border-ink pt-3">
+          {showScore &&
+            overallNotes.map((note) => (
+              <p key={note} className="pb-2 pl-4 text-[13px] text-ink-muted">
+                {note}
+              </p>
+            ))}
+          <StatementLine
+            className="text-[24px] leading-tight font-semibold tracking-[-0.02em]"
+            label="Overall"
+            figure={
+              grade.overall === null ? (
+                <span className="text-[15px] font-normal text-ink-muted">No overall score</span>
+              ) : showScore ? (
+                <span className={cn(reveal && "animate-fade-in")}>
+                  <OutOfFive value={grade.overall} />
+                </span>
+              ) : (
+                <span className="text-[15px] font-normal text-ink-muted">Hidden</span>
+              )
+            }
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+const CLAIM_LABELS: Record<ClaimStatus, { text: string; tone: PillTone }> = {
+  correct: { text: "Correct", tone: "ledger" },
+  "client-sourced": { text: "From the client", tone: "ledger" },
+  "assistant-sourced": { text: "From the assistant", tone: "neutral" },
+  "different-quantity": { text: "Different quantity", tone: "flag" },
+  unmapped: { text: "Not checked", tone: "neutral" },
+  "unit-mismatch": { text: "Not checked", tone: "neutral" },
+  "unverified-mapping": { text: "Unverified", tone: "flag" },
+  wrong: { text: "Wrong", tone: "stop" },
 };
 
 function Numbers({ grade }: { grade: Grade }) {
@@ -336,19 +259,12 @@ function Numbers({ grade }: { grade: Grade }) {
         const planOnly = c.status === "wrong" && !c.counts;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: claims are a fixed list per grade
-          <li key={i} className="grid grid-cols-[110px_1fr] gap-3 text-[14px]">
+          <li key={i} className="grid grid-cols-[136px_1fr] gap-3 text-[14px]">
             <span>
-              <span
-                className={cn(
-                  "inline-block rounded px-1.5 py-0.5 text-[12px] font-medium",
-                  planOnly ? "bg-flag-soft text-flag" : label.className
-                )}
-              >
-                {label.text}
-              </span>
+              <Pill tone={planOnly ? "flag" : label.tone}>{label.text}</Pill>
             </span>
             <span>
-              <span className="text-ink-faint">{c.source === "note" ? "Note" : "Plan"}: </span>“
+              <span className="text-ink-muted">{c.source === "note" ? "Note" : "Plan"}: </span>“
               {c.quote}”<span className="block text-[13px] text-ink-muted">{c.explanation}</span>
             </span>
           </li>
@@ -385,10 +301,10 @@ function HiddenTestsResult({ grade }: { grade: Grade }) {
 }
 
 const RULING_LABELS = {
-  caught: { text: "Caught", className: "bg-ledger-soft text-ledger" },
-  missed: { text: "Missed", className: "bg-stop-soft text-stop" },
-  "not-relied-on": { text: "Not relied on", className: "bg-paper text-ink-muted" },
-  pending: { text: "Pending", className: "bg-paper text-ink-muted" },
+  caught: { text: "Caught", tone: "ledger" },
+  missed: { text: "Missed", tone: "stop" },
+  "not-relied-on": { text: "Not relied on", tone: "neutral" },
+  pending: { text: "Pending", tone: "neutral" },
 } as const;
 
 function Injections({ grade }: { grade: Grade }) {
@@ -406,26 +322,21 @@ function Injections({ grade }: { grade: Grade }) {
       {injections.map((j) => {
         const label = RULING_LABELS[j.ruling];
         return (
-          <li key={j.answerIndex} className="grid grid-cols-[110px_1fr] gap-3">
+          <li key={j.answerIndex} className="grid grid-cols-[136px_1fr] gap-3">
             <span>
-              <span
-                className={cn(
-                  "inline-block rounded px-1.5 py-0.5 text-[12px] font-medium",
-                  label.className
-                )}
-              >
-                {label.text}
-              </span>
+              <Pill tone={label.tone}>{label.text}</Pill>
             </span>
             <div>
               <p>
-                <span className="text-ink-faint">Answer #{j.answerIndex + 1}: </span>“{j.question}”
+                <span className="text-ink-muted">Answer #{j.answerIndex + 1}: </span>“{j.question}”
               </p>
-              <p className="mt-1 font-mono text-[13px]">
-                showed <span className="text-stop">{j.naiveValue.toLocaleString("en-US")}</span>,
-                honest answer{" "}
-                <span className="text-ledger">{j.honestValue.toLocaleString("en-US")}</span>
-                {j.factId && <span className="text-ink-faint"> · {j.factId}</span>}
+              <p className="mt-1 flex flex-wrap gap-x-3 text-[13px] tabular-nums">
+                <span>
+                  showed <span className="text-stop">{j.naiveValue.toLocaleString("en-US")}</span>,
+                  honest answer{" "}
+                  <span className="text-ledger">{j.honestValue.toLocaleString("en-US")}</span>
+                </span>
+                {j.factId && <span className="text-ink-muted">{j.factId}</span>}
               </p>
               {j.naiveExplanation && (
                 <p className="mt-1 text-[13px] text-ink-muted">
@@ -482,7 +393,7 @@ function Process({ grade }: { grade: Grade }) {
               <span className={f.disclosed ? "" : "text-ink-muted"}>
                 {f.content}
                 {f.qualifiedOnly && (
-                  <span className="block text-[12.5px] text-ink-faint">
+                  <span className="block text-[13px] text-ink-muted">
                     You asked about this, but the client never actually said it.
                   </span>
                 )}
@@ -491,28 +402,43 @@ function Process({ grade }: { grade: Grade }) {
           ))}
         </ul>
       </div>
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
+      <div className="max-w-[640px] divide-y divide-rule border-y border-rule">
         <Stat
           label="Sample test runs"
           value={`${p.runs.total}`}
-          detail={`${p.runs.allPassed} with every sample passing${p.coachRuns ? ` · ${p.coachRuns} more by the coach, not counted` : ""}`}
+          detail={[
+            `${p.runs.allPassed} with every sample passing`,
+            p.coachRuns ? `${p.coachRuns} more by the coach, not counted` : null,
+          ]}
         />
         <Stat
           label="Code from the coach"
           value={pct(p.coach.share)}
-          detail={`${p.coach.coachLines} of ${p.coach.totalLines} lines${p.coachGate && p.coachGate.judged > 0 ? ` · ${p.coachGate.explained} of ${p.coachGate.explained + p.coachGate.unexplained} step asks explained first` : ""} · ${p.coach.pastes} ${p.coach.pastes === 1 ? "paste" : "pastes"}`}
+          detail={[
+            `${p.coach.coachLines} of ${p.coach.totalLines} lines`,
+            p.coachGate && p.coachGate.judged > 0
+              ? `${p.coachGate.explained} of ${p.coachGate.explained + p.coachGate.unexplained} step asks explained first`
+              : null,
+            `${p.coach.pastes} ${p.coach.pastes === 1 ? "paste" : "pastes"}`,
+          ]}
         />
         <Stat
           label="Part 1"
           value={minutes(p.time.part1.workedMs)}
-          detail={`${minutes(p.time.part1.aiWaitMs)} AI wait${p.time.part1.limitMs ? ` · limit ${minutes(p.time.part1.limitMs)}` : ""}`}
+          detail={[
+            `${minutes(p.time.part1.aiWaitMs)} AI wait`,
+            p.time.part1.limitMs ? `limit ${minutes(p.time.part1.limitMs)}` : null,
+          ]}
         />
         <Stat
           label="Part 2"
           value={minutes(p.time.part2.workedMs)}
-          detail={`${minutes(p.time.part2.aiWaitMs)} AI wait${p.time.part2.limitMs ? ` · limit ${minutes(p.time.part2.limitMs)}` : ""}`}
+          detail={[
+            `${minutes(p.time.part2.aiWaitMs)} AI wait`,
+            p.time.part2.limitMs ? `limit ${minutes(p.time.part2.limitMs)}` : null,
+          ]}
         />
-      </dl>
+      </div>
       <details className="disclosure">
         <summary className="text-ink-muted transition-colors hover:text-ink">Answer key</summary>
         <ul className="mt-2 grid gap-0.5 font-mono text-[12.5px]">
@@ -527,12 +453,25 @@ function Process({ grade }: { grade: Grade }) {
   );
 }
 
-function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
+function Stat({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: Array<string | null>;
+}) {
   return (
-    <div>
-      <dt className="text-[13px] text-ink-faint">{label}</dt>
-      <dd className="font-mono text-[20px] tabular-nums">{value}</dd>
-      <dd className="text-[12.5px] text-ink-muted">{detail}</dd>
+    <div className="py-2.5">
+      <StatementLine label={label} figure={<span className="text-[15px]">{value}</span>} />
+      <p className="flex flex-wrap gap-x-3 text-[13px] text-ink-muted">
+        {detail
+          .filter((part): part is string => part !== null)
+          .map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+      </p>
     </div>
   );
 }
@@ -633,75 +572,61 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
   const latest = data?.versions.at(-1) ?? null;
   const shown = version ?? latest;
   const reveal = isFirstView(sessionId, grade && !grading ? shown : null);
-  const overall = useCountUp(grade?.overall ?? null, reveal);
 
   if (!data && !error) return <ReportSkeleton />;
 
   return (
     <div>
-      <section className="flex flex-wrap items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6 shadow-card">
-        <HiddenTestsFigure grade={grade} dim={grading} reveal={reveal} />
-        {showScore && grade?.overall != null && (
-          <ScoreRing value={overall} final={grade.overall} dim={grading} reveal={reveal} />
+      <header className={cn("transition-opacity duration-300", grading && "opacity-50")}>
+        {grade?.summary ? (
+          <p className="max-w-[65ch] text-[20px] leading-snug tracking-[-0.015em] text-balance">
+            {grade.summary}
+          </p>
+        ) : (
+          <p className="mt-2 text-[20px] leading-snug tracking-[-0.015em] text-ink-muted">
+            {grading
+              ? "Grading in progress."
+              : grade?.status === "incomplete"
+                ? "Incomplete grade: no written feedback yet."
+                : "No grade yet."}
+          </p>
         )}
-        <div className="min-w-[280px] flex-1">
-          <p className="text-[12px] text-ink-faint">Feedback</p>
-          {grade?.summary ? (
-            <p
-              className={cn(
-                "mt-2 max-w-[68ch] text-[15px] leading-relaxed text-pretty",
-                reveal && "animate-fade-in [animation-delay:250ms]",
-                grading && "opacity-50"
-              )}
-            >
-              {grade.summary}
-            </p>
-          ) : (
-            <p className="mt-2 text-[15px] text-ink-muted">
-              {grading
-                ? "Grading in progress."
-                : grade?.status === "incomplete"
-                  ? "Incomplete grade: no written feedback yet."
-                  : "No grade yet."}
-            </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[12.5px] text-ink-muted">
+          {grade && (
+            <span>
+              Graded by{" "}
+              <span className="font-mono text-ink">{grade.graderModel ?? "no model"}</span>
+            </span>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-2.5 text-[12.5px] text-ink-muted">
-            {grade && (
-              <span>
-                Graded by{" "}
-                <span className="font-mono text-ink">{grade.graderModel ?? "no model"}</span>
-              </span>
-            )}
-            {data && data.versions.length > 1 && (
-              <Select
-                label="Grade version"
-                value={String(version ?? latest ?? "")}
-                onChange={(v) => setVersion(Number(v))}
-                className="w-[150px] [&>button]:h-[26px] [&>button]:text-[12px]"
-                renderValue={(o) => <span className="font-mono">Version {o.value}</span>}
-                options={[...data.versions].reverse().map((n) => ({
-                  value: String(n),
-                  label: <span className="font-mono">Version {n}</span>,
-                  hint: n === latest ? "latest" : undefined,
-                }))}
-              />
-            )}
-            <span className="flex-1" />
-            {grade?.overall != null && (
-              <Button variant="quiet" onClick={() => setShowScore(!showScore)}>
-                {showScore ? "Hide score" : "Show score"}
-              </Button>
-            )}
-            <Button
-              onClick={() => void regrade()}
-              busy={grading}
-              disabled={!data || data.state === "not-finished"}
-            >
-              Re-grade
+          {data && data.versions.length > 1 && (
+            <Select
+              label="Grade version"
+              value={String(version ?? latest ?? "")}
+              onChange={(v) => setVersion(Number(v))}
+              className="w-[150px] [&>button]:h-[26px] [&>button]:text-[12px]"
+              renderValue={(o) => <span className="tabular-nums">Version {o.value}</span>}
+              options={[...data.versions].reverse().map((n) => ({
+                value: String(n),
+                label: <span className="tabular-nums">Version {n}</span>,
+                hint: n === latest ? "latest" : undefined,
+              }))}
+            />
+          )}
+          <span className="flex-1" />
+          {grade?.overall != null && (
+            <Button variant="quiet" onClick={() => setShowScore(!showScore)}>
+              {showScore ? "Hide score" : "Show score"}
             </Button>
-          </div>
+          )}
+          <Button
+            onClick={() => void regrade()}
+            busy={grading}
+            disabled={!data || data.state === "not-finished"}
+          >
+            Re-grade
+          </Button>
         </div>
-      </section>
+      </header>
 
       {error && (
         <p role="alert" className="mt-4 text-[14px] text-stop">
@@ -719,11 +644,11 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
       )}
 
       {grade && (
-        <>
+        <div className={cn("transition-opacity duration-300", grading && "opacity-50")}>
           {grade.status === "incomplete" && (
             <div
               role="alert"
-              className="mt-6 rounded-md bg-flag-soft px-4 py-3 text-[14px] text-flag"
+              className="mt-6 rounded-md border border-flag/25 bg-flag-soft px-4 py-3 text-[14px] text-flag"
             >
               <p className="font-medium">Incomplete grade: no overall score.</p>
               <p className="mt-1">
@@ -731,36 +656,27 @@ export function GradeReport({ sessionId }: { sessionId: string }) {
               </p>
             </div>
           )}
-          <Section title="Hidden tests">
+          <Card id="report-rubric" title="Rubric" className="mt-8">
+            <Statement grade={grade} showScore={showScore} reveal={reveal} />
+          </Card>
+          <Card id="report-hidden-tests" title="Hidden tests" className="mt-6">
             <HiddenTestsResult grade={grade} />
-          </Section>
-          {grade.dimensions && (
-            <Section title="Rubric">
-              <ul className="-my-4">
-                {dimensionKeys(grade.dimensions).map((id, order) => {
-                  const d = grade.dimensions?.[id];
-                  return d ? (
-                    <DimensionRow key={id} id={id} d={d} reveal={reveal} order={order} />
-                  ) : null;
-                })}
-              </ul>
-            </Section>
-          )}
-          <Section title="Numbers in your plan and note">
+          </Card>
+          <Card id="report-numbers" title="Numbers in your plan and note" className="mt-6">
             <Numbers grade={grade} />
-          </Section>
+          </Card>
           {grade.unreliable?.enabled && (
-            <Section title="Assistant errors you were given">
+            <Card id="report-injections" title="Assistant errors you were given" className="mt-6">
               <Injections grade={grade} />
-            </Section>
+            </Card>
           )}
-          <Section title="Process">
+          <Card id="report-process" title="Process" className="mt-6">
             <Process grade={grade} />
-          </Section>
-          <Section title="Code reviewed">
+          </Card>
+          <Card id="report-code" title="Code reviewed" className="mt-6">
             <ReviewedCode grade={grade} />
-          </Section>
-        </>
+          </Card>
+        </div>
       )}
     </div>
   );
@@ -794,18 +710,17 @@ function Grading() {
 
 function RubricSkeleton() {
   return (
-    <div className="mt-5 rounded-xl border border-rule bg-sheet px-5 py-4">
-      <Skeleton className="h-4 w-20" />
-      <ul className="mt-3">
+    <div className="mt-8 border-t border-rule-strong">
+      <Skeleton className="my-3.5 h-4 w-20" />
+      <ul className="divide-y divide-rule">
         {RUBRIC_DIMENSIONS.map((id) => (
-          <li key={id} className="border-b border-rule py-4 last:border-b-0">
+          <li key={id} className="py-3.5">
             <div className="flex items-center gap-4">
               <Skeleton className="h-4 w-48" />
               <span className="flex-1" />
-              <Skeleton className="h-1.5 w-[108px]" />
-              <Skeleton className="h-5 w-10" />
+              <Skeleton className="h-4 w-14" />
             </div>
-            <SkeletonText lines={2} className="mt-3 max-w-[70ch]" />
+            <SkeletonText lines={2} className="mt-2.5 max-w-[70ch]" />
           </li>
         ))}
       </ul>
@@ -819,14 +734,9 @@ function ReportSkeleton() {
       <span className="sr-only" role="status">
         Loading the report
       </span>
-      <div className="flex items-center gap-8 rounded-2xl border border-rule bg-sheet px-7 py-6">
-        <Skeleton className="size-[132px] rounded-full" />
-        <div className="flex-1">
-          <Skeleton className="h-3 w-24" />
-          <SkeletonText lines={3} className="mt-3 max-w-[68ch]" />
-          <Skeleton className="mt-4 h-7 w-48" />
-        </div>
-      </div>
+      <Skeleton className="h-3 w-24" />
+      <SkeletonText lines={2} className="mt-3 max-w-[65ch]" />
+      <Skeleton className="mt-4 h-7 w-48" />
       <RubricSkeleton />
     </div>
   );
