@@ -1,6 +1,7 @@
 "use client";
 
 import { LayoutGrid, List, MoreHorizontal } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -77,7 +78,12 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
             )}
           >
             {active && (
-              <span aria-hidden="true" className="absolute inset-0 rounded-[4px] bg-ink/[0.07]" />
+              <motion.span
+                layoutId="scenario-view"
+                aria-hidden="true"
+                className="absolute inset-0 rounded-[4px] bg-ink/[0.07]"
+                transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
+              />
             )}
             <Icon className="relative size-4" strokeWidth={1.8} />
           </button>
@@ -551,7 +557,7 @@ export function ScenarioList() {
                 </h3>
                 <p className="mt-0.5 text-[13px] text-ink-muted">{group.description}</p>
               </div>
-              <ul className={listClass}>
+              <ul key={view} className={cn(listClass, "animate-fade-in")}>
                 {group.items.map((item) => (
                   <ScenarioRow
                     key={item.id}
