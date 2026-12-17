@@ -83,7 +83,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (v: View) => voi
                 layoutId="scenario-view"
                 aria-hidden="true"
                 className="absolute inset-0 rounded-[4px] bg-ink/[0.07]"
-                transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
+                transition={{ type: "spring", stiffness: 380, damping: 30 }}
               />
             )}
             <Icon className="relative size-4" strokeWidth={1.8} />
@@ -214,6 +214,10 @@ function OverflowMenu({ label, items, busy }: { label: string; items: MenuItem[]
   );
 }
 
+/** 40 ms apart, capped so a long list doesn't keep the last rows waiting. */
+const enterStyle = (index: number | null) =>
+  index === null ? undefined : { animationDelay: `${Math.min(index, 10) * 40}ms` };
+
 function ScenarioRow({
   item,
   validating,
@@ -221,9 +225,12 @@ function ScenarioRow({
   onVerify,
   view,
   fresh = false,
+  enterIndex = null,
 }: {
   item: ScenarioItem;
   view: View;
+  /** Set right after a grid/list switch: the row rises in, staggered by its position. */
+  enterIndex?: number | null;
   /** Just arrived (a scenario generated while this page was open): it enters and flashes once. */
   fresh?: boolean;
   validating: boolean;
@@ -350,10 +357,12 @@ function ScenarioRow({
     return (
       <li
         className={cn(
-          "relative flex min-w-0 flex-col bg-paper p-5",
+          "relative flex min-w-0 flex-col p-5",
+          enterIndex !== null && "animate-rise-in",
           fresh &&
-            "animate-[rise-in_240ms_var(--ease-out)_both,arrived_1600ms_var(--ease-out)_both]"
+            "animate-[rise-in_240ms_var(--ease-out)_backwards,arrived_1600ms_var(--ease-out)]"
         )}
+        style={enterStyle(enterIndex)}
       >
         <div className="flex items-start gap-3">
           {meta}
@@ -381,8 +390,10 @@ function ScenarioRow({
     <li
       className={cn(
         "relative min-w-0 py-4",
-        fresh && "animate-[rise-in_240ms_var(--ease-out)_both,arrived_1600ms_var(--ease-out)_both]"
+        enterIndex !== null && "animate-rise-in",
+        fresh && "animate-[rise-in_240ms_var(--ease-out)_backwards,arrived_1600ms_var(--ease-out)]"
       )}
+      style={enterStyle(enterIndex)}
     >
       <div className="flex items-center gap-5">
         <div className="min-w-0 flex-1">
@@ -447,7 +458,10 @@ export function ScenarioList() {
     if (safeStorage.get(VIEW_KEY) === "list") setView("list");
   }, []);
 
+  const [switched, setSwitched] = useState(false);
   const changeView = (next: View) => {
+    if (next === view) return;
+    setSwitched(true);
     setView(next);
     safeStorage.set(VIEW_KEY, next);
   };
@@ -526,7 +540,7 @@ export function ScenarioList() {
 
   const listClass =
     view === "grid"
-      ? "grid gap-px border-y border-rule bg-rule md:grid-cols-2 md:[&>li:last-child:nth-child(odd)]:col-span-2"
+      ? "grid border-t border-rule md:grid-cols-2 [&>li]:border-b [&>li]:border-rule md:[&>li:nth-child(odd)]:border-r md:[&>li:last-child:nth-child(odd)]:col-span-2 md:[&>li:last-child:nth-child(odd)]:border-r-0"
       : "divide-y divide-rule border-y border-rule";
 
   return (
@@ -590,12 +604,13 @@ export function ScenarioList() {
                 </h3>
                 <p className="mt-0.5 text-[13px] text-ink-muted">{group.description}</p>
               </div>
-              <ul key={view} className={cn(listClass, "animate-fade-in")}>
-                {group.items.map((item) => (
+              <ul key={view} className={listClass}>
+                {group.items.map((item, index) => (
                   <ScenarioRow
                     key={item.id}
                     item={item}
                     view={view}
+                    enterIndex={switched && !fresh.has(item.id) ? index : null}
                     fresh={fresh.has(item.id)}
                     validating={validating.has(item.id)}
                     onRevalidate={() => act(`/api/scenarios/${item.id}/validate`, undefined, null)}
@@ -609,7 +624,10 @@ export function ScenarioList() {
                   />
                 ))}
                 {group.id === "assessment" && (
-                  <li className={cn("min-w-0", view === "grid" && "bg-paper")}>
+                  <li
+                    className={cn("min-w-0", switched && "animate-rise-in")}
+                    style={enterStyle(switched ? group.items.length : null)}
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -656,9 +674,9 @@ function ScenarioSkeleton() {
         Loading scenarios
       </span>
       <Skeleton className="mb-3 h-4 w-28" />
-      <ul className="grid gap-px border-y border-rule bg-rule md:grid-cols-2">
+      <ul className="grid border-t border-rule md:grid-cols-2 [&>li]:border-b [&>li]:border-rule md:[&>li:nth-child(odd)]:border-r">
         {[0, 1, 2, 3].map((i) => (
-          <li key={i} className="bg-paper p-5">
+          <li key={i} className="p-5">
             <div className="flex items-center gap-3">
               <Skeleton className="h-3.5 w-14" />
               <Skeleton className="h-3.5 w-24" />
